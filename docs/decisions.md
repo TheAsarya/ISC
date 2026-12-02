@@ -1,7 +1,7 @@
 # Decision history
 
 Status labels: **agreed** means required behaviour from architecture discussion;
-**selected** means a Stage 1 implementation choice; **open** needs later resolution.
+**selected** means an implementation choice; **open** needs later resolution.
 The requirements and stage register are canonical, not this history alone.
 
 | Date | ID | Status | Decision |
@@ -16,6 +16,11 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-008 | agreed | Cleanup respects shared references and Undo; optional per-set finalisation to verified exported copies; ongoing project usability independent of finalisation/closure. |
 | 2026-12-02 | DEC-009 | selected | Schema version 1 for initial contracts; numeric template versions follow documented compatibility convention; semantic validation deferred to Stage 2. |
 | 2026-12-02 | DEC-010 | open | No pre-existing licence. Owner must choose licensing; bootstrap adds none. |
+| 2026-12-02 | DEC-011 | agreed | Owner architecture review accepts Stage 1 at `5f5ec92`; implement Stage 2 following the two requested additive schema refinements. This records review acceptance, not new baseline test evidence. |
+| 2026-12-02 | DEC-012 | selected | Keep schema version 1 for additive text constraints/optional default and verification metadata widening; preserve original snapshots/omissions. `required` defaults true; regex uses full-match, with exact text retained. Older readers may reject new properties. |
+| 2026-12-02 | DEC-013 | agreed | Separate integrity errors from readiness; minimum completion counts assigned active slots anywhere. Ordinary occupied-slot reductions reject atomically and return affected identities; clear explicitly before retry. Inactive storage/Undo deferred. |
+| 2026-12-02 | DEC-014 | selected | Explicit caller IDs, dataclasses, detached data codec and schema boundary; literal placeholder parser with exact dotted/hyphen IDs. Reserve `index`/`ext`/`set_id`; folder patterns support applicable fields plus set ID. |
+| 2026-12-02 | DEC-015 | selected | Pure Windows lexical plans, conservative casefold collisions, explicit service format/extension assertions, JPEG alias preservation. No source probing, conversion or export execution; unresolved extensions remain visible per slot. |
 
 ## Explicitly superseded storage proposals
 
@@ -37,8 +42,9 @@ The latest agreed policy supersedes these proposals; do not reintroduce them as 
 - Owner licence choice; Baldur's Gate II edition and all game-specific rules need
   confirmation and actual reference verification before game-ready claims.
 - Template update/migration UI, support for multiple versions of one template ID in
-  one project, inactive-slot recovery representation, ID allocation and naming grammar
-  beyond documented placeholders need later design/architecture review.
+  one project and inactive-slot recovery representation need later design/review.
+  Stage 2 selects explicit caller IDs and the limited documented naming grammar;
+  adding further syntax requires a new scope decision.
 - Runtime codec availability, representative frame/page/resolution policy and actual
   browser/Explorer/Q-Dir/FastStone drop payloads need recorded tests.
 - Filesystem metadata preservation guarantees, portable output format/extension policy,

@@ -1,7 +1,7 @@
 # Configuration contracts v1
 
-These are selected Stage 1 representations of [agreed requirements](requirements.md).
-They are initial contracts, not a complete domain engine. Author application and
+These are selected Stage 1/2 representations of [agreed requirements](requirements.md).
+They cover structure and pure domain semantics, without image/export execution. Author application and
 template files as TOML; parse to JSON-compatible data before applying the packaged
 [schemas](../src/isc/schemas/). Projects are JSON. Objects are closed to unknown
 properties to expose mistakes. No runtime source-file existence check occurs.
@@ -21,7 +21,7 @@ An explicit update/migration workflow remains undefined. Stage 1 permits one sna
 per template ID in a project; multiple versions in one project need a later decision.
 
 Schemas check shapes, required properties, primitive types, enums, ranges on individual
-numbers, folder variants and `{ext}` presence. Semantic rules deferred to Stage 2:
+numbers, folder variants and `{ext}` presence. Stage 2 semantic validation implements:
 unique IDs, references resolving, matching reference/snapshot IDs/versions, choice
 defaults being members, minimum ≤ default_count ≤ maximum, group cycles, field values
 within template constraints, assignment uniqueness and index/count consistency,
@@ -49,22 +49,75 @@ optional `parent_id`; image types refer to `group_id`.
 Each image type has `cardinality.minimum`, `maximum`, `default_count`, and `index_origin`.
 Minimum > 0 makes the type required; minimum 0 permits omission. Maximum > 1 is
 repeated; `repeat_counts` selects the set's active count within bounds. Active indices
-are origin through origin + count − 1. Minimum is the required completion threshold;
-an empty active slot beyond it is optional. Singleton slots also have explicit indices.
+are origin through origin + count − 1. All nonnegative index origins are allowed;
+negative origins are rejected structurally. Minimum is the minimum number of assigned
+active slots, regardless of which indices are filled: with minimum 2/count 4, indices
+2 and 4 suffice. No first-N-index requirement is implied. Other active slots can be
+empty. Completion counts unique assignments to known asset IDs, without claiming
+source availability or image validity. Singleton slots also have explicit indices.
 Padding controls the rendered numeric `{index}` only, never slot identity.
 
 A slot's identity is the tuple `(set_id, image_type_id, index)`, never a label, array
 position, filename, or thumbnail. Increasing count adds indices without reindexing
-existing assignments. Reducing below occupied indices must require an explicit choice
-and preserve recoverable assignments/Undo; do not silently compact or shift images.
-The exact UI for inactive assignments belongs to Stage 4 and may require a schema
-revision after the core model is reviewed.
+existing assignments. Ordinary count reduction that would deactivate occupied slots
+is rejected without changing state and returns affected slot identities. Explicitly
+clear those assignments before retrying. No compaction, shifting or automatic removal
+occurs. Full inactive-assignment storage and GUI Undo remain later work.
 
 Filename patterns reference entered field IDs, `{index}` and `{ext}`. `relative_output_path`
 is a folder below the set destination; `.` can mean no extra folder. No format,
 copy/rename or preserve-original flags belong to templates. Optional requirements
 express width/height and transparency (`any`, `required`, `forbidden`). Semantic checks
-will use oriented image dimensions. Synthetic values are not real game conventions.
+will use oriented image dimensions in Stage 3. Synthetic values are not real game conventions.
+
+### Additive Stage 2 schema refinements
+
+Text fields accept optional `required` (default true), `pattern` (no constraint when
+omitted), `min_length` (no lower bound when omitted), `max_length` (no upper bound when
+omitted), and `default` (no initial value when omitted). Length counts Python Unicode
+code points. Supplied defaults must satisfy all declared constraints, including
+nonempty text when required. An invalid default or regex definition is template
+integrity failure. A required field without a default is a valid template.
+
+Regex uses Python `re.fullmatch`, never substring search. Invalid expressions report
+`invalid_regex`. No whitespace stripping, replacement, slugification or coercion occurs;
+required means omitted or exactly empty is unfilled, not that whitespace is stripped.
+Any supplied text, including an optional explicit empty string, must satisfy regex and
+length constraints. An omitted optional value bypasses value constraints. Omission is
+distinct from `""`: omission is unresolved if a naming pattern needs it, whereas `""`
+substitutes empty text. Required missing/empty values and other entered-value failures
+are readiness issues only; they do not prevent structural save/round-trip. Defaults
+apply when creating a set, never silently when opening a saved incomplete set.
+
+Template metadata `verification` supports `illustrative-unverified` and `verified`.
+Optional `reference_urls` (URI string list) and `verification_notes` (text) record basis.
+Status is descriptive and never bypasses validation. All repository synthetic fixtures
+remain explicitly unverified; this stage verifies no real game integration.
+
+Both schemas (standalone and embedded) were updated with parity tests. `schema_version`
+remains 1: the refinements accept all prior fixtures and do not rewrite snapshots or
+inject new optional properties during round-trip. Older Stage 1 consumers may reject
+documents using the new properties/status; this is forward-compatible reading of old
+documents, not a guarantee of backward reading by old software. The selected default
+`required=true` keeps existing nonempty text defaults meaningful; old contracts had no
+core omission/readiness semantics to migrate.
+
+### Limited naming grammar
+
+Filename patterns accept exact `{field-id}` references plus `{index}` (decimal with
+configured zero padding) and `{ext}` (suffix without dot). A filename must end in
+exactly one `.{ext}` suffix, so a literal later suffix cannot imply a different format.
+Dots/hyphens in declared
+IDs are literal key characters; `{unit.name}` is a field lookup only if that exact ID
+exists. Field IDs `index`, `ext` and `set_id` are reserved semantic errors, avoiding
+context ambiguity despite being structurally valid identifiers. Choice values render
+their stable IDs and integers render decimal values. Unknown names, nested/unbalanced
+braces, escaped braces, attribute/index lookup, format specs/conversions and executable
+expressions are unsupported. No `str.format` or expression evaluation is used.
+
+`relative_output_path` is literal; only filename patterns and the project folder
+pattern have substitution semantics. Per-set custom subfolders are literal too.
+Substituted field values must not inject `/` or `\`; no sanitising or counters are added.
 
 ## Projects and snapshots
 
@@ -73,17 +126,23 @@ See [annotated fixture guide](../examples/README.md) and [project.json](../examp
 snapshot is authoritative for existing sets; the external source is not reapplied on
 open. Sets refer to the template ID, contain entered `fields`, `repeat_counts`,
 `assignments`, explicit folder mode and optional settings `overrides` (an empty object
-means no overrides). Snapshots and reference integrity receive semantic checks later.
+means no overrides). Stage 2 checks snapshot/reference integrity using saved definitions.
 
 `output.root` has a `base` and `path`. Base `project` means the saved JSON file's parent
 directory; `absolute` means an absolute platform path. Local asset references use the
 same bases. Relative local paths may contain `..` to reference external originals.
-Absolute/relative agreement is a later semantic check. Prefer relative references when
+Stage 2 checks absolute/relative agreement lexically for POSIX and Windows paths;
+drive-relative `C:foo` and root-relative `\foo` cannot act as project-relative paths.
+Prefer relative references when
 practical, but relocation may break external references without making the project invalid.
 
 `output.default_set_folder` is `{"mode":"root"}` or
-`{"mode":"pattern","pattern":"{set_id}"}`. Pattern syntax initially reserves
-`{set_id}`; other substitutions need a later specification. A set's `output_folder` is:
+`{"mode":"pattern","pattern":"{set_id}"}`. Project folder patterns accept `{set_id}`
+and exact naming-field IDs of each inheriting set's saved template, e.g.
+`units/{name}/{set_id}`. They do not accept `{index}` or `{ext}`. Unknown fields are
+integrity errors for affected inheriting sets; syntax is checked even in empty projects.
+An empty rendered folder is an invalid destination, never implicit shared-root mode.
+A set's `output_folder` is:
 
 | Value | Meaning |
 | --- | --- |
@@ -94,9 +153,17 @@ practical, but relocation may break external references without making the proje
 Folder override is explicit rather than using null/empty-string ambiguity. Custom and
 template-relative paths use portable `/` separators, cannot be absolute or traverse
 upward. Resolution is output root → chosen set subfolder → template-relative path →
-rendered filename. Full Windows checks (case folding, reserved names, invalid characters,
-trailing dots/spaces), symlinks/reparse points, containment and collisions remain later
-requirements; a passing schema does not authorise writing to a path.
+rendered filename. Stage 2 checks Windows invalid/control characters, device names,
+trailing dots/spaces, anchored/upward child paths, field-injected separators and
+case-insensitive (`casefold`) collisions across all included sets. Two slots claiming
+one destination conflict even when they share an asset. The configured output root
+itself may be absolute or parent-relative, with lexical name/base checks; restrictions
+on child paths do not prohibit legitimate external source paths.
+
+Existing output files, byte identity, symlinks/reparse points, actual resolved containment,
+permissions and metadata preservation remain Stage 6 execution responsibilities. A
+passing lexical plan is not permission to write or a promise of source availability.
+Case folding is a conservative lexical comparison, not a filesystem query.
 
 Project `output.output_format` defaults by convention to
 `{"active":false,"format":"preserve"}` and is required explicitly in v1. Other future
@@ -105,6 +172,29 @@ until conversion is implemented. Future set `overrides.output_format` and
 `overrides.image_types.<image_type_id>.output_format` follow the same inactive shape;
 future precedence is image type → set → project. `output.processing.active` must also
 be false. These fields reserve preferences only; extension changes are not conversion.
+
+### Extension resolution and preview plans
+
+`build_plan` accepts a mapping from asset ID to explicit service-supplied
+`ExtensionResolution(format, extension=None)`. The caller must provide trustworthy
+content-format information; core never infers it from original names, reference suffixes,
+or potentially stale known metadata. Without it, `unresolved_extension` is reported
+for that slot; other entries can still preview independently. The demo supplies none
+and displays `{ext}` only as an unresolved preview marker, never a concrete destination.
+
+When a matching existing extension is supplied (with or without a leading dot), its
+spelling/case is preserved. JPEG accepts jpg/jpeg/jfif/jpe; `.jfif` is not re-labelled PNG
+or converted. Mismatching/unknown format-extension pairs remain unresolved. Without an
+existing suffix, an explicit known format selects its canonical suffix (JPEG → jpg,
+TIFF → tif, otherwise the documented format's usual lowercase suffix). The alias table
+is a naming policy, not evidence that any decoder or codec was tested. Inactive project,
+set and image-type conversion preferences never change this preserve-only behaviour.
+
+Plans retain the based root separately from each relative destination, slot/asset ID,
+source reference, preview, completion and issues. Invalid lexical paths can be shown
+for diagnosis but their entries are not `lexically_ready`. Optional unassigned slots
+are listed as unassigned, without changing type-level minimum completion. No plan is
+executed or persisted by the core.
 
 ## Assets, durable storage and missing sources
 
@@ -120,7 +210,7 @@ slots. Source names never become identity or generated output names. Reference k
 - `exported`: reserved for explicit future finalisation rebinding to verified outputs,
   with project or absolute base. Stage 1 performs no rebinding or deletion.
 
-ID allocation and digest verification are service responsibilities in later stages.
+Core editing APIs require explicit stable IDs; digest verification is a later service responsibility.
 Do not treat the illustrative digest as proof of bytes. Known metadata may be empty
 or stale and remains when files disappear. Missing state is derived by future source
 resolution, not a persisted boolean. Opening/editing/saving preserves unresolved

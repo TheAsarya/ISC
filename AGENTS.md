@@ -15,7 +15,9 @@ add or explicitly supersede them when behaviour changes.
 - Use uv, the local `.venv`, src layout, pytest, and Ruff. Keep `uv.lock` current.
   Run the commands in README and the checks appropriate to the change.
 - Do not duplicate JSON Schema rules in a hand-written structural validator.
-  Later semantic validation belongs in the core and should explain domain errors.
+  Semantic validation belongs in the core and should explain domain errors. Keep
+  structural, integrity and readiness results distinct; incomplete fields/slots must
+  remain serialisable. Core plans never authorise filesystem writes.
 - Never claim codec support or external application compatibility without recording
   the environment, input/source, operation, and result actually tested.
 - Report deviations, verification evidence, remaining limitations, and blockers.

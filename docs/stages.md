@@ -5,8 +5,8 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 
 | Stage | Scope and acceptance criteria | Status |
 | --- | --- | --- |
-| **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Implemented / pending architecture review |
-| **2 — Core Project and Template Model** | Qt-independent models, stable IDs and slot generation, naming fields/options/counts, semantic requirements and snapshot use. Test references, ranges, identity preservation, project round-trips with missing sources and deterministic names. Define explicit template update boundaries without silently applying external edits. | Not started |
+| **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Accepted following architecture review at `5f5ec92` |
+| **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. Test references, constraints, count rejection, incomplete states, aliases and destination limits; no runtime image/I/O features. | Implemented / pending architecture review |
 | **3 — Managed Assets and Image Inspection** | Durable browser-managed data, local references, deduplication, retained unresolved metadata, content-based format inspection, orientation and representative preview policy, bounded cache. Test source-name collisions/shared assets, missing sources and actual codec matrix; do not infer support from dependencies. | Not started |
 | **4 — Desktop Editing Workflow** | Qt Widgets project/set navigation, dynamic forms, slots/previews/counts, completion/validation, browse/local assignment, replacement/Undo, missing-source recovery, filters and compact/lazy display. Verify stable identity and responsiveness across view/count changes. | Not started |
 | **5 — External Drag-and-Drop Compatibility** | Integrate source-supplied paths/image bytes/download URLs, background work, clear unsupported-page/download failures, ordered multi-drop and excess reporting. Record actual browser, Explorer, Q-Dir and FastStone versions/payloads/results; claims limited to tests. | Not started |
@@ -36,10 +36,36 @@ dependency; online installation then passed. No outstanding environment blocker 
 for these checks. Build archive contents were inspected: schemas included, local tools,
 caches and environments excluded.
 
-CI is configured for bootstrap checks on Linux. A hosted CI run has not been verified
-in this local record. Qt, Pillow, codecs and external drag sources were not installed
-or tested; no corresponding compatibility claim is made. Architecture review remains
-pending. Stages 2–8 remain not started.
+CI was configured for bootstrap checks on Linux. A hosted CI run was not verified
+in this local Stage 1 record. Qt, Pillow, codecs and external drag sources were not
+installed or tested; no corresponding compatibility claim is made. Owner architecture
+review now accepts the baseline at `5f5ec9294c1a1e5904ba3e69368ef4cfc507222a`.
+This status update does not claim additional Stage 1 verification.
+
+## Stage 2 verification record
+
+Verified locally on 2026-12-02, Windows x64, CPython 3.13.18 and uv 0.13.12.
+Local commands used `.tools/uv.exe`, the ignored workspace cache/interpreter and
+the repository `.venv`; README commands assume uv on PATH. No new dependencies,
+Qt/imaging extras, real artwork or external application integrations were installed.
+
+| Check | Command / evidence | Result |
+| --- | --- | --- |
+| Baseline inspection | `git status --short --branch`; `git diff 5f5ec92 --stat`; `git fetch origin`; `git remote show origin`; `git rev-list --left-right --count HEAD...origin/main` | Clean baseline matched reviewed commit and remote main (0/0); default branch main |
+| Locked setup | `uv sync --locked --offline` | Passed using existing cached dependencies; editable package refreshed; lock unchanged |
+| Import/status | `uv run --locked --offline python -c "import isc; print(isc.__file__)"`; `uv run --locked --offline isc`; `uv run --locked --offline python -m isc` | Passed; accurate Stage 2 status |
+| Ruff | `.venv/Scripts/ruff.exe check .`; `.venv/Scripts/ruff.exe format --check .` | Passed after formatting, including documented Python example |
+| Full tests | `uv run --locked --offline pytest -q --basetemp=.tools/pytest-stage2-release` | 171 passed; includes retained Stage 1 tests, schema parity/compatibility, semantic relationships, lossless WIP/reference data, safe count edits, naming/path/collision and CLI validation layers |
+| Fixture validation | `uv run --locked --offline isc-validate application examples/application.toml`; corresponding template/project commands | All three passed; original synthetic fixtures unchanged and unverified |
+| Demonstration | `uv run --locked --offline isc-preview examples/project.json` | Structure/integrity passed, six slots previewed, assignment-only minimums met; all six extensions explicitly unresolved, source/image status unchecked; no export |
+| Build/install | `uv build --offline`; `uv venv .tools/stage2-wheel-check`; `uv pip install --python .tools/stage2-wheel-check/Scripts/python.exe --offline dist/image_set_creator-0.1.0-py3-none-any.whl` | Passed in a separate clean environment; final rebuilt wheel reinstalled with `--reinstall --no-deps`; isolated import/core plan, packaged schemas and installed `isc-preview` passed |
+| Archive review | Inspected wheel/source archive member lists | Core modules and schemas included; `.tools`/`.venv` excluded |
+
+No check remains blocked. Build/cache hardlink warnings fell back to copying and did
+not affect results. CI retains its Linux platform and adds preview/build checks; no
+hosted Stage 2 run is claimed in this local record. Architecture review is pending.
+Stages 3–8 remain not started. No source-existence/image/codec, drag-and-drop or
+filesystem-execution compatibility has been established by these core checks.
 
 ## Deferred features (no new numbered stages)
 

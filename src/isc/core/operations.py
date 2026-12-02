@@ -1,0 +1,260 @@
+"""Small explicit editing operations. Rejected operations leave state unchanged.
+
+IDs are caller-supplied stable schema-valid identifiers, never derived from labels.
+Readiness-invalid field values remain editable and serialisable. Clear a field with
+``None`` (omit key), versus ``""`` (retain explicit empty text).
+"""
+
+from copy import deepcopy
+from dataclasses import dataclass
+
+from isc.core.issues import Issue, Location
+from isc.core.models import (
+    Asset,
+    Assignment,
+    FieldValue,
+    FolderPolicy,
+    FormatPreference,
+    OutputSettings,
+    PathReference,
+    ProcessingPreferences,
+    Project,
+    SetInstance,
+    SlotId,
+    Template,
+    TemplateSnapshot,
+)
+from isc.core.paths import relative_problem
+from isc.core.slots import generate_slots
+from isc.core.validation import validate_template
+
+
+@dataclass(frozen=True)
+class EditResult:
+    accepted: bool
+    issues: tuple[Issue, ...] = ()
+    affected_slots: tuple[SlotId, ...] = ()
+
+
+def _reject(
+    project,
+    code,
+    message,
+    *,
+    slot=None,
+    set_id=None,
+    image_type_id=None,
+    field_id=None,
+    affected=(),
+):
+    location = Location(
+        project_id=project.id,
+        set_id=slot.set_id if slot else set_id,
+        image_type_id=slot.image_type_id if slot else image_type_id,
+        index=slot.index if slot else None,
+        field_id=field_id,
+    )
+    return EditResult(False, (Issue(code, "integrity", message, location),), tuple(affected))
+
+
+def create_project(project_id: str, name: str, output_root: PathReference) -> Project:
+    return Project(
+        1,
+        project_id,
+        name,
+        [],
+        OutputSettings(
+            deepcopy(output_root),
+            FolderPolicy("pattern", pattern="{set_id}"),
+            FormatPreference(False, "preserve"),
+            ProcessingPreferences(False),
+        ),
+        [],
+        [],
+    )
+
+
+def register_template(project: Project, template: Template, source: str) -> EditResult:
+    if any(entry.id == template.id for entry in project.templates):
+        return _reject(
+            project, "duplicate_id", "Template ID already registered; no implicit update"
+        )
+    issues = validate_template(template, Location(project_id=project.id))
+    if issues:
+        return EditResult(False, tuple(issues))
+    project.templates.append(
+        TemplateSnapshot(template.id, template.version, source, deepcopy(template))
+    )
+    return EditResult(True)
+
+
+def register_asset(project: Project, asset: Asset) -> EditResult:
+    """Register metadata/reference only; importing or checking bytes is later work."""
+    if any(existing.id == asset.id for existing in project.assets):
+        return _reject(project, "duplicate_id", "Asset ID already registered")
+    project.assets.append(deepcopy(asset))
+    return EditResult(True)
+
+
+def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | None:
+    instances = [instance for instance in project.sets if instance.id == set_id]
+    if len(instances) != 1:
+        return None
+    instance = instances[0]
+    entries = [entry for entry in project.templates if entry.id == instance.template_id]
+    if len(entries) != 1:
+        return None
+    return instance, entries[0].snapshot
+
+
+def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
+    if any(instance.id == set_id for instance in project.sets):
+        return _reject(project, "duplicate_id", "Set ID already exists", set_id=set_id)
+    entries = [entry for entry in project.templates if entry.id == template_id]
+    if len(entries) != 1:
+        return _reject(
+            project, "unknown_template", "Template ID missing or ambiguous", set_id=set_id
+        )
+    template = entries[0].snapshot
+    issues = validate_template(template, Location(project_id=project.id, set_id=set_id))
+    if issues:
+        return EditResult(False, tuple(issues))
+    project.sets.append(
+        SetInstance(
+            set_id,
+            template_id,
+            {f.id: f.default for f in template.fields if f.default is not None},
+            {t.id: t.cardinality.default_count for t in template.image_types},
+            [],
+            FolderPolicy("inherit"),
+        )
+    )
+    return EditResult(True)
+
+
+def update_field(
+    project: Project, set_id: str, field_id: str, value: FieldValue | None
+) -> EditResult:
+    context = _context(project, set_id)
+    if context is None:
+        return _reject(
+            project, "invalid_edit_target", "Missing/ambiguous set or template", set_id=set_id
+        )
+    instance, template = context
+    if field_id not in {f.id for f in template.fields}:
+        return _reject(
+            project, "unknown_field", f"Unknown field: {field_id}", set_id=set_id, field_id=field_id
+        )
+    if value is None:
+        instance.fields.pop(field_id, None)
+    else:
+        instance.fields[field_id] = value
+    return EditResult(True)
+
+
+def assign_asset(project: Project, slot: SlotId, asset_id: str | None) -> EditResult:
+    """Assign/replace an asset; None explicitly clears this slot, never other slots."""
+    context = _context(project, slot.set_id)
+    if context is None:
+        return _reject(
+            project, "invalid_edit_target", "Missing/ambiguous set or template", slot=slot
+        )
+    instance, template = context
+    try:
+        active = slot in generate_slots(instance, template)
+    except ValueError:
+        active = False
+    if not active:
+        return _reject(project, "inactive_slot", "Slot is not active", slot=slot)
+    if asset_id is not None and sum(a.id == asset_id for a in project.assets) != 1:
+        return _reject(project, "unknown_asset", "Asset ID missing or ambiguous", slot=slot)
+    matches = [
+        a
+        for a in instance.assignments
+        if (a.image_type_id, a.index) == (slot.image_type_id, slot.index)
+    ]
+    if len(matches) > 1:
+        return _reject(
+            project, "duplicate_assignment", "Resolve duplicate saved assignments first", slot=slot
+        )
+    replacement = (
+        Assignment(slot.image_type_id, slot.index, asset_id) if asset_id is not None else None
+    )
+    if matches:
+        position = instance.assignments.index(matches[0])
+        if replacement is None:
+            instance.assignments.pop(position)
+        else:
+            instance.assignments[position] = replacement
+    elif replacement is not None:
+        instance.assignments.append(replacement)
+    return EditResult(True)
+
+
+def change_count(project: Project, set_id: str, image_type_id: str, count: int) -> EditResult:
+    context = _context(project, set_id)
+    if context is None:
+        return _reject(
+            project, "invalid_edit_target", "Missing/ambiguous set or template", set_id=set_id
+        )
+    instance, template = context
+    types = [t for t in template.image_types if t.id == image_type_id]
+    if len(types) != 1:
+        return _reject(
+            project,
+            "unknown_image_type",
+            "Image type missing or ambiguous",
+            set_id=set_id,
+            image_type_id=image_type_id,
+        )
+    card = types[0].cardinality
+    if not card.minimum <= count <= card.maximum:
+        return _reject(
+            project,
+            "invalid_count",
+            "Count outside template bounds",
+            set_id=set_id,
+            image_type_id=image_type_id,
+        )
+    affected = sorted(
+        {
+            SlotId(set_id, image_type_id, a.index)
+            for a in instance.assignments
+            if a.image_type_id == image_type_id
+            and not card.index_origin <= a.index < card.index_origin + count
+        }
+    )
+    if affected:
+        return _reject(
+            project,
+            "occupied_count_reduction",
+            "Clear affected slots before reducing count",
+            set_id=set_id,
+            image_type_id=image_type_id,
+            affected=affected,
+        )
+    instance.repeat_counts[image_type_id] = count
+    return EditResult(True)
+
+
+def change_folder(project: Project, set_id: str, policy: FolderPolicy) -> EditResult:
+    context = _context(project, set_id)
+    if context is None:
+        return _reject(
+            project, "invalid_edit_target", "Missing/ambiguous set or template", set_id=set_id
+        )
+    if policy.mode not in {"inherit", "root", "custom"}:
+        return _reject(project, "invalid_set_folder", "Unsupported set folder mode", set_id=set_id)
+    if policy.mode == "custom" and (policy.path is None or relative_problem(policy.path)):
+        return _reject(
+            project,
+            "invalid_set_folder",
+            "Custom path is not a valid relative folder",
+            set_id=set_id,
+        )
+    if policy.pattern is not None or (policy.mode != "custom" and policy.path is not None):
+        return _reject(
+            project, "invalid_set_folder", "Folder mode has incompatible properties", set_id=set_id
+        )
+    context[0].output_folder = deepcopy(policy)
+    return EditResult(True)

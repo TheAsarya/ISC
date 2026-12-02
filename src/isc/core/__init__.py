@@ -1,1 +1,1 @@
-"""Future pure project/template domain logic; must never import Qt."""
+"""Pure project/template models, editing, validation and lexical planning; no I/O or Qt."""

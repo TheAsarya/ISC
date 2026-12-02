@@ -50,6 +50,35 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
+**REQ-CFG-07** Text fields support required/optional values, regex and length
+constraints, and omitted defaults. Required fields can remain unfilled during editing;
+readiness issues do not prevent saving. Validate supplied defaults and invalid regexes.
+Keep omitted values distinct from explicit empty strings and never alter entered text.
+Template verification metadata supports unverified and verified status with optional
+reference URLs/notes; metadata never exempts a template from validation.
+
+## Pure core model and readiness
+
+**REQ-CORE-01** Distinguish malformed structure, inconsistent references/definitions,
+and valid incomplete editing state. Report stable issue codes with useful locations.
+Preserve incomplete and inconsistent supported data through model/data round-trips;
+an unresolved source path is not a nonexistent asset-ID reference.
+
+**REQ-CORE-02** Generate stable slots using effective counts or template defaults.
+Minimum cardinality counts assigned active slots at any indices, not only the first
+N. Reject ordinary reductions that deactivate occupied slots without changing state,
+returning affected identities; the user may clear them explicitly then retry.
+
+**REQ-CORE-03** Provide pure project/template registration, set/field/assignment/count/
+folder editing and JSON-compatible serialization. Use saved snapshots and explicit IDs.
+No source existence checks, image decoding, network access or filesystem mutation in core.
+
+**REQ-CORE-04** Preview destinations with exact field-ID, index/padding and extension
+substitution. Folder patterns support set ID and applicable naming fields. Reject unsafe
+or unsupported substitutions; do not evaluate Python formatting or expressions. Accept
+explicit service-supplied format/extension resolutions, leaving unavailable information
+unresolved without blocking unrelated previews. Only preserve behaviour is effective.
+
 ## Assets and missing sources (latest agreed policy)
 
 **REQ-ASSET-01** Local file drops reference the original by default; do not duplicate

@@ -69,7 +69,20 @@
                     "minLength": 1
                   },
                   "verification": {
-                    "const": "illustrative-unverified"
+                    "enum": [
+                      "illustrative-unverified",
+                      "verified"
+                    ]
+                  },
+                  "reference_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "verification_notes": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -99,15 +112,28 @@
                           "const": "text"
                         },
                         "default": {
-                          "type": "string",
-                          "minLength": 1
+                          "type": "string"
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "pattern": {
+                          "type": "string"
+                        },
+                        "min_length": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "max_length": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
                         "id",
                         "label",
-                        "kind",
-                        "default"
+                        "kind"
                       ],
                       "additionalProperties": false
                     },

@@ -1,4 +1,4 @@
-name: Stage 1 checks
+name: Core checks
 on: [push, pull_request]
 jobs:
   checks:
@@ -17,3 +17,5 @@ jobs:
       - run: uv run isc-validate application examples/application.toml
       - run: uv run isc-validate template examples/template.toml
       - run: uv run isc-validate project examples/project.json
+      - run: uv run isc-preview examples/project.json
+      - run: uv build

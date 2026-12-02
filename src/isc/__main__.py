@@ -2,8 +2,8 @@
 
 
 def main() -> None:
-    print("Image Set Creator (ISC) — Stage 1 bootstrap: configuration contracts available.")
-    print("Desktop editing, image operations, and export are not implemented.")
+    print("Image Set Creator (ISC) - Stage 2: core models and lexical previews available.")
+    print("Desktop editing, image inspection, and export writes are not implemented.")
 
 
 if __name__ == "__main__":

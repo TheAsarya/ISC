@@ -18,7 +18,7 @@ from isc.services.projects import parse_project
 @pytest.fixture
 def project():
     return parse_project(
-        load_document(Path(__file__).resolve().parents[1] / "examples/project.json")
+        load_document(Path(__file__).resolve().parents[1] / "examples/example_project_01.json")
     )
 
 

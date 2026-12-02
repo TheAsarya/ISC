@@ -121,6 +121,51 @@ the subsequent clean wheel environment verifies the intended dependency set inde
 The first offline runtime-wheel resolution lacked cached metadata and was rerun online
 successfully. No packaged standalone release has been built or verified.
 
+## Architecture-review correction: pending custom folders
+
+Verified on 2026-12-02 in the Windows/Qt/Python environment listed above, using
+offscreen real Qt widgets and temporary project files. This is a focused Stage 3
+correction; Stage 3 remains **implemented / pending architecture review**, and
+Stages 4–8 remain **not started**. The owner is reviewing the native GUI separately;
+no new manual/native GUI verification is claimed for this correction.
+
+Previously, `../outside` could be rejected by the edit operation but Save continued
+with the older model value and cleared the dirty flag. Selecting Custom with an empty
+path and navigating to another set also discarded the pending selection. The desktop
+now retains raw mode/path drafts by stable set ID, restores them on navigation and
+shows set-specific inline path feedback. Save and Save As validate all drafts before
+writing, retain input/dirty state on failure, and report each affected set and problem.
+Choosing Save during Close, New or Open propagates this failure and retains the current
+project. Corrected drafts save/reopen with their intended policies. Existing incomplete
+naming/slots and missing sources remain saveable. No persisted schema changes or
+general editing framework were introduced.
+
+| Check | Command / evidence | Result |
+| --- | --- | --- |
+| Focused Qt workflows | `python -m pytest -q tests/test_desktop.py --basetemp=.tools/test-folder-drafts-qt2` | 21 passed; includes 11 new regression cases |
+| Full suite | `python -m pytest -q --basetemp=.tools/test-folder-drafts-full --junitxml=.tools/folder-drafts-results.xml` | 233 passed, 1 skipped; three existing Qt test-event deprecation warnings |
+| Ruff lint | `.venv/Scripts/ruff.exe check .` | Passed |
+| Ruff formatting | `.venv/Scripts/ruff.exe format --check .` | Passed; 45 files already formatted |
+| Diff whitespace | `git diff --check` | Passed |
+
+Test commands used `.venv/Scripts/python.exe` with `ISC_REQUIRE_RUNTIME_TESTS=1`
+and `QT_QPA_PLATFORM=offscreen`. The skip remains the Windows directory-symlink
+privilege test described above; no Qt tests were skipped. New regression coverage
+checks byte-for-byte preservation of the saved project and existing Save As target,
+absence of a new target after rejection, pending empty/invalid input across set
+navigation, successful correction/Save/Save As/reopen, failed Save during all three
+Close/New/Open flows, and explicit Discard resetting drafts for a new document.
+
+The owner's earlier rename to `examples/example_project_01.json` is preserved.
+Tests, current development commands, CI and example links now use that name rather
+than the removed `examples/project.json`. Historical verification commands in the
+stage register retain their original filenames. No artwork or later-stage runtime features were added.
+
+Drafts remain in memory until a document is replaced or explicitly discarded; they
+are not crash recovery or Undo. Destination previews continue to use accepted model
+values while a folder draft is invalid, with the separate folder feedback identifying
+the pending problem. Deferred features and codec/application support claims are unchanged.
+
 ## Actual decoder evidence
 
 | Format | Inputs/operations verified in this environment |

@@ -74,8 +74,8 @@ uv run ruff format --check .
 uv run pytest
 uv run isc-validate application examples/application.toml
 uv run isc-validate template examples/template.toml
-uv run isc-validate project examples/project.json
-uv run isc-preview examples/project.json
+uv run isc-validate project examples/example_project_01.json
+uv run isc-preview examples/example_project_01.json
 uv build
 ```
 

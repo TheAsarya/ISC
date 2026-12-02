@@ -2,7 +2,7 @@ These are synthetic contract fixtures, with no bundled artwork or network activi
 None is game-ready. `template.toml` and the project's embedded snapshot describe the
 same definition. TOML comments annotate authored settings; this file annotates JSON.
 
-`project.json` contains two sets using one snapshot. Alpha inherits the project's
+`example_project_01.json` contains two sets using one snapshot. Alpha inherits the project's
 `{set_id}` subfolder policy; beta uses `characters/beta`. The alternative
 `{"mode":"root"}` uses the shared output root directly (covered by tests).
 Inactive output format settings reserve future conversion preferences; preserve is

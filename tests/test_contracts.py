@@ -14,14 +14,14 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 @pytest.fixture
 def project():
-    return load_document(EXAMPLES / "project.json")
+    return load_document(EXAMPLES / "example_project_01.json")
 
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_schemas_are_valid_and_fixtures_conform(kind):
     Draft202012Validator.check_schema(schema_for(kind))
-    suffix = "json" if kind == "project" else "toml"
-    validate(kind, load_document(EXAMPLES / f"{kind}.{suffix}"))
+    filename = "example_project_01.json" if kind == "project" else f"{kind}.toml"
+    validate(kind, load_document(EXAMPLES / filename))
 
 
 def test_template_snapshot_matches_authored_definition(project):

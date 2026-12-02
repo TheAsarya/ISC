@@ -95,6 +95,14 @@ and warning dialogs do not block accessibility setter callbacks. Final checks pa
 See [detailed verification and walkthrough](verification/stage3.md). No hosted CI result
 is claimed here. Stages 4–8 remain not started.
 
+Architecture-review correction (2026-12-02): desktop drafts now retain pending
+custom-folder mode/path input by stable set ID across navigation. Save/Save As check
+all drafts before writing, and Close/New/Open honour failed saves. Focused Qt checks:
+**21 passed**; full suite: **233 passed, 1 skipped**, with the same three Qt test-event
+warnings and Windows symlink-privilege skip. Ruff lint/format and diff checks passed.
+See the detailed verification record for regression scope and commands. Stage 3 remains
+**implemented / pending architecture review**; later stage statuses are unchanged.
+
 ## Deferred features (no new numbered stages)
 
 Source renaming; conversion, resizing/cropping/compositing/frame extraction/sheet

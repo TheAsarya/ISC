@@ -38,7 +38,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 @pytest.fixture
 def data():
-    return load_document(EXAMPLES / "project.json")
+    return load_document(EXAMPLES / "example_project_01.json")
 
 
 @pytest.fixture

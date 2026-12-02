@@ -11,7 +11,7 @@ from isc.services.preview import main
 
 @pytest.mark.parametrize("mode,exit_code", [("wip", None), ("integrity", 2), ("structure", 1)])
 def test_preview_validation_layers(tmp_path, monkeypatch, capsys, mode, exit_code):
-    data = load_document(Path(__file__).resolve().parents[1] / "examples/project.json")
+    data = load_document(Path(__file__).resolve().parents[1] / "examples/example_project_01.json")
     if mode == "wip":
         data["sets"][0]["fields"].pop("name")
     elif mode == "integrity":

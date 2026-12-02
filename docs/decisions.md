@@ -30,6 +30,16 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-022 | selected | Add the small `rfc3986-validator` dependency so jsonschema's declared URI format checks actually run before managed metadata is published. Contract shapes/version remain unchanged; malformed URIs that previously slipped through an absent optional checker are now rejected. |
 | 2026-12-02 | DEC-023 | selected | Ignore `*.json` by default throughout the checkout, except JSON under `src/isc/` and `examples/` for package contracts and synthetic examples. This supersedes relying on a `.isc.json` suffix to ignore personal projects; ordinary `.json` filenames are supported. Keep personal data outside the exception folders. Existing tracked files remain tracked, and separate user-data folder exclusions remain in effect. |
 
+## Stage 3 folder-edit correction
+
+**DEC-024 — selected, 2026-12-02:** Retain per-set raw folder mode/path drafts by
+stable ID in the desktop layer. Validate every pending draft through existing core
+path/edit rules before Save or Save As reaches persistence; show set-specific feedback
+and propagate failure through Close/New/Open unsaved-change handling. No schema or
+core/service contract changes. This corrects Stage 3's silent save of an older folder
+value and loss of unfinished edits on navigation; Stage 3 remains implemented/pending
+architecture review, and Stages 4–8 remain not started.
+
 ## Explicitly superseded storage proposals
 
 The latest agreed policy supersedes these proposals; do not reintroduce them as defaults:

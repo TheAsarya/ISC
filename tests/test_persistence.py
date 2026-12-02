@@ -22,7 +22,7 @@ from isc.services.projects import parse_project, project_data
 
 @pytest.fixture
 def project():
-    data = load_document(Path(__file__).resolve().parents[1] / "examples/project.json")
+    data = load_document(Path(__file__).resolve().parents[1] / "examples/example_project_01.json")
     data["sets"][0]["fields"].pop("name")
     return parse_project(data)
 

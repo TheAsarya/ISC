@@ -178,6 +178,14 @@ where supported; failures preserve the previous project file. Explicit file cont
 governs relative paths. Save As preserves reference meaning; reject unsupported managed
 asset relocation before writing. Missing sources never gate opening/editing/saving.
 
+**REQ-PERSIST-02** Preserve pending per-set folder mode/path edits by stable set ID
+across navigation, including empty/invalid custom input, and restore useful validation
+feedback. Save and Save As check all folder drafts before writing. Rejected/unfinished
+edits abort the save without substituting a previous model value, retaining input and
+dirty state and identifying each affected set/problem. Close/New/Open must honour a
+failed Save and keep the current project open. Correcting a draft permits normal saving;
+incomplete naming fields, unfilled slots and missing sources remain saveable.
+
 ## Architecture and examples
 
 **REQ-ARCH-01** Intended desktop stack: PySide6/Qt Widgets, Pillow for inspection and

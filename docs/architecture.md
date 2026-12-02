@@ -171,3 +171,11 @@ The slot widget accepts exactly one local file URL; multiple local files are rej
 with an explanation and no assignment. Occupied replace/clear requires confirmation
 until Undo arrives. All assignments use existing core operations and stable IDs.
 Browsers, HTTP downloads, Q-Dir and FastStone have not been integrated or verified.
+
+Pending set-folder input lives in a small desktop-only dictionary keyed by stable set
+ID, retaining raw mode/path values across form rebuilds. Existing core path checks and
+`change_folder` accept or reject the draft; rejected text never replaces the model's
+folder policy. Both save paths check all drafts before persistence. Failed saves retain
+the current document, dirty state and input, including during Close/New/Open prompts.
+Replacing the document after a successful open/new (or explicit discard) resets drafts.
+This Stage 3 correction adds neither a general editing framework nor a persisted draft schema.

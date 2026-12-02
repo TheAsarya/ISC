@@ -1,7 +1,7 @@
 """First usable desktop workflow; domain rules stay in core and I/O in services."""
 
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThreadPool, QTimer, Slot
@@ -41,6 +41,7 @@ from isc.core.operations import (
     register_template,
     update_field,
 )
+from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
 from isc.core.slots import effective_count, generate_slots
 from isc.desktop.slots import SlotCard
@@ -77,12 +78,21 @@ QScrollArea { border: none; background: transparent; }
 """
 
 
+@dataclass(frozen=True)
+class FolderDraft:
+    """Raw desktop input, including values that cannot enter the saved model."""
+
+    mode: str
+    path: str
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.document: ProjectDocument | None = None
         self.dirty = False
         self.selected_set_id: str | None = None
+        self._folder_drafts: dict[str, FolderDraft] = {}
         self.slot_cards: dict[SlotId, SlotCard] = {}
         self.field_controls = {}
         self.count_controls = {}
@@ -349,6 +359,7 @@ class MainWindow(QMainWindow):
         self._requests.clear()
         self.inspections.clear()
         self.cache.clear()
+        self._folder_drafts.clear()
         self.document = document
         self.dirty = False
         self._building = True
@@ -367,14 +378,13 @@ class MainWindow(QMainWindow):
     def save(self) -> bool:
         return self.save_to(self.document.path) if self.document else False
 
-    def save_as(self):
+    def save_as(self) -> bool:
         if not self.document:
-            return
+            return False
         path, _ = QFileDialog.getSaveFileName(
             self, "Save project as", str(self.document.path), "ISC projects (*.json)"
         )
-        if path:
-            self.save_to(Path(path))
+        return self.save_to(Path(path)) if path else False
 
     def save_to(self, path: Path) -> bool:
         if not self.document:
@@ -384,18 +394,16 @@ class MainWindow(QMainWindow):
                 raise ValueError("Project name and output root must not be empty")
             if self.default_folder.currentData() == "pattern" and not self.folder_pattern.text():
                 raise ValueError("Enter a folder pattern or choose the shared root")
-            instance, _ = self._selected()
-            if (
-                instance
-                and self.set_folder_mode.currentData() == "custom"
-                and not self.set_folder_path.text()
-            ):
-                raise ValueError("Enter the pending custom subfolder before saving")
+            folder_errors = [
+                problem
+                for set_id, draft in self._folder_drafts.items()
+                if (problem := self._apply_folder_draft(set_id, draft))
+            ]
+            if folder_errors:
+                raise ValueError("\n".join(folder_errors))
             self._project_name_changed()
             self._output_changed()
             self._default_folder_changed()
-            if instance:
-                self._set_folder_changed()
             saved = save_project(self.document.project, path, previous_path=self.document.path)
             self.document = saved
             self.dirty = False
@@ -576,15 +584,22 @@ class MainWindow(QMainWindow):
                 ("Custom relative subfolder", "custom"),
             ]:
                 folder.addItem(label, mode)
-            folder.setCurrentIndex(folder.findData(instance.output_folder.mode))
+            draft = self._folder_drafts.get(
+                instance.id,
+                FolderDraft(instance.output_folder.mode, instance.output_folder.path or ""),
+            )
+            folder.setCurrentIndex(folder.findData(draft.mode))
             self.set_folder_mode = folder
-            self.set_folder_path = QLineEdit(instance.output_folder.path or "")
-            self.set_folder_path.setEnabled(instance.output_folder.mode == "custom")
+            self.set_folder_path = QLineEdit(draft.path)
+            self.set_folder_path.setEnabled(draft.mode == "custom")
             folder.currentIndexChanged.connect(self._set_folder_changed)
+            self.set_folder_path.textChanged.connect(self._remember_folder_draft)
             self.set_folder_path.editingFinished.connect(self._set_folder_changed)
-            self.set_folder_path.textEdited.connect(lambda _: self._changed())
             self.set_form.addRow("Set output folder", folder)
             self.set_form.addRow("Custom subfolder", self.set_folder_path)
+            self.set_folder_feedback = QLabel(self._folder_draft_problem(instance.id, draft) or "")
+            self.set_folder_feedback.setWordWrap(True)
+            self.set_form.addRow(self.set_folder_feedback)
         self._building = False
         self._render_slots()
 
@@ -650,18 +665,45 @@ class MainWindow(QMainWindow):
     def _set_folder_changed(self):
         if self._building:
             return
-        mode = self.set_folder_mode.currentData()
-        self.set_folder_path.setEnabled(mode == "custom")
-        if mode == "custom" and not self.set_folder_path.text():
-            self.set_folder_path.setPlaceholderText("Enter a relative folder, then press Enter")
-            self._changed()
+        self._remember_folder_draft()
+        self.set_folder_feedback.setText(
+            self._apply_folder_draft(
+                self.selected_set_id, self._folder_drafts[self.selected_set_id]
+            )
+            or ""
+        )
+        self.update_feedback()
+
+    def _remember_folder_draft(self):
+        if self._building:
             return
-        policy = FolderPolicy(mode, path=self.set_folder_path.text() if mode == "custom" else None)
-        result = change_folder(self.document.project, self.selected_set_id, policy)
-        if not result.accepted:
-            self._message("; ".join(issue.message for issue in result.issues))
-            return
+        draft = FolderDraft(self.set_folder_mode.currentData(), self.set_folder_path.text())
+        self._folder_drafts[self.selected_set_id] = draft
+        self.set_folder_path.setEnabled(draft.mode == "custom")
+        self.set_folder_feedback.setText(
+            self._folder_draft_problem(self.selected_set_id, draft) or ""
+        )
         self._changed()
+
+    def _folder_draft_problem(self, set_id: str, draft: FolderDraft) -> str | None:
+        instance = next(s for s in self.document.project.sets if s.id == set_id)
+        label = f"Set {instance.fields.get('name') or 'Unnamed'} ({set_id})"
+        if draft.mode == "custom":
+            if not draft.path:
+                return f"{label}: Enter the pending custom subfolder before saving."
+            if problem := relative_problem(draft.path):
+                return f"{label}: Custom subfolder {draft.path!r}: {problem}."
+        return None
+
+    def _apply_folder_draft(self, set_id: str, draft: FolderDraft) -> str | None:
+        """Commit accepted input through core; return a set-specific error otherwise."""
+        if problem := self._folder_draft_problem(set_id, draft):
+            return problem
+        policy = FolderPolicy(draft.mode, path=draft.path if draft.mode == "custom" else None)
+        result = change_folder(self.document.project, set_id, policy)
+        if not result.accepted:
+            return f"Set {set_id}: " + "; ".join(issue.message for issue in result.issues)
+        return None
 
     def _project_name_changed(self):
         if (

@@ -125,7 +125,8 @@ Substituted field values must not inject `/` or `\`; no sanitising or counters a
 
 ## Projects and snapshots
 
-See [annotated fixture guide](../examples/README.md) and [project.json](../examples/project.json).
+See [annotated fixture guide](../examples/README.md) and
+[example_project_01.json](../examples/example_project_01.json).
 `templates` records ID, version, advisory source locator and complete snapshot. The
 snapshot is authoritative for existing sets; the external source is not reapplied on
 open. Sets refer to the template ID, contain entered `fields`, `repeat_counts`,
@@ -229,6 +230,15 @@ depend solely on project closure. No cleanup/finalisation state machine is reser
 speculatively beyond the necessary exported reference kind.
 
 ## Stage 3 persistence and Save As
+
+The desktop retains pending per-set folder mode/path input by stable set ID, including
+empty and invalid custom paths, across navigation. Rejected input stays outside the
+persisted model, with inline feedback. Save and Save As check every set's folder draft
+before writing; any rejected/unfinished folder edit aborts the save, identifies the set
+and problem, and retains input/dirty state. Choosing Save during Close, New or Open
+also honours this failure. Correct the path or explicitly choose inherit/shared-root
+to resolve the draft. This guard does not prevent saving incomplete naming fields,
+unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
 No schema shape/version change is needed for Stage 3. Existing snapshots, source
 paths, IDs, optional properties and inactive preferences remain supported. JSON files

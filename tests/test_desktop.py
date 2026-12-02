@@ -269,6 +269,130 @@ def test_pending_invalid_settings_do_not_silently_save_different_values(window, 
     assert next(s for s in restored.sets if s.id == identity).output_folder.path == "custom-folder"
 
 
+@pytest.mark.parametrize("existing_destination", [False, True])
+def test_invalid_nonempty_folder_blocks_save_and_save_as(
+    window, tmp_path, monkeypatch, existing_destination
+):
+    path = tmp_path / "project.json"
+    identity = new_set(window, path)
+    assert window.save()
+    original = path.read_bytes()
+    original_document = window.document
+    original_policy = window.document.project.sets[0].output_folder
+    destination = tmp_path / "save-as.json"
+    if existing_destination:
+        destination.write_bytes(b"existing destination must survive")
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("custom"))
+    enter_text(window.set_folder_path, "../outside")
+    assert identity in window.set_folder_feedback.text()
+    assert "upward-traversing" in window.set_folder_feedback.text()
+    assert not window.save()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    assert not window.save_as()
+    assert path.read_bytes() == original
+    if existing_destination:
+        assert destination.read_bytes() == b"existing destination must survive"
+    else:
+        assert not destination.exists()
+    assert window.document is original_document
+    assert window.document.project.sets[0].output_folder == original_policy
+    assert window.dirty and window.set_folder_path.text() == "../outside"
+    assert window.set_folder_mode.currentData() == "custom"
+    assert identity in window.messages[-1] and "upward-traversing" in window.messages[-1]
+    window.set_folder_path.setText("characters/corrected")
+    assert not window.set_folder_feedback.text()
+    assert window.save()
+    assert window.open_path(path)
+    assert window.set_folder_path.text() == "characters/corrected"
+    assert window.document.project.sets[0].output_folder.path == "characters/corrected"
+
+
+@pytest.mark.parametrize("pending_path", ["", "../outside"])
+def test_folder_drafts_survive_navigation_and_validate_all_sets(
+    window, tmp_path, monkeypatch, pending_path
+):
+    path = tmp_path / "project.json"
+    first = new_set(window, path)
+    second = window.add_set("synthetic-pack")
+    assert window.save()
+    original = path.read_bytes()
+    window.navigator.setCurrentRow(0)
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("custom"))
+    window.set_folder_path.setText(pending_path)
+    window.navigator.setCurrentRow(1)
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("root"))
+    assert not window.save()
+    assert path.read_bytes() == original and window.dirty
+    assert first in window.messages[-1]
+    destination = tmp_path / "corrected.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    assert not window.save_as() and not destination.exists()
+    window.navigator.setCurrentRow(0)
+    assert window.selected_set_id == first
+    assert window.set_folder_mode.currentData() == "custom"
+    assert window.set_folder_path.text() == pending_path
+    assert first in window.set_folder_feedback.text()
+    window.set_folder_path.setText("characters/alpha")
+    window.navigator.setCurrentRow(1)
+    assert window.selected_set_id == second
+    assert window.set_folder_mode.currentData() == "root"
+    assert window.save_as()
+    assert not window.dirty
+    assert path.read_bytes() == original  # Successful Save As still preserves the old file.
+    assert window.open_path(destination)
+    sets = {instance.id: instance for instance in window.document.project.sets}
+    assert sets[first].output_folder.mode == "custom"
+    assert sets[first].output_folder.path == "characters/alpha"
+    assert sets[second].output_folder.mode == "root"
+    window.navigator.setCurrentRow(0)
+    assert window.set_folder_mode.currentData() == "custom"
+    assert window.set_folder_path.text() == "characters/alpha"
+    assert not window.set_folder_feedback.text()
+
+
+@pytest.mark.parametrize("operation", ["new", "open", "close"])
+@pytest.mark.parametrize("pending_path", ["", "../outside"])
+def test_failed_folder_save_prevents_project_switch_or_close(
+    window, tmp_path, monkeypatch, operation, pending_path
+):
+    path = tmp_path / "project.json"
+    first = new_set(window, path)
+    window.add_set("synthetic-pack")
+    assert window.save()
+    original = path.read_bytes()
+    document = window.document
+    window.navigator.setCurrentRow(0)
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("custom"))
+    window.set_folder_path.setText(pending_path)
+    window.navigator.setCurrentRow(1)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Save)
+    if operation == "new":
+        target = tmp_path / "new.json"
+        assert not window.new_project(target, "New")
+        assert not target.exists()
+    elif operation == "open":
+        assert not window.open_path(path)
+    else:
+        assert not window.close()
+        assert window.isVisible() and window.source_timer.isActive()
+    assert window.document is document
+    assert path.read_bytes() == original and window.dirty
+    assert first in window.messages[-1]
+    window.navigator.setCurrentRow(0)
+    assert window.set_folder_mode.currentData() == "custom"
+    assert window.set_folder_path.text() == pending_path
+
+
+def test_folder_drafts_reset_only_when_document_is_replaced(window, tmp_path, monkeypatch):
+    first = new_set(window, tmp_path / "project.json")
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("custom"))
+    window.set_folder_path.setText("../outside")
+    assert first in window._folder_drafts
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Discard)
+    assert window.new_project(tmp_path / "new.json", "New")
+    assert not window._folder_drafts and not window.dirty
+
+
 def test_repeat_count_events_keep_the_active_form_controls_alive(window, tmp_path):
     identity = new_set(window, tmp_path / "project.json")
     spinner = window.count_controls["expression"]

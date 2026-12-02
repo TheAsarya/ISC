@@ -1,0 +1,143 @@
+# Canonical requirements
+
+This document records agreed behaviour. IDs are stable references for prompts and
+review; sequence numbers here do not redefine stage numbers. Implementation timing
+is governed by [stages](stages.md). Examples are illustrative unless separately
+verified. Selected contract details are in [configuration](configuration.md).
+
+## Workflow and project meaning
+
+**REQ-WF-01** Create/open a project, add one or more set instances from reusable
+set-type templates, enter naming fields and template options, assign existing
+images to graphical slots by dropping or browsing, review previews/completion/
+validation/destination filenames, then export named copies to configured folders.
+
+**REQ-WF-02** A set can represent a character, unit, expression pack, item, or other
+asset collection. A project is an ongoing user-defined collection, normally for a
+game/mod, containing one or many sets; it need not cover a whole game. Sets may use
+different templates.
+
+## Configuration and identity
+
+**REQ-CFG-01** Authored application settings/templates use TOML. Saved projects use
+JSON with schema versions. Application settings contain general preferences,
+copy/rename preference, collision policy, interface/cache preferences and defaults.
+Copy is the initial mode; source renaming is deferred.
+
+**REQ-CFG-02** Templates contain metadata (game, edition, asset type), stable ID and
+version, text/choice/ranged naming fields, stable image-type IDs, filename patterns,
+numbering/padding, explicit cardinality for required/optional/repeated types, repeat
+ranges/index origin, groups/subgroups, optional dimensions/transparency, and relative
+output paths. Templates use `{ext}` and must not hardcode output formats or carry
+copy/rename/preserve-originals flags. No separate game-level file is initially needed.
+
+**REQ-CFG-03** Projects contain ID/name/schema version, template references and
+embedded definitions, set instances, asset references, shared output root, default
+per-set folder policy, future output-format/processing settings and explicit
+overrides. Sets have stable ID/template reference, entered fields/options, stable
+slot assignments, optional folder override and applicable project-setting overrides.
+
+**REQ-CFG-04** Resolve destinations as project output root → optional set subfolder
+→ template-relative image path. Distinguish inherit, shared root directly, and custom
+relative subfolder. Output-format preferences belong to projects, including future
+per-set/per-image-type overrides. Default is preserve; conversion is deferred.
+
+**REQ-CFG-05** Store identities separately from labels and view order. Repeated slots
+retain identity across sorting, filtering, and count changes; never silently reassign
+images when reducing a count. Prefer relative local references with explicit bases.
+
+**REQ-CFG-06** Save the template definition used by a project. External edits must
+not silently change existing projects. Explicit template updates/migrations need a
+later defined workflow.
+
+## Assets and missing sources (latest agreed policy)
+
+**REQ-ASSET-01** Local file drops reference the original by default; do not duplicate
+every local import. Browser image data/downloads require dependable local working
+bytes in an organised project-managed asset directory. Original names are metadata,
+not identity or destination names. Different files named `image.png` must coexist;
+identical imported contents share a managed copy within a project. One asset can
+serve multiple slots. Thumbnails are bounded disposable cache data, never originals.
+
+**REQ-ASSET-02** Opening, editing, and saving do not require all referenced sources
+to exist. Retain missing assignments, references, original names and known metadata;
+later UI shows missing-source state and supports locate, replace, and searching a
+selected folder. Missing exported copies are unresolved references too.
+
+**REQ-ASSET-03** A URL is optional provenance, not a guaranteed recoverable original.
+Opening a project never automatically redownloads missing sources. Evictable temporary
+cache must not be the only dependable storage for saved browser assignments.
+
+**REQ-ASSET-04** Cleanup never deletes external user files. Managed cleanup must
+account for shared references and Undo. Optional per-set finalisation can rebind to
+verified exported copies and remove redundant managed sources; ongoing use must not
+depend on finalisation or on project closure. Cleanup/finalisation are deferred.
+
+## Export and conflicts
+
+**REQ-EXP-01** Initial export copies complete files, preserving bytes, metadata and
+source files. Destination names come from templates/fields, not source names. A
+renamed extension is not conversion. Exact metadata guarantees require filesystem
+and packaging verification; do not promise untested platform behaviour.
+
+**REQ-EXP-02** Validate a complete export plan before writes. Detect conflicts across
+all sets sharing a destination. Skip identical existing outputs; distinguish differing
+outputs and apply application collision preferences with batch review where needed.
+Distinct slots targeting the same destination require explicit resolution, even if
+sources happen to match. Never silently append counters to required filenames.
+
+**REQ-EXP-03** Missing sources must not prevent unrelated sets exporting. Offer
+explicit partial export of available images with clear omissions; incomplete exports
+must never be reported complete.
+
+**REQ-EXP-04** Account for Windows case-insensitivity, reserved/invalid names, trailing
+dots/spaces, and traversal or other paths escaping the destination. Domain/path
+resolution and a full export engine are not part of Stage 1.
+
+## Image inspection and processing
+
+**REQ-IMG-01** Minimum input targets: PNG, JPEG, WebP; recognise JPEG aliases such as
+`.jfif`. Additional initial targets, subject to runtime verification: GIF, BMP, TIFF,
+TGA, ICO, AVIF. Detect actual format from content. Codec availability is unestablished
+in both development and packaged environments; a target list is not a support claim.
+
+**REQ-IMG-02** Keep original bytes for unprocessed copying. Apply EXIF orientation
+to preview/dimension interpretation. Detect animated, multipage, multiresolution
+inputs, and identify the representative image used for preview. Copy complete files;
+never silently flatten animation or select an export frame/page.
+
+**REQ-IMG-03** Deferred: SVG, HEIC/HEIF, DDS; conversion, resizing, cropping, layer
+compositing, frame extraction and sprite-sheet assembly. Future sheet export must
+allow multiple slots to feed one output image without building sheet machinery now.
+
+## Import and desktop interaction
+
+**REQ-UI-01** Target drag sources: web browsers, Explorer, Q-Dir, FastStone. Handle
+local paths, image data and downloadable image URLs as actually supplied. Never
+assume a browser drop contains the original. Clearly reject unsupported page links
+and inaccessible downloads. Verify real application compatibility during Stage 5.
+
+**REQ-UI-02** Downloads and thumbnails run in the background. Occupied-slot
+replacement supports Undo. Multiple-image drops fill available repeated-group slots
+in order; report excess without silently displacing unrelated assignments.
+
+**REQ-UI-03** Provide set navigation, dynamic naming forms, graphical empty slots
+and previews, required/optional status and destination previews, repeat controls within
+ranges, completion/validation feedback, grouping/search/missing-assigned-invalid
+filters, adjustable thumbnails and compact views. Use lazy/virtualised display for
+large collections and preserve assignment identities across view changes.
+
+## Architecture and examples
+
+**REQ-ARCH-01** Intended desktop stack: PySide6/Qt Widgets, Pillow for inspection and
+future processing. Core is Qt-independent; services perform I/O; desktop presents
+and interacts. Image operations should be reusable from a Python web backend, but
+do not build one. Browser migration needs a new UI and browser file workflows. No
+elaborate plugin framework or speculative abstraction hierarchy.
+
+**REQ-EX-01** Initial example targets: Baldur's Gate II portraits (small,
+dimension-specific; edition unconfirmed), Wesnoth units (required/optional artwork,
+repeated animation frames), SillyTavern expressions (named expressions/variants),
+Dwarf Fortress (large-set UI fixture, not initially a complete game-ready graphics
+exporter). Invented rules are not universal game requirements. Game configuration
+files and ISC templates are different deliverables. No assets downloaded in Stage 1.

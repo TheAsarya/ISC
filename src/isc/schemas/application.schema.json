@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/TheAsarya/ISC/schemas/application.schema.json",
+  "title": "ISC application v1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "operation": {
+      "const": "copy"
+    },
+    "collision_policy": {
+      "enum": [
+        "review",
+        "skip",
+        "replace"
+      ]
+    },
+    "interface": {
+      "type": "object",
+      "properties": {
+        "thumbnail_size": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 512
+        },
+        "compact_view": {
+          "type": "boolean"
+        },
+        "theme": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        }
+      },
+      "required": [
+        "thumbnail_size",
+        "compact_view",
+        "theme"
+      ],
+      "additionalProperties": false
+    },
+    "cache": {
+      "type": "object",
+      "properties": {
+        "thumbnail_max_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "thumbnail_max_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "project_directory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output_directory": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "project_directory",
+        "output_directory"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "operation",
+    "collision_policy",
+    "interface",
+    "cache",
+    "defaults"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,16 @@
+# Synthetic operating preferences. Copy is the only initial operation.
+schema_version = 1
+operation = "copy"
+collision_policy = "review" # differing existing outputs: review, skip, or replace
+
+[interface]
+thumbnail_size = 128
+compact_view = false
+theme = "system"
+
+[cache]
+thumbnail_max_bytes = 268435456 # bounded, disposable thumbnails only
+
+[defaults]
+project_directory = "projects"
+output_directory = "exports"

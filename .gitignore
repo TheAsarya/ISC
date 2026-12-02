@@ -1,0 +1,19 @@
+.venv/
+.tools/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+# Real user data stays outside version control; synthetic fixtures live in examples/.
+/projects/
+/imports/
+/assets/
+/exports/
+/output/
+*.isc.json
+!examples/**/*.isc.json

@@ -1,0 +1,19 @@
+name: Stage 1 checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+      - run: uv run python -m isc
+      - run: uv run isc-validate application examples/application.toml
+      - run: uv run isc-validate template examples/template.toml
+      - run: uv run isc-validate project examples/project.json

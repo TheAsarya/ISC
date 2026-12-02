@@ -1,0 +1,71 @@
+# Illustrative invented conventions, NOT a game-ready template.
+schema_version = 1
+id = "synthetic-pack"
+version = "1.0.0"
+label = "Synthetic pack"
+
+[metadata]
+game = "Fictional example"
+edition = "Unspecified"
+asset_type = "expression pack"
+verification = "illustrative-unverified"
+
+[[fields]]
+id = "name"
+label = "Name"
+kind = "text"
+default = "example"
+
+[[fields]]
+id = "mood"
+label = "Mood"
+kind = "choice"
+default = "calm"
+choices = [{id = "calm", label = "Calm"}, {id = "happy", label = "Happy"}]
+
+[[fields]]
+id = "rank"
+label = "Rank"
+kind = "integer"
+minimum = 1
+maximum = 9
+default = 1
+
+[[groups]]
+id = "art"
+label = "Artwork"
+
+[[groups]]
+id = "expressions"
+label = "Expressions"
+parent_id = "art"
+
+[[image_types]]
+id = "portrait"
+label = "Portrait"
+group_id = "art"
+filename_pattern = "{name}_{mood}_{rank}_portrait_{index}.{ext}"
+relative_output_path = "art"
+cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
+numbering = {padding = 2}
+requirements = {width = 128, height = 128, transparency = "any"}
+
+[[image_types]]
+id = "badge"
+label = "Badge"
+group_id = "art"
+filename_pattern = "{name}_{mood}_{rank}_badge_{index}.{ext}"
+relative_output_path = "art"
+cardinality = {minimum = 0, maximum = 1, default_count = 0, index_origin = 1}
+numbering = {padding = 2}
+requirements = {width = 128, height = 128, transparency = "any"}
+
+[[image_types]]
+id = "expression"
+label = "Expression"
+group_id = "expressions"
+filename_pattern = "{name}_{mood}_{rank}_expression_{index}.{ext}"
+relative_output_path = "art"
+cardinality = {minimum = 1, maximum = 8, default_count = 2, index_origin = 1}
+numbering = {padding = 2}
+requirements = {width = 128, height = 128, transparency = "any"}

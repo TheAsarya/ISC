@@ -20,12 +20,16 @@ def project():
 @pytest.mark.parametrize("kind", KINDS)
 def test_schemas_are_valid_and_fixtures_conform(kind):
     Draft202012Validator.check_schema(schema_for(kind))
-    filename = "example_project_01.json" if kind == "project" else f"{kind}.toml"
+    filename = {
+        "project": "example_project_01.json",
+        "template": "synthetic_pack.toml",
+        "application": "application.toml",
+    }[kind]
     validate(kind, load_document(EXAMPLES / filename))
 
 
 def test_template_snapshot_matches_authored_definition(project):
-    assert project["templates"][0]["snapshot"] == load_document(EXAMPLES / "template.toml")
+    assert project["templates"][0]["snapshot"] == load_document(EXAMPLES / "synthetic_pack.toml")
 
 
 def test_embedded_contract_matches_standalone_template_schema():
@@ -85,7 +89,12 @@ def test_ambiguous_or_nonrelative_set_folders_rejected(project, folder):
 @pytest.mark.parametrize(
     "mutation",
     [
-        lambda p: p.update(schema_version=2),
+        lambda p: p.update(schema_version=1),
+        lambda p: p["sets"][0].pop("display_name"),
+        lambda p: p["sets"][0].update(display_name=""),
+        lambda p: p["templates"][0].update(id="legacy-outer-id"),
+        lambda p: p["templates"][0].update(version="legacy-outer-version"),
+        lambda p: p["templates"][0].update(source="legacy-outer-source"),
         lambda p: p.update(unknown_setting=True),
         lambda p: p["output"]["output_format"].update(active=True),
         lambda p: p["sets"][0]["assignments"][0].update(index=-1),
@@ -114,7 +123,7 @@ def test_malformed_projects_rejected(project, mutation):
     ],
 )
 def test_malformed_templates_rejected(mutation):
-    template = copy.deepcopy(load_document(EXAMPLES / "template.toml"))
+    template = copy.deepcopy(load_document(EXAMPLES / "synthetic_pack.toml"))
     mutation(template)
     with pytest.raises(ValidationError):
         validate("template", template)

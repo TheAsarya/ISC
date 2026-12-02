@@ -16,6 +16,7 @@ from isc.core.models import (
     KnownMetadata,
     PathReference,
     SlotId,
+    TemplateProvenance,
 )
 from isc.core.operations import (
     add_set,
@@ -25,6 +26,7 @@ from isc.core.operations import (
     create_project,
     register_asset,
     register_template,
+    rename_set,
     update_field,
 )
 from isc.core.planning import ExtensionResolution, build_plan
@@ -48,7 +50,7 @@ def project(data):
 
 @pytest.fixture
 def template_data():
-    return load_document(EXAMPLES / "template.toml")
+    return load_document(EXAMPLES / "synthetic_pack.toml")
 
 
 def codes(issues):
@@ -75,7 +77,7 @@ def test_empty_project_creation_and_incomplete_set_are_saveable(template_data):
     assert validate_project(project) == []
     validate("project", project_data(project))
     assert register_template(
-        project, parse_template(template_data), "external/template.toml"
+        project, parse_template(template_data), TemplateProvenance(source="external/template.toml")
     ).accepted
     assert add_set(project, "stable-id", "synthetic-pack").accepted
     instance = project.sets[0]
@@ -87,7 +89,7 @@ def test_empty_project_creation_and_incomplete_set_are_saveable(template_data):
     assert all(issue.category == "readiness" for issue in issues)
     restored = parse_project(project_data(project))
     assert project_data(restored) == project_data(project)
-    assert not register_template(project, parse_template(template_data), "new-source").accepted
+    assert not register_template(project, parse_template(template_data)).accepted
     assert not add_set(project, "stable-id", "synthetic-pack").accepted
 
 
@@ -217,8 +219,7 @@ def test_template_semantic_integrity_errors(template_data, mutation, code):
         (lambda p: p["sets"].append(copy.deepcopy(p["sets"][0])), "duplicate_id"),
         (lambda p: p["assets"].append(copy.deepcopy(p["assets"][0])), "duplicate_id"),
         (lambda p: p["templates"].append(copy.deepcopy(p["templates"][0])), "duplicate_id"),
-        (lambda p: p["templates"][0].update(version="2.0.0"), "snapshot_mismatch"),
-        (lambda p: p["templates"][0]["snapshot"].update(id="other"), "snapshot_mismatch"),
+        (lambda p: p["templates"][0]["snapshot"].update(id="other"), "unknown_template"),
         (lambda p: p["sets"][0].update(template_id="unknown"), "unknown_template"),
         (lambda p: p["sets"][0]["assignments"][0].update(asset_id="unknown"), "unknown_asset"),
         (
@@ -355,7 +356,7 @@ def test_asset_assignment_replace_clear_and_failed_edits(project):
 
 def test_multiple_snapshots_assets_and_inactive_preferences_roundtrip(project, template_data):
     template_data.update(id="second-template", version="2.0.0")
-    assert register_template(project, parse_template(template_data), "never-opened.toml").accepted
+    assert register_template(project, parse_template(template_data)).accepted
     assert add_set(project, "third", "second-template").accepted
     asset = Asset(
         "exported-a",
@@ -380,12 +381,71 @@ def test_multiple_snapshots_assets_and_inactive_preferences_roundtrip(project, t
 
 
 def test_snapshot_source_is_never_read(data):
-    data["templates"][0]["source"] = "https://example.invalid/changed-template.toml"
+    data["templates"][0]["provenance"]["source"] = "https://example.invalid/changed-template.toml"
     project = parse_project(data)
     assert validate_project(project) == []
     plan = build_plan(project, resolutions(project))
     assert plan.entries[0].destination_preview.startswith("alpha/art/alpha_calm_")
     assert project_data(project) == data
+
+
+def test_set_display_names_are_independent_duplicate_labels_not_identity(project):
+    before = project_data(project)
+    plan = build_plan(project, resolutions(project))
+    assert rename_set(project, "alpha", "Portrait collection").accepted
+    assert rename_set(project, "beta", "Portrait collection").accepted
+    assert [s.display_name for s in project.sets] == ["Portrait collection"] * 2
+    assert build_plan(project, resolutions(project)) == plan
+    after = project_data(project)
+    for old, new in zip(before["sets"], after["sets"], strict=True):
+        assert old | {"display_name": new["display_name"]} == new
+    assert project_data(parse_project(after)) == after
+    assert not rename_set(project, "unknown", "Anything").accepted
+    assert not rename_set(project, "alpha", "   ").accepted
+    assert project_data(project) == after
+
+
+def test_first_unused_set_number_is_generated_without_using_template_fields(template_data):
+    project = create_project("names", "Names", PathReference("project", "output"))
+    template = parse_template(template_data)
+    assert register_template(project, template).accepted
+    assert add_set(project, "one", template.id).accepted
+    assert add_set(project, "two", template.id).accepted
+    assert [s.display_name for s in project.sets] == ["Set 1", "Set 2"]
+    assert rename_set(project, "one", "User label").accepted
+    assert add_set(project, "three", template.id).accepted
+    assert project.sets[-1].display_name == "Set 1"
+    assert rename_set(project, "three", "Set 2").accepted
+    assert add_set(project, "four", template.id).accepted
+    assert project.sets[-1].display_name == "Set 1"
+
+
+@pytest.mark.parametrize(
+    "provenance",
+    [
+        None,
+        {},
+        {"source": "missing/external.toml"},
+        {"originating_version": "vendor build 7"},
+        {"source": "https://example.invalid/informational", "originating_version": "99.0.0"},
+    ],
+)
+def test_snapshot_identity_is_authoritative_and_provenance_is_optional_information(
+    data, provenance
+):
+    entry = data["templates"][0]
+    entry.pop("provenance")
+    if provenance is not None:
+        entry["provenance"] = provenance
+    entry["snapshot"]["id"] = "saved-template"
+    entry["snapshot"]["version"] = "2.3.4"
+    for instance in data["sets"]:
+        instance["template_id"] = "saved-template"
+    project = parse_project(data)
+    assert not validate_project(project)
+    assert project_data(project) == data
+    assert build_plan(project, resolutions(project)).entries
+    assert not register_template(project, project.templates[0].snapshot).accepted
 
 
 def test_pure_core_roundtrip_retains_missing_source_paths(project):

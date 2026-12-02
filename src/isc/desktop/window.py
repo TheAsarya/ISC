@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThreadPool, QTimer, Slot
+from PySide6.QtCore import QSize, Qt, QThreadPool, QTimer, Slot
 from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,12 +26,14 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QSplitter,
     QStackedWidget,
+    QStyle,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from isc.core.issues import Location
-from isc.core.models import FolderPolicy, PathReference, SlotId
+from isc.core.models import FolderPolicy, PathReference, SlotId, TemplateProvenance
 from isc.core.operations import (
     add_set,
     assign_asset,
@@ -39,6 +41,7 @@ from isc.core.operations import (
     change_folder,
     create_project,
     register_template,
+    rename_set,
     update_field,
 )
 from isc.core.paths import relative_problem
@@ -57,15 +60,15 @@ STYLE = """
 QWidget { color: #17243b; }
 QLabel { background: transparent; }
 QMainWindow, QWidget#workspace { background: #f3f5f9; color: #17243b; }
-QToolBar { padding: 8px; spacing: 6px; background: #ffffff; border-bottom: 1px solid #dce2ed; }
-QToolButton, QPushButton { padding: 6px 12px; }
+QToolBar { padding: 3px; spacing: 3px; background: #ffffff; border-bottom: 1px solid #dce2ed; }
+QToolButton, QPushButton { padding: 3px 6px; }
 QLabel#page-title { font-size: 24px; font-weight: 650; color: #17243b; }
 QLabel#notice { color: #445674; padding: 8px; background: #e4ecfa; border-radius: 6px; }
 QGroupBox { font-weight: 600; border: 1px solid #dce2ed; border-radius: 8px;
 margin-top: 12px; padding: 14px 10px 8px; background: white; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; }
 QListWidget { background: #ffffff; border: 1px solid #dce2ed; border-radius: 6px; padding: 5px; }
-QListWidget::item { padding: 12px 8px; border-radius: 4px; }
+QListWidget::item { padding: 6px; border-radius: 4px; }
 QListWidget::item:selected { background: #dce9ff; color: #123b74; }
 QFrame#slot-card { background: white; border: 1px solid #d2dce9; border-radius: 8px; }
 QLabel#slot-title { font-size: 15px; font-weight: 650; }
@@ -135,16 +138,6 @@ class MainWindow(QMainWindow):
         workspace = QWidget()
         workspace.setObjectName("workspace")
         root = QVBoxLayout(workspace)
-        title = QLabel("Image Set Creator")
-        title.setObjectName("page-title")
-        root.addWidget(title)
-        notice = QLabel(
-            "Prepare named image sets · Local originals stay in place · "
-            "Export is not implemented yet"
-        )
-        notice.setObjectName("notice")
-        notice.setWordWrap(True)
-        root.addWidget(notice)
         self.pages = QStackedWidget()
         root.addWidget(self.pages)
         empty = QWidget()
@@ -179,10 +172,19 @@ class MainWindow(QMainWindow):
         navigation.addWidget(QLabel("PROJECT SETS"))
         self.navigator = QListWidget()
         self.navigator.currentItemChanged.connect(self._selection_changed)
+        self.navigator.itemDoubleClicked.connect(lambda _: self.rename_set_dialog())
         navigation.addWidget(self.navigator)
-        add = QPushButton("Add set…")
+        navigation_actions = QHBoxLayout()
+        add = QPushButton("Add…")
+        add.setAccessibleName("Add set")
         add.clicked.connect(self.add_set_dialog)
-        navigation.addWidget(add)
+        navigation_actions.addWidget(add)
+        self.rename_button = QPushButton("Rename…")
+        self.rename_button.setAccessibleName("Rename set display name")
+        self.rename_button.setEnabled(False)
+        self.rename_button.clicked.connect(self.rename_set_dialog)
+        navigation_actions.addWidget(self.rename_button)
+        navigation.addLayout(navigation_actions)
         splitter.addWidget(left)
         editor_scroll = QScrollArea()
         editor_scroll.setWidgetResizable(True)
@@ -213,15 +215,39 @@ class MainWindow(QMainWindow):
         self.folder_pattern = QLineEdit()
         self.folder_pattern.textChanged.connect(self._default_folder_changed)
         self.project_form.addRow("Folder pattern", self.folder_pattern)
-        project_toggle = QPushButton("Project settings ▾")
-        project_toggle.setCheckable(True)
-        project_toggle.toggled.connect(self.project_box.setVisible)
-        self.editor_layout.addWidget(project_toggle)
+        settings_row = QHBoxLayout()
+        self.project_toggle = QToolButton()
+        self.project_toggle.setText("Project settings")
+        self.project_toggle.setCheckable(True)
+        self.project_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.project_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.project_toggle.toggled.connect(self.project_box.setVisible)
+        self.project_toggle.toggled.connect(
+            lambda checked: self.project_toggle.setArrowType(
+                Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
+            )
+        )
+        settings_row.addWidget(self.project_toggle)
+        self.set_toggle = QToolButton()
+        self.set_toggle.setText("Set settings")
+        self.set_toggle.setCheckable(True)
+        self.set_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.set_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        settings_row.addWidget(self.set_toggle)
+        settings_row.addStretch()
+        self.editor_layout.addLayout(settings_row)
         self.editor_layout.addWidget(self.project_box)
         self.project_box.setVisible(False)
         self.set_box = QGroupBox("Selected set")
         self.set_form = QFormLayout(self.set_box)
+        self.set_toggle.toggled.connect(self.set_box.setVisible)
+        self.set_toggle.toggled.connect(
+            lambda checked: self.set_toggle.setArrowType(
+                Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
+            )
+        )
         self.editor_layout.addWidget(self.set_box)
+        self.set_box.setVisible(False)
         self.grid_widget = QWidget()
         self.grid = QGridLayout(self.grid_widget)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -233,7 +259,7 @@ class MainWindow(QMainWindow):
         self.editor_layout.addStretch()
         editor_scroll.setWidget(editor)
         splitter.addWidget(editor_scroll)
-        splitter.setSizes([230, 980])
+        splitter.setSizes([180, 1030])
         splitter.setStretchFactor(1, 1)
         self.pages.addWidget(splitter)
         self.setCentralWidget(workspace)
@@ -242,6 +268,8 @@ class MainWindow(QMainWindow):
     def _make_actions(self):
         toolbar = self.addToolBar("Project actions")
         toolbar.setMovable(False)
+        toolbar.setIconSize(QSize(16, 16))
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         file_menu = self.menuBar().addMenu("&File")
         definitions = [
             ("New project…", self.new_dialog, QKeySequence.StandardKey.New),
@@ -258,9 +286,23 @@ class MainWindow(QMainWindow):
             action.triggered.connect(callback)
             if shortcut is not None:
                 action.setShortcut(shortcut)
-            toolbar.addAction(action)
+            compact = {
+                "New project…": ("New", QStyle.StandardPixmap.SP_FileIcon),
+                "Open project…": ("Open", QStyle.StandardPixmap.SP_DirOpenIcon),
+                "Save": ("Save", QStyle.StandardPixmap.SP_DialogSaveButton),
+                "Load template…": ("Template", QStyle.StandardPixmap.SP_FileDialogDetailedView),
+                "Add set…": ("Add set", QStyle.StandardPixmap.SP_FileDialogNewFolder),
+            }
+            if text in compact:
+                label, icon = compact[text]
+                action.setIcon(self.style().standardIcon(icon))
+                action.setIconText(label)
+                toolbar.addAction(action)
             file_menu.addAction(action)
             self.actions_by_name[text] = action
+        view_menu = self.menuBar().addMenu("&View")
+        self.details_action = view_menu.addAction("Set details…", self.show_set_details)
+        self.details_action.setEnabled(False)
 
     def _message(self, text: str):
         # Do not keep an accessibility setter or a valueChanged callback blocked in
@@ -275,7 +317,8 @@ class MainWindow(QMainWindow):
         name = self.document.project.name if self.document else "Welcome"
         self.setWindowTitle(f"{'* ' if self.dirty else ''}{name} — Image Set Creator")
         self.statusBar().showMessage(
-            f"{'Unsaved changes' if self.dirty else 'Saved'} · {self.document.path}"
+            f"{'Unsaved changes' if self.dirty else 'Saved'} · Export unavailable · "
+            f"{self.document.path}"
             if self.document
             else "Create or open a project to begin"
         )
@@ -362,6 +405,8 @@ class MainWindow(QMainWindow):
         self._folder_drafts.clear()
         self.document = document
         self.dirty = False
+        self.project_toggle.setChecked(False)
+        self.set_toggle.setChecked(False)
         self._building = True
         self.project_name.setText(document.project.name)
         self.output_root.setText(document.project.output.root.path)
@@ -429,7 +474,13 @@ class MainWindow(QMainWindow):
             return False
         try:
             template = parse_template(load_document(path))
-            result = register_template(self.document.project, template, str(path.absolute()))
+            result = register_template(
+                self.document.project,
+                template,
+                TemplateProvenance(
+                    source=str(path.absolute()), originating_version=template.version
+                ),
+            )
             if not result.accepted:
                 raise ValueError("; ".join(issue.message for issue in result.issues))
             self._changed()
@@ -445,10 +496,10 @@ class MainWindow(QMainWindow):
         if not templates:
             self._message("Load a template first, then add a set from it.")
             return
-        labels = [f"{entry.snapshot.label} · {entry.id} v{entry.version}" for entry in templates]
+        labels = [f"{entry.snapshot.label} v{entry.snapshot.version}" for entry in templates]
         label, accepted = QInputDialog.getItem(self, "Add a set", "Template", labels, 0, False)
         if accepted:
-            self.add_set(templates[labels.index(label)].id)
+            self.add_set(templates[labels.index(label)].snapshot.id)
 
     def add_set(self, template_id: str) -> str | None:
         if not self.document:
@@ -466,10 +517,8 @@ class MainWindow(QMainWindow):
         selected = selected or self.selected_set_id
         self.navigator.blockSignals(True)
         self.navigator.clear()
-        for index, instance in enumerate(self.document.project.sets):
-            item = QListWidgetItem(
-                f"{instance.fields.get('name') or f'Set {index + 1}'}\n{instance.id}"
-            )
+        for instance in self.document.project.sets:
+            item = QListWidgetItem(instance.display_name)
             item.setData(Qt.ItemDataRole.UserRole, instance.id)
             self.navigator.addItem(item)
         self.navigator.blockSignals(False)
@@ -485,11 +534,70 @@ class MainWindow(QMainWindow):
             self.navigator.setCurrentRow(row)
         else:
             self.selected_set_id = None
+            self.rename_button.setEnabled(False)
+            self.details_action.setEnabled(False)
             self._render_set()
 
     def _selection_changed(self, current, previous):
         self.selected_set_id = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self.rename_button.setEnabled(current is not None)
+        self.details_action.setEnabled(current is not None)
         self._render_set()
+
+    def rename_set_dialog(self):
+        instance, _ = self._selected()
+        if instance is None:
+            return
+        name, accepted = QInputDialog.getText(
+            self,
+            "Rename set",
+            "Display name (does not change filenames)",
+            text=instance.display_name,
+        )
+        if accepted:
+            result = rename_set(self.document.project, instance.id, name)
+            if not result.accepted:
+                self._message("; ".join(i.message for i in result.issues))
+                return
+            self.navigator.currentItem().setText(instance.display_name)
+            self._changed()
+
+    def show_set_details(self):
+        instance, template = self._selected()
+        if instance is None:
+            return
+        entry = next(
+            (t for t in self.document.project.templates if t.snapshot.id == instance.template_id),
+            None,
+        )
+        provenance = entry.provenance if entry else None
+        source = (
+            provenance.source if provenance and provenance.source is not None else "Not recorded"
+        )
+        originating_version = (
+            provenance.originating_version
+            if provenance and provenance.originating_version is not None
+            else "Not recorded"
+        )
+        lines = [
+            f"Display name: {instance.display_name}",
+            f"Project ID: {self.document.project.id}",
+            f"Set ID: {instance.id}",
+            f"Template ID: {instance.template_id}",
+            f"Snapshot version: {template.version if template else 'Unresolved'}",
+            f"Provenance source: {source}",
+            f"Originating version (informational): {originating_version}",
+        ]
+        self._details_box = QMessageBox(
+            QMessageBox.Icon.Information,
+            "Set details",
+            "\n".join(lines),
+            QMessageBox.StandardButton.Ok,
+            self,
+        )
+        self._details_box.setTextFormat(Qt.TextFormat.PlainText)
+        self._details_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._details_box.open()
 
     def _selected(self):
         if not self.document:
@@ -501,7 +609,7 @@ class MainWindow(QMainWindow):
             (
                 t.snapshot
                 for t in self.document.project.templates
-                if instance and t.id == instance.template_id
+                if instance and t.snapshot.id == instance.template_id
             ),
             None,
         )
@@ -601,6 +709,12 @@ class MainWindow(QMainWindow):
             self.set_folder_feedback.setWordWrap(True)
             self.set_form.addRow(self.set_folder_feedback)
         self._building = False
+        if (
+            instance
+            and instance.id in self._folder_drafts
+            and self._folder_draft_problem(instance.id, self._folder_drafts[instance.id])
+        ):
+            self.set_toggle.setChecked(True)
         self._render_slots()
 
     def _render_slots(self):
@@ -638,9 +752,6 @@ class MainWindow(QMainWindow):
             return
         update_field(self.document.project, self.selected_set_id, field_id, value)
         self._changed()
-        item = self.navigator.currentItem()
-        if item and field_id == "name":
-            item.setText(f"{value or 'Unnamed set'}\n{self.selected_set_id}")
 
     def _count_changed(self, image_type_id, value):
         if self._building:
@@ -687,7 +798,7 @@ class MainWindow(QMainWindow):
 
     def _folder_draft_problem(self, set_id: str, draft: FolderDraft) -> str | None:
         instance = next(s for s in self.document.project.sets if s.id == set_id)
-        label = f"Set {instance.fields.get('name') or 'Unnamed'} ({set_id})"
+        label = f"Set {instance.display_name} ({set_id})"
         if draft.mode == "custom":
             if not draft.path:
                 return f"{label}: Enter the pending custom subfolder before saving."
@@ -900,7 +1011,7 @@ class MainWindow(QMainWindow):
         }
         plan = build_plan(project, resolutions)
         assets = {asset.id: asset for asset in self.document.project.assets}
-        templates = {t.id: t.snapshot for t in project.templates}
+        templates = {t.snapshot.id: t.snapshot for t in project.templates}
         all_image_issues = []
         for entry in plan.entries:
             card = self.slot_cards.get(entry.slot)
@@ -918,7 +1029,7 @@ class MainWindow(QMainWindow):
             ]
             if asset is None:
                 card.preview.clear()
-                card.preview.setText("Drop one local image\nor browse below")
+                card.preview.setText("Drop one local image\nor use Browse")
             else:
                 result = self.inspections.get(asset.id)
                 if result is None:

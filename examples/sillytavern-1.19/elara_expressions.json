@@ -1,12 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "sillytavern-elara",
   "name": "SillyTavern - Elara expressions",
   "templates": [
     {
-      "id": "sillytavern-starter-expressions",
-      "version": "1.0.0",
-      "source": "template.toml",
       "snapshot": {
         "schema_version": 1,
         "id": "sillytavern-starter-expressions",
@@ -175,6 +172,10 @@
             }
           }
         ]
+      },
+      "provenance": {
+        "source": "sillytavern_starter_expressions.toml",
+        "originating_version": "1.0.0"
       }
     }
   ],
@@ -216,7 +217,8 @@
       "output_folder": {
         "mode": "inherit"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Elara expressions"
     }
   ]
 }

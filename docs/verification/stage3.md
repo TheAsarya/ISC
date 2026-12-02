@@ -1,5 +1,8 @@
 # Revised Stage 3 — verification and manual walkthrough
 
+Historical checkpoint. Current project schema/layout and screenshots are documented in
+[Stage 3 refinements](stage3-refinements.md); use current example guides for instructions.
+
 ## Runtime and scope
 
 Local verification: 2026-12-02, Windows x64, CPython 3.13.18, uv 0.13.12,
@@ -30,11 +33,10 @@ not inspect images and still leaves fixture extensions unresolved.
 
 ## Actual running desktop
 
-This is a capture of the actual native Qt window's client area, with generated PNG,
-JPEG and WebP files assigned and inspected. It is not a mockup. The output pattern in
-this trial was `{name}`; internal IDs and source basenames do not define output stems.
-
-![Actual ISC desktop with three generated image previews](stage3-desktop.png)
+The historical checkpoint used the initial layout with generated PNG/JPEG/WebP
+previews and a `{name}` output pattern. Its superseded layout capture has been removed;
+[current native GUI screenshots](stage3-refinements.md) show the refined layout and
+independent display names. The remaining account below records the earlier checks.
 
 The native window was launched through both the development harness and the real
 `isc` entry point. Empty-state launch was also exercised. The first visual check found
@@ -66,7 +68,7 @@ original user artwork.
 2. Launch ISC. The empty state offers Create/Open; the banner states export is unavailable.
 3. Choose **Create project**, pick `project.json` in your chosen project directory.
    The initial empty project is saved and its directory becomes the relative-path base.
-4. Choose **Load template** and select `examples/template.toml`. This is a synthetic,
+4. Choose **Load template** and select `examples/synthetic_pack.toml`. This is a synthetic,
    unverified pack with required portrait, optional badge and repeated expressions.
 5. Add two sets using that template. Switch between them in the left navigator.
 6. Enter names such as `alpha` and `beta`; choose mood/rank. Under Project settings,
@@ -158,8 +160,8 @@ Close/New/Open flows, and explicit Discard resetting drafts for a new document.
 
 The owner's earlier rename to `examples/example_project_01.json` is preserved.
 Tests, current development commands, CI and example links now use that name rather
-than the removed `examples/project.json`. Historical verification commands in the
-stage register retain their original filenames. No artwork or later-stage runtime features were added.
+than its former filename. Historical results retain their checkpoint meaning; paths
+in current instructions have been corrected. No artwork or later-stage runtime features were added.
 
 Drafts remain in memory until a document is replaced or explicitly discarded; they
 are not crash recovery or Undo. Destination previews continue to use accepted model

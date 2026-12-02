@@ -1,5 +1,8 @@
 # Canonical stage register
 
+Verification sections below are historical checkpoints unless explicitly labelled current.
+Current schema/layout evidence is in the Stage 3 refinement record.
+
 Numbering is fixed. Acceptance criteria describe each stage's intended completion,
 not an assertion that later work exists. Later features remain unnumbered backlog.
 
@@ -7,7 +10,7 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | --- | --- | --- |
 | **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Accepted following architecture review at `5f5ec92` |
 | **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. | Accepted following architecture review at `db70b6d` |
-| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Implemented / pending owner GUI review |
+| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Implemented / pending owner inspection |
 | **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Not started |
 | **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Not started |
 | **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions. Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
@@ -25,7 +28,7 @@ Verified locally on 2026-12-02, Windows x64, uv 0.13.12, CPython 3.13.18:
 | Lint | `uv run ruff check .` (equivalent local `.venv/Scripts/ruff.exe check .`) | Passed |
 | Formatting | `uv run ruff format --check .` (equivalent local executable) | Passed after applying Ruff formatting |
 | Tests | `uv run --locked pytest` | 37 passed; includes schema validity/parity, invalid structures, all folder modes, inactive overrides, empty projects and unresolved-reference preservation |
-| Fixtures | `uv run --locked isc-validate application examples/application.toml`; corresponding `template examples/template.toml` and `project examples/project.json` | All three passed; embedded snapshot equals authored template |
+| Fixtures | `uv run --locked isc-validate application examples/application.toml`; corresponding `template examples/synthetic_pack.toml` and `project examples/example_project_01.json` | All three passed; embedded snapshot equals authored template |
 | Package resources | `uv build --offline`; `uv venv .tools/wheel-check`; `uv pip install --python .tools/wheel-check/Scripts/python.exe dist/image_set_creator-0.1.0-py3-none-any.whl` | Source archive and wheel built; clean wheel install passed; isolated Python import, project validation using packaged schema, and status entry point passed |
 
 The host did not have usable Python/uv commands on PATH. uv and Python were installed
@@ -57,7 +60,7 @@ Qt/imaging extras, real artwork or external application integrations were instal
 | Ruff | `.venv/Scripts/ruff.exe check .`; `.venv/Scripts/ruff.exe format --check .` | Passed after formatting, including documented Python example |
 | Full tests | `uv run --locked --offline pytest -q --basetemp=.tools/pytest-stage2-release` | 171 passed; includes retained Stage 1 tests, schema parity/compatibility, semantic relationships, lossless WIP/reference data, safe count edits, naming/path/collision and CLI validation layers |
 | Fixture validation | `uv run --locked --offline isc-validate application examples/application.toml`; corresponding template/project commands | All three passed; original synthetic fixtures unchanged and unverified |
-| Demonstration | `uv run --locked --offline isc-preview examples/project.json` | Structure/integrity passed, six slots previewed, assignment-only minimums met; all six extensions explicitly unresolved, source/image status unchecked; no export |
+| Demonstration | `uv run --locked --offline isc-preview examples/example_project_01.json` | Structure/integrity passed, six slots previewed, assignment-only minimums met; all six extensions explicitly unresolved, source/image status unchecked; no export |
 | Build/install | `uv build --offline`; `uv venv .tools/stage2-wheel-check`; `uv pip install --python .tools/stage2-wheel-check/Scripts/python.exe --offline dist/image_set_creator-0.1.0-py3-none-any.whl` | Passed in a separate clean environment; final rebuilt wheel reinstalled with `--reinstall --no-deps`; isolated import/core plan, packaged schemas and installed `isc-preview` passed |
 | Archive review | Inspected wheel/source archive member lists | Core modules and schemas included; `.tools`/`.venv` excluded |
 
@@ -118,6 +121,24 @@ Stage 3 remains **implemented / pending owner GUI review**; Stage 4 is not start
 This does not complete Stage 7: Dwarf Fortress scale fixtures, large-set UI exercise,
 broader workflow coverage and end-to-end target-application compatibility remain there.
 No export/conversion, schema, download, processing or game integration work is added.
+
+## Stage 3 architecture refinements
+
+Project schema 2, required independent set display names, snapshot-only template
+entries with optional informational provenance, descriptive template filenames and
+EE `portrait_stem` are the current contracts. All current fixtures/examples use them;
+there is no legacy support or migration. The preview-focused layout collapses settings,
+compacts navigation/actions, and exposes IDs only through Details. Folder drafts,
+failed-save handling, stable assignments, missing-source tolerance and stale workers
+remain acceptance safeguards. See [current verification and screenshots](verification/stage3-refinements.md).
+Stage 3 remains **implemented / pending owner inspection**. Stage 4 is **not started**;
+Stage 7 remains incomplete with only its previously authorised example subset delivered.
+
+Current checks: **266 passed, 1 skipped** in the full suite; **144 passed** in focused
+core/contract/example/Qt checks. Ruff lint/format and all fixture/snapshot checks pass.
+The skip is the existing Windows symlink-privilege case. Native BGII EE rename/Save
+was verified to change only the display name, with unchanged IDs, assignments, fields,
+destinations and metadata. Current real GUI screenshots and walkthrough are linked above.
 
 ## Deferred features (no new numbered stages)
 

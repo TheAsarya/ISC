@@ -98,11 +98,15 @@ class Template:
 
 
 @dataclass(frozen=True)
-class TemplateSnapshot:
-    id: str
-    version: str
-    source: str
+class TemplateProvenance:
+    source: str | None = None
+    originating_version: str | None = None
+
+
+@dataclass(frozen=True)
+class TemplateEntry:
     snapshot: Template
+    provenance: TemplateProvenance | None = None
 
 
 @dataclass(frozen=True)
@@ -179,6 +183,7 @@ class OutputSettings:
 @dataclass
 class SetInstance:
     id: str
+    display_name: str
     template_id: str
     fields: dict[str, FieldValue]
     repeat_counts: dict[str, int]
@@ -193,7 +198,7 @@ class Project:
     schema_version: int
     id: str
     name: str
-    templates: list[TemplateSnapshot]
+    templates: list[TemplateEntry]
     output: OutputSettings
     assets: list[Asset]
     sets: list[SetInstance]

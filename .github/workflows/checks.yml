@@ -15,7 +15,7 @@ jobs:
       - run: uv run pytest
       - run: uv run python -c "import isc; import isc.core.operations"
       - run: uv run isc-validate application examples/application.toml
-      - run: uv run isc-validate template examples/template.toml
+      - run: uv run isc-validate template examples/synthetic_pack.toml
       - run: uv run isc-validate project examples/example_project_01.json
       - run: uv run isc-preview examples/example_project_01.json
       - run: uv build

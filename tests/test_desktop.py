@@ -15,16 +15,17 @@ from PIL import Image
 from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
 from isc.core.codec import to_data
 from isc.core.models import SlotId
+from isc.core.planning import build_plan
 from isc.desktop.window import MainWindow
 from isc.services.imaging import inspect_image
 from isc.services.persistence import load_project
 from isc.services.projects import project_data
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "examples/template.toml"
+TEMPLATE = Path(__file__).resolve().parents[1] / "examples/synthetic_pack.toml"
 
 
 @pytest.fixture(scope="session")
@@ -66,6 +67,7 @@ def new_set(window, path):
     assert window.load_template(TEMPLATE)
     identity = window.add_set("synthetic-pack")
     assert identity is not None
+    window.set_toggle.setChecked(True)
     return identity
 
 
@@ -437,8 +439,8 @@ def test_practical_example_open_save_and_authored_template_workflow(
     assert project_data(window.document.project)["sets"] == data["sets"]
     assert (directory / filename).read_bytes() == original
     assert window.new_project(tmp_path / "from-template.json", "Personal trial")
-    assert window.load_template(directory / "template.toml")
-    assert window.add_set(data["templates"][0]["id"])
+    assert window.load_template(next(directory.glob("*.toml")))
+    assert window.add_set(data["templates"][0]["snapshot"]["id"])
     assert len(window.slot_cards) == slots
     assert not window.messages
 
@@ -479,3 +481,57 @@ def test_practical_example_inspection_feedback_with_generated_images(
         assert "Width" in card.feedback.text()
     if folder == "wesnoth-1.18":
         assert "nonopaque" in card.feedback.text().lower()
+
+
+def test_gui_display_name_renaming_keeps_fields_destinations_assignments_and_ids(
+    window, tmp_path, monkeypatch
+):
+    first = new_set(window, tmp_path / "project.json")
+    second = window.add_set("synthetic-pack")
+    assert [window.navigator.item(i).text() for i in range(2)] == ["Set 1", "Set 2"]
+    window.navigator.setCurrentRow(0)
+    window._assign_path(SlotId(first, "portrait", 1), image(tmp_path / "portrait.png"))
+    wait_for_images(window)
+    before = project_data(window.document.project)
+    plan = build_plan(window.document.project)
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("Shared label", True))
+    QTest.mouseClick(window.rename_button, Qt.MouseButton.LeftButton)
+    window.navigator.setCurrentRow(1)
+    window.rename_set_dialog()
+    assert [window.navigator.item(i).text() for i in range(2)] == ["Shared label"] * 2
+    assert [s.id for s in window.document.project.sets] == [first, second]
+    assert build_plan(window.document.project) == plan
+    for old, current in zip(before["sets"], window.document.project.sets, strict=True):
+        assert old | {"display_name": "Shared label"} == to_data(current)
+    assert window.save()
+    assert window.open_path(window.document.path)
+    assert [s.display_name for s in window.document.project.sets] == ["Shared label"] * 2
+    assert all(
+        s.id not in window.navigator.item(i).text()
+        for i, s in enumerate(window.document.project.sets)
+    )
+    # Editing a template filename field never renames the navigator label either.
+    window.field_controls["name"].setText("different-stem")
+    assert window.navigator.currentItem().text() == "Shared label"
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("", True))
+    window.rename_set_dialog()
+    assert window.navigator.currentItem().text() == "Shared label"
+
+
+def test_preview_layout_collapses_settings_and_exposes_ids_only_in_details(window, tmp_path):
+    assert window.new_project(tmp_path / "project.json", "Preview trial")
+    assert window.load_template(TEMPLATE)
+    identity = window.add_set("synthetic-pack")
+    assert not window.project_box.isVisible() and not window.set_box.isVisible()
+    assert window.navigator.currentItem().text() == "Set 1"
+    window.details_action.trigger()
+    assert identity in window._details_box.text()
+    assert window.document.project.templates[0].snapshot.id in window._details_box.text()
+    window._details_box.accept()
+    card = window.slot_cards[SlotId(identity, "portrait", 1)]
+    assert card.browse_button.accessibleName() and card.clear_button.accessibleName()
+    assert card.browse_button.toolTip() and card.clear_button.toolTip()
+    assert card.browse_button.width() <= 32 and card.clear_button.width() <= 32
+    assert not card.browse_button.icon().isNull() and not card.clear_button.icon().isNull()
+    QTest.mouseClick(window.set_toggle, Qt.MouseButton.LeftButton)
+    assert window.set_box.isVisible()

@@ -34,7 +34,8 @@ copy/rename/preserve-originals flags. No separate game-level file is initially n
 **REQ-CFG-03** Projects contain ID/name/schema version, template references and
 embedded definitions, set instances, asset references, shared output root, default
 per-set folder policy, future output-format/processing settings and explicit
-overrides. Sets have stable ID/template reference, entered fields/options, stable
+overrides. Sets have stable ID, required independent display name, template reference,
+entered fields/options, stable
 slot assignments, optional folder override and applicable project-setting overrides.
 
 **REQ-CFG-04** Resolve destinations as project output root → optional set subfolder
@@ -49,6 +50,18 @@ images when reducing a count. Prefer relative local references with explicit bas
 **REQ-CFG-06** Save the template definition used by a project. External edits must
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
+
+**REQ-CFG-08** Project JSON requires schema version 2; templates/application settings
+remain version 1. Template entries contain a snapshot plus optional provenance only.
+Derive template ID/version from the snapshot; optional provenance source/originating
+version is informational and may be absent or differ. Keep it separate from
+game-convention verification. Reject superseded project representations; no legacy
+support, migrations, aliases or deprecated representations are implemented.
+
+**REQ-CFG-09** Set display names are required, separate from stable IDs and template
+fields. Creation chooses the first unused `Set N`; user-entered duplicates are allowed.
+Independent renaming leaves IDs, filenames/destinations and assignments unchanged.
+Normal navigation shows display names; IDs are available through on-demand details.
 
 **REQ-CFG-07** Text fields support required/optional values, regex and length
 constraints, and omitted defaults. Required fields can remain unfilled during editing;
@@ -173,6 +186,13 @@ Reject multiple-file drops without ambiguous assignment. Keep export explicitly
 unavailable. Stage 4 completes/refines editing; Stage 5 integrates downloads and verifies
 external source compatibility. This amendment changes scope, not stage numbering.
 
+**REQ-UI-05** The Stage 3 architecture refinement prioritises image previews: collapsed
+project/set settings, compact toolbar/navigation, no large in-window application heading,
+and small accessible Browse/Clear icon buttons. Preserve image metadata, folder drafts,
+failed-save handling, stable assignments, missing-source tolerance and stale-worker
+protection. Use descriptive template filenames and a distinct `portrait_stem` naming
+field in the BGII Enhanced Edition example. Stage 4 remains not started.
+
 **REQ-PERSIST-01** Save UTF-8 JSON with temporary-file publication and atomic replace
 where supported; failures preserve the previous project file. Explicit file context
 governs relative paths. Save As preserves reference meaning; reject unsupported managed
@@ -208,5 +228,5 @@ Wesnoth workflow and SillyTavern expressions. Use primary documentary research w
 URLs, access dates and edition/version scope; distinguish evidence, author defaults,
 unresolved rules and target-application tests. Supply current-schema TOML and matching
 snapshot projects with empty assignments or generated placeholders. Preserve synthetic
-regression fixtures. No schema/runtime/export/conversion/game integration is added;
+regression fixtures. Example authoring itself adds no schema/runtime/export/conversion/game integration;
 Dwarf Fortress scale work and broader compatibility verification remain Stage 7.

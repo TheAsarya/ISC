@@ -106,7 +106,7 @@ def build_plan(
     issues = list(semantic)
     entries = []
     completion = []
-    templates = {entry.id: entry.snapshot for entry in project.templates}
+    templates = {entry.snapshot.id: entry.snapshot for entry in project.templates}
     assets = {asset.id: asset for asset in project.assets}
     for instance in sorted(project.sets, key=lambda item: item.id):
         template = templates.get(instance.template_id)

@@ -43,7 +43,7 @@ patch-specific selection and scaling require target-game checks.
 ```
 
 Or create a personal project, **Load template** →
-`examples/bg2-enhanced/template.toml`, **Add set**, and enter `LYRA`. Assign your own
+`examples/bg2-enhanced/bg2_enhanced_player_portraits.toml`, **Add set**, and enter `LYRA` in `portrait_stem`. Assign your own
 prepared images to L/M/S. Review size feedback and destination previews such as
 `Lyra/LYRAL.{ext}`. Try hiding an empty optional M/S slot by setting its count to 0.
 The `Lyra` subfolder is a staging convenience, not a required in-game directory.
@@ -55,3 +55,12 @@ ISC cannot enforce BMP, bit depth or 200 DPI, and a PNG preview stays `.png`.
 Exact dimensions are a manual-profile recipe, not proof that other sizes are rejected
 by EE. Metadata stays `illustrative-unverified`; documentary verification is separate
 from an unperformed in-game test.
+
+The set display name is independent: **Rename** changes only its navigator label.
+Open **Set settings** to edit `portrait_stem`; this changes output stems without
+renaming the set. This authored template is version 2.0.0 because its field ID changed.
+
+Projects use schema 2: display names are separate from template fields, and template
+entries contain snapshots plus optional informational provenance. Expand **Set settings**
+for filename fields/counts, use the small Browse/Clear icons on each slot, and use
+**View → Set details** for IDs. Project settings also start collapsed.

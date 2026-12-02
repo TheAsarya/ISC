@@ -1,5 +1,8 @@
 # Early practical examples: verification
 
+Historical checkpoint. Current project schema/layout and screenshots are documented in
+[Stage 3 refinements](stage3-refinements.md); use current example guides for instructions.
+
 ## Scope and evidence levels
 
 Local checks on **2026-12-02**, Windows x64, CPython 3.13.18, PySide6-Essentials/Qt

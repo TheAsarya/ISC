@@ -54,7 +54,7 @@ contain the `units/` and `portraits/` trees, without the sample's `Spearman` sta
 .\.venv\Scripts\isc.exe examples/wesnoth-1.18/spearman_artwork.json
 ```
 
-Or load `examples/wesnoth-1.18/template.toml` into a personal new project and add a set.
+Or load `examples/wesnoth-1.18/wesnoth_spearman_javelin.toml` into a personal new project and add a set.
 Assign your own sprites to Base and Javelin 1–3; set portrait count 0 or 1. Check
 required completion, ordered unpadded filenames, dimension and transparency feedback.
 An opaque or incorrectly sized sprite should show a readiness issue. There is no
@@ -64,3 +64,8 @@ convert JPEG to PNG or PNG to WebP. Save a personal copy outside `examples/`.
 All assignments/assets start empty. Output is an ignored staging root; no game data is
 touched. Metadata remains `illustrative-unverified`: source research is established,
 but no Wesnoth load, rendering or WML integration test was performed.
+
+Projects use schema 2: display names are separate from template fields, and template
+entries contain snapshots plus optional informational provenance. Expand **Set settings**
+for filename fields/counts, use the small Browse/Clear icons on each slot, and use
+**View → Set details** for IDs. Project settings also start collapsed.

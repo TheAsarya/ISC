@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/project.schema.json",
-  "title": "ISC project v1",
+  "title": "ISC project v2",
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "id": {
       "type": "string",
@@ -20,18 +20,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9._-]*$"
-          },
-          "version": {
-            "type": "string",
-            "minLength": 1
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
           "snapshot": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://github.com/TheAsarya/ISC/schemas/template.schema.json",
@@ -370,12 +358,21 @@
               "image_types"
             ],
             "additionalProperties": false
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "originating_version": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": [
-          "id",
-          "version",
-          "source",
           "snapshot"
         ],
         "additionalProperties": false
@@ -781,10 +778,15 @@
             },
             "required": [],
             "additionalProperties": false
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "id",
+          "display_name",
           "template_id",
           "fields",
           "repeat_counts",

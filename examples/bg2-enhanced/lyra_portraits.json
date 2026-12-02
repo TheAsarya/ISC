@@ -1,16 +1,13 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "bg2ee-lyra",
   "name": "BGII Enhanced Edition - Lyra portrait study",
   "templates": [
     {
-      "id": "bg2-enhanced-player-portraits",
-      "version": "1.0.0",
-      "source": "template.toml",
       "snapshot": {
         "schema_version": 1,
         "id": "bg2-enhanced-player-portraits",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "label": "BGII Enhanced Edition - portraits (L/M/S)",
         "metadata": {
           "game": "Baldur's Gate II: Enhanced Edition",
@@ -24,7 +21,7 @@
         },
         "fields": [
           {
-            "id": "name",
+            "id": "portrait_stem",
             "label": "Portrait stem (example convention: 1-7 letters)",
             "kind": "text",
             "default": "LYRA",
@@ -44,7 +41,7 @@
             "id": "large",
             "label": "Large L - 210 x 330",
             "group_id": "portraits",
-            "filename_pattern": "{name}L.{ext}",
+            "filename_pattern": "{portrait_stem}L.{ext}",
             "relative_output_path": ".",
             "cardinality": {
               "minimum": 1,
@@ -65,7 +62,7 @@
             "id": "medium",
             "label": "Medium M - 169 x 266",
             "group_id": "portraits",
-            "filename_pattern": "{name}M.{ext}",
+            "filename_pattern": "{portrait_stem}M.{ext}",
             "relative_output_path": ".",
             "cardinality": {
               "minimum": 0,
@@ -86,7 +83,7 @@
             "id": "small",
             "label": "Small S - 54 x 84",
             "group_id": "portraits",
-            "filename_pattern": "{name}S.{ext}",
+            "filename_pattern": "{portrait_stem}S.{ext}",
             "relative_output_path": ".",
             "cardinality": {
               "minimum": 0,
@@ -104,6 +101,10 @@
             }
           }
         ]
+      },
+      "provenance": {
+        "source": "bg2_enhanced_player_portraits.toml",
+        "originating_version": "1.0.0"
       }
     }
   ],
@@ -114,7 +115,7 @@
     },
     "default_set_folder": {
       "mode": "pattern",
-      "pattern": "{name}"
+      "pattern": "{portrait_stem}"
     },
     "output_format": {
       "active": false,
@@ -130,7 +131,7 @@
       "id": "lyra-ee",
       "template_id": "bg2-enhanced-player-portraits",
       "fields": {
-        "name": "LYRA"
+        "portrait_stem": "LYRA"
       },
       "repeat_counts": {
         "large": 1,
@@ -142,7 +143,8 @@
         "mode": "custom",
         "path": "Lyra"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Lyra EE portraits"
     }
   ]
 }

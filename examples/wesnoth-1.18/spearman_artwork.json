@@ -1,12 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "wesnoth-spearman-study",
   "name": "Wesnoth - Spearman javelin study",
   "templates": [
     {
-      "id": "wesnoth-spearman-javelin",
-      "version": "1.0.0",
-      "source": "template.toml",
       "snapshot": {
         "schema_version": 1,
         "id": "wesnoth-spearman-javelin",
@@ -109,6 +106,10 @@
             }
           }
         ]
+      },
+      "provenance": {
+        "source": "wesnoth_spearman_javelin.toml",
+        "originating_version": "1.0.0"
       }
     }
   ],
@@ -147,7 +148,8 @@
         "mode": "custom",
         "path": "Spearman"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Spearman javelin study"
     }
   ]
 }

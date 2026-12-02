@@ -56,7 +56,7 @@ label alone does not configure a custom expression or classifier.
 .\.venv\Scripts\isc.exe examples/sillytavern-1.19/elara_expressions.json
 ```
 
-Or create a personal project, load `examples/sillytavern-1.19/template.toml` and add a
+Or create a personal project, load `examples/sillytavern-1.19/sillytavern_starter_expressions.toml` and add a
 set. Enter a character name, assign your own expressions, increase Joy from 2 to 3,
 or set an unused emotion's count to 0. Check distinct `joy-1`/`joy-2` destination
 previews and that changing the character name changes the inherited staging folder,
@@ -65,3 +65,8 @@ rule here. Animations get only ISC's representative preview; original files stay
 Save a personal copy outside `examples/`. All initial assets/assignments are empty;
 format is preserve and processing is inactive. Metadata stays
 `illustrative-unverified` because source review is not an end-to-end target-app test.
+
+Projects use schema 2: display names are separate from template fields, and template
+entries contain snapshots plus optional informational provenance. Expand **Set settings**
+for filename fields/counts, use the small Browse/Clear icons on each slot, and use
+**View → Set details** for IDs. Project settings also start collapsed.

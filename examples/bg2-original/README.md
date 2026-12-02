@@ -27,7 +27,7 @@ From the repository root:
 ```
 
 Alternatively create your own project outside `examples/`, choose **Load template** →
-`examples/bg2-original/template.toml`, then **Add set**. Enter a portrait stem such as
+`examples/bg2-original/bg2_original_player_portraits.toml`, then **Add set**. Enter a portrait stem such as
 `LYRA`. Browse/drop your own prepared small and large images onto the labelled slots.
 Check size feedback, required completion and previews `Lyra/LYRAS.{ext}` and
 `Lyra/LYRAL.{ext}`. Change the stem and verify both names update; an eighth letter is
@@ -44,3 +44,8 @@ require BMP encoding, palette/bit depth, or convert an input. An assigned PNG pr
 a `.png` preview, not a converted BMP; prepare the proper BMPs separately. No additional
 transparency rule is imposed. Metadata remains `illustrative-unverified`: research is
 documented, but the pack has not been tested in the game.
+
+Projects use schema 2: display names are separate from template fields, and template
+entries contain snapshots plus optional informational provenance. Expand **Set settings**
+for filename fields/counts, use the small Browse/Clear icons on each slot, and use
+**View → Set details** for IDs. Project settings also start collapsed.

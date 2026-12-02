@@ -125,17 +125,15 @@ def validate_project(project: Project) -> list[Issue]:
         issues.append(Issue(code, category, message, loc))
 
     for scope, values in [
-        ("template", project.templates),
+        ("template", [entry.snapshot for entry in project.templates]),
         ("set", project.sets),
         ("asset", project.assets),
     ]:
         issues.extend(_duplicates((v.id for v in values), scope, location))
     for entry in project.templates:
-        loc = replace(location, template_id=entry.id)
-        if entry.id != entry.snapshot.id or entry.version != entry.snapshot.version:
-            issue("snapshot_mismatch", "Template reference differs from its saved snapshot", loc)
+        loc = replace(location, template_id=entry.snapshot.id)
         issues.extend(validate_template(entry.snapshot, loc))
-    templates = {entry.id: entry.snapshot for entry in project.templates}
+    templates = {entry.snapshot.id: entry.snapshot for entry in project.templates}
     asset_ids = {asset.id for asset in project.assets}
     for asset in project.assets:
         ref = asset.reference
@@ -156,6 +154,8 @@ def validate_project(project: Project) -> list[Issue]:
 
     for instance in project.sets:
         loc = replace(location, set_id=instance.id, template_id=instance.template_id)
+        if not instance.display_name.strip():
+            issue("invalid_display_name", "Enter a set display name", loc, "readiness")
         template = templates.get(instance.template_id)
         if template is None:
             issue("unknown_template", "Set template reference does not resolve", loc)

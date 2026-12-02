@@ -30,8 +30,17 @@ uv run isc
 ```
 
 The File menu and toolbar provide New/Open, Load template, Add set, Save/Save As and
-Refresh sources. Project output settings are under **Project settings**. Export is
+Refresh sources. Project output settings are under the collapsed **Project settings** control; fields,
+counts and per-set folders are under **Set settings**. Export is
 explicitly unavailable; generated destinations are previews only.
+
+Current projects require **schema_version 2**; older representations are rejected without
+migration. Settings/templates remain version 1. Set **Rename** edits only an independent
+display name (duplicates allowed); new sets use the first unused `Set N`. Filename fields
+remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
+snapshot/provenance details are available on demand through **View → Set details**.
+Slot Browse/Clear actions are small accessible icons. See the [current screenshot
+walkthrough](docs/verification/stage3-refinements.md). Stage 4 is not started.
 
 In VS Code, select `.venv` as the Python interpreter, choose **ISC desktop** in Run
 and Debug, then press **F5**. With the project environment activated, `isc` also works
@@ -47,7 +56,7 @@ Make synthetic artwork locally and use the existing unverified demonstration tem
 uv run isc-sample-images imports/demo-images
 ```
 
-Load `examples/template.toml` from the GUI, add two sets, and browse/drop those PNG,
+Load `examples/synthetic_pack.toml` from the GUI, add two sets, and browse/drop those PNG,
 JPEG and WebP files onto slots. See the [walkthrough and screenshots](docs/verification/stage3.md)
 for the complete acceptance sequence and actual decoder evidence. No artwork is downloaded.
 
@@ -63,7 +72,7 @@ Each folder provides a template, an empty-assignment sample project and a source
 Save a personal copy outside `examples/`, then assign your own images. These are
 documentary-researched preparation recipes, not game-ready export or compatibility
 claims. This limited early delivery of Stage 7 template authoring does not start Stage 4
-or complete Stage 7. Stage 3 remains implemented / pending owner GUI review.
+or complete Stage 7. Stage 3 remains implemented / pending owner inspection.
 
 ## Development and validation
 
@@ -87,7 +96,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 uv run isc-validate application examples/application.toml
-uv run isc-validate template examples/template.toml
+uv run isc-validate template examples/synthetic_pack.toml
 uv run isc-validate project examples/example_project_01.json
 uv run isc-preview examples/example_project_01.json
 uv build

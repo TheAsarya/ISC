@@ -29,7 +29,7 @@ def project_for(folder, filename="lyra_portraits.json"):
 
 @pytest.mark.parametrize("folder,filename", PACKS)
 def test_practical_templates_snapshots_and_empty_projects_conform(folder, filename):
-    authored = load_document(EXAMPLES / folder / "template.toml")
+    authored = load_document(next((EXAMPLES / folder).glob("*.toml")))
     template = parse_template(authored)
     assert not validate_template(template)
     project = project_for(folder, filename)
@@ -59,16 +59,17 @@ def test_bg_editions_keep_distinct_documented_dimensions_and_suffixes(folder, ex
     project = project_for(folder)
     template = project.templates[0].snapshot
     types = {t.id: t for t in template.image_types}
+    stem_field = "portrait_stem" if folder == "bg2-enhanced" else "name"
     assert types.keys() == expected.keys()
     for type_id, (width, height, suffix) in expected.items():
         image_type = types[type_id]
         assert (image_type.requirements.width, image_type.requirements.height) == (width, height)
-        assert image_type.filename_pattern == "{name}" + suffix + ".{ext}"
+        assert image_type.filename_pattern == "{" + stem_field + "}" + suffix + ".{ext}"
     previews = {e.slot.image_type_id: e.destination_preview for e in build_plan(project).entries}
     assert previews == {key: f"Lyra/LYRA{value[2]}.{{ext}}" for key, value in expected.items()}
-    assert update_field(project, project.sets[0].id, "name", "ABCDEFG").accepted
+    assert update_field(project, project.sets[0].id, stem_field, "ABCDEFG").accepted
     assert not [i for i in validate_project(project) if i.code == "invalid_field"]
-    update_field(project, project.sets[0].id, "name", "ABCDEFGH")
+    update_field(project, project.sets[0].id, stem_field, "ABCDEFGH")
     assert "invalid_field" in {i.code for i in validate_project(project)}
 
 

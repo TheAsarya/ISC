@@ -3,7 +3,7 @@
 ## Practical GUI trials (limited early example delivery)
 
 These researched examples use the existing template/project contracts. Each folder
-contains `template.toml`, one self-contained project JSON with a matching snapshot,
+contains a descriptively named TOML template, one self-contained project JSON with a matching snapshot,
 and a guide recording primary sources, access dates, author choices and limitations.
 No images are bundled or downloaded; all assignments/assets start empty. Source review
 does not establish an in-game/import test. All four keep `illustrative-unverified`
@@ -19,7 +19,7 @@ metadata with explicit documentary evidence in `verification_notes` and the guid
 From the repository root, launch `.\.venv\Scripts\isc.exe` and choose **Open project**,
 or supply a project path as a command argument. `uv run isc <project-path>` is equivalent.
 To start from a template instead: **New project** → choose a personal JSON outside
-`examples/` → **Load template** → select the folder's `template.toml` → **Add set**.
+`examples/` → **Load template** → select the folder's named TOML template (listed below) → **Add set**.
 Browse/drop your own images one per slot. Templates require no manual JSON edits.
 Use **Save As** to `projects/` or outside the checkout before editing a sample;
 JSON inside `examples/` is deliberately eligible for Git. Committed output roots
@@ -34,13 +34,13 @@ Check all new packs and snapshots with `uv run pytest -q tests/test_examples.py`
 `uv run pytest -q tests/test_desktop.py` exercises GUI opening, personal saving and
 new-project template loading when desktop/imaging extras are installed. Actual local
 evidence is in [the example verification record](../docs/verification/practical-examples.md).
-Stage 3 remains implemented / pending owner GUI review. Stage 7's broader compatibility,
+Stage 3 remains implemented / pending owner inspection. Stage 7's broader compatibility,
 Dwarf Fortress and large-set UI work remain undelivered; Stage 4 is not started.
 
 ## Preserved synthetic regression fixtures
 
-The root `template.toml`, `application.toml` and `example_project_01.json` are synthetic
-contract fixtures. None is game-ready. `template.toml` and the project's embedded snapshot
+The root `synthetic_pack.toml`, `application.toml` and `example_project_01.json` are synthetic
+contract fixtures. None is game-ready. `synthetic_pack.toml` and the project's embedded snapshot
 describe the same definition. TOML comments annotate authored settings; this section annotates JSON.
 
 `example_project_01.json` contains two sets using one snapshot. Alpha inherits the project's
@@ -59,3 +59,26 @@ unresolved; these files must validate without image existence checks.
 `known_metadata` is retained knowledge, not verified current file state. A missing
 state is derived when resolving references later, rather than persisting a stale
 boolean. No examples are downloaded, decoded, exported, or cleaned up in Stage 1.
+
+## Current project and preview workflow
+
+Projects use **schema 2 only**. All committed projects have required set display names
+independent of filename fields; templates are embedded as snapshots with optional
+informational provenance. Earlier project formats are rejected; there is no migration.
+
+| Pack | Authored template |
+| --- | --- |
+| BGII EE | `bg2-enhanced/bg2_enhanced_player_portraits.toml` |
+| BGII original | `bg2-original/bg2_original_player_portraits.toml` |
+| Wesnoth | `wesnoth-1.18/wesnoth_spearman_javelin.toml` |
+| SillyTavern | `sillytavern-1.19/sillytavern_starter_expressions.toml` |
+| Synthetic regression | `synthetic_pack.toml` |
+
+Use **Rename** or double-click a set to change its display name. Names can duplicate;
+new sets receive the first unused `Set N`. The label never changes filename fields,
+IDs or assignments. Open **Set settings** for fields/counts/folders, and **Project
+settings** for output configuration; both start collapsed. The EE example uses
+`portrait_stem` for filenames, independent of its display name. Slot Browse/Clear
+icons have tooltips and accessible names. IDs/provenance are under **View → Set details**.
+The real-example [refinement walkthrough and screenshots](../docs/verification/stage3-refinements.md)
+show the current GUI; earlier screenshots/verification are historical evidence.

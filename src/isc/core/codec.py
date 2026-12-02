@@ -23,8 +23,9 @@ from isc.core.models import (
     Project,
     SetInstance,
     Template,
+    TemplateEntry,
     TemplateMetadata,
-    TemplateSnapshot,
+    TemplateProvenance,
 )
 
 
@@ -73,11 +74,9 @@ def project_from_data(data: dict) -> Project:
     """Preserve inconsistent references and WIP values for explicit validation."""
     data = deepcopy(data)
     templates = [
-        TemplateSnapshot(
-            id=t["id"],
-            version=t["version"],
-            source=t["source"],
+        TemplateEntry(
             snapshot=template_from_data(t["snapshot"]),
+            provenance=TemplateProvenance(**t["provenance"]) if "provenance" in t else None,
         )
         for t in data.pop("templates")
     ]

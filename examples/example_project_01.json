@@ -1,12 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "demo-project",
   "name": "Synthetic ongoing collection",
   "templates": [
     {
-      "id": "synthetic-pack",
-      "version": "1.0.0",
-      "source": "template.toml",
       "snapshot": {
         "schema_version": 1,
         "id": "synthetic-pack",
@@ -126,6 +123,10 @@
             }
           }
         ]
+      },
+      "provenance": {
+        "source": "synthetic_pack.toml",
+        "originating_version": "1.0.0"
       }
     }
   ],
@@ -219,7 +220,8 @@
       "output_folder": {
         "mode": "inherit"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Alpha study"
     },
     {
       "id": "beta",
@@ -253,7 +255,8 @@
         "mode": "custom",
         "path": "characters/beta"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Beta study"
     }
   ]
 }

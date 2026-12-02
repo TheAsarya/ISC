@@ -1,12 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "bg2-lyra",
   "name": "BGII original - Lyra portrait study",
   "templates": [
     {
-      "id": "bg2-original-player-portraits",
-      "version": "1.0.0",
-      "source": "template.toml",
       "snapshot": {
         "schema_version": 1,
         "id": "bg2-original-player-portraits",
@@ -84,6 +81,10 @@
             }
           }
         ]
+      },
+      "provenance": {
+        "source": "bg2_original_player_portraits.toml",
+        "originating_version": "1.0.0"
       }
     }
   ],
@@ -121,7 +122,8 @@
         "mode": "custom",
         "path": "Lyra"
       },
-      "overrides": {}
+      "overrides": {},
+      "display_name": "Lyra original portraits"
     }
   ]
 }

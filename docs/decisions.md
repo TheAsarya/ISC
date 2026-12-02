@@ -14,10 +14,10 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-006 | agreed | Missing sources retain assignments/metadata and do not block opening/editing/saving; no automatic redownload; partial export must be explicit. |
 | 2026-12-02 | DEC-007 | agreed | Copy-only initial export, project-owned output format default preserve; no template format/retention flags; inactive conversion fields reserve future preferences. |
 | 2026-12-02 | DEC-008 | agreed | Cleanup respects shared references and Undo; optional per-set finalisation to verified exported copies; ongoing project usability independent of finalisation/closure. |
-| 2026-12-02 | DEC-009 | selected | Schema version 1 for initial contracts; numeric template versions follow documented compatibility convention; semantic validation deferred to Stage 2. |
+| 2026-12-02 | DEC-009 | project-version choice superseded by DEC-026 | Schema version 1 for initial contracts; numeric template versions follow documented compatibility convention; semantic validation deferred to Stage 2. |
 | 2026-12-02 | DEC-010 | open | No pre-existing licence. Owner must choose licensing; bootstrap adds none. |
 | 2026-12-02 | DEC-011 | agreed | Owner architecture review accepts Stage 1 at `5f5ec92`; implement Stage 2 following the two requested additive schema refinements. This records review acceptance, not new baseline test evidence. |
-| 2026-12-02 | DEC-012 | selected | Keep schema version 1 for additive text constraints/optional default and verification metadata widening; preserve original snapshots/omissions. `required` defaults true; regex uses full-match, with exact text retained. Older readers may reject new properties. |
+| 2026-12-02 | DEC-012 | project compatibility wording superseded by DEC-026; template refinements retained | Keep schema version 1 for additive text constraints/optional default and verification metadata widening; preserve original snapshots/omissions. `required` defaults true; regex uses full-match, with exact text retained. Older readers may reject new properties. |
 | 2026-12-02 | DEC-013 | agreed | Separate integrity errors from readiness; minimum completion counts assigned active slots anywhere. Ordinary occupied-slot reductions reject atomically and return affected identities; clear explicitly before retry. Inactive storage/Undo deferred. |
 | 2026-12-02 | DEC-014 | selected | Explicit caller IDs, dataclasses, detached data codec and schema boundary; literal placeholder parser with exact dotted/hyphen IDs. Reserve `index`/`ext`/`set_id`; folder patterns support applicable fields plus set ID. |
 | 2026-12-02 | DEC-015 | selected | Pure Windows lexical plans, conservative casefold collisions, explicit service format/extension assertions, JPEG alias preservation. No source probing, conversion or export execution; unresolved extensions remain visible per slot. |
@@ -26,8 +26,8 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-018 | selected | Pillow inspects only the representative: oriented static image, first displayed animation frame (skip APNG default), first TIFF page, largest ICO resolution. Transparency requirements refer to actual nonopaque pixels, separately reporting alpha capability. No claim that all frames/pages were decoded. |
 | 2026-12-02 | DEC-019 | selected | Two Qt worker threads, generation/request checks and current-assignment lookup discard stale UI results. Disposable thumbnails use a 32 MiB in-memory LRU; stat fingerprints trigger source refresh. No Qt in inspection/storage/core. |
 | 2026-12-02 | DEC-020 | selected | Managed bytes publish exclusively at SHA-256 paths after checked project-local directories; existing targets are hashed before reuse, and symlinks/reparse points are rejected. Originals remain referenced and untouched; clearing never deletes files. |
-| 2026-12-02 | DEC-021 | selected | Use PySide6-Essentials for the Qt Widgets desktop extra, retaining Pillow as an imaging extra. The default `isc` entry point now launches the GUI; structural and lexical CLI tools remain separate. No schema changes are required for Stage 3. |
-| 2026-12-02 | DEC-022 | selected | Add the small `rfc3986-validator` dependency so jsonschema's declared URI format checks actually run before managed metadata is published. Contract shapes/version remain unchanged; malformed URIs that previously slipped through an absent optional checker are now rejected. |
+| 2026-12-02 | DEC-021 | selected | Use PySide6-Essentials for the Qt Widgets desktop extra, retaining Pillow as an imaging extra. The default `isc` entry point now launches the GUI; structural and lexical CLI tools remain separate. The original no-schema-change assumption is superseded by DEC-026; dependency/entry-point choices remain. |
+| 2026-12-02 | DEC-022 | selected | Add the small `rfc3986-validator` dependency so jsonschema's declared URI format checks actually run before managed metadata is published. At that checkpoint shapes/version were unchanged (project format subsequently superseded by DEC-026); malformed URIs that previously slipped through an absent optional checker are now rejected. |
 | 2026-12-02 | DEC-023 | selected | Ignore `*.json` by default throughout the checkout, except JSON under `src/isc/` and `examples/` for package contracts and synthetic examples. This supersedes relying on a `.isc.json` suffix to ignore personal projects; ordinary `.json` filenames are supported. Keep personal data outside the exception folders. Existing tracked files remain tracked, and separate user-data folder exclusions remain in effect. |
 
 ## Stage 3 folder-edit correction
@@ -51,6 +51,26 @@ application compatibility. Keep `illustrative-unverified` metadata with explicit
 no schema/runtime expansion. Stage 3 remains implemented/pending owner GUI review;
 Stage 4 is not started and Stage 7 is not complete. Dwarf Fortress scale work and
 broader compatibility remain Stage 7 responsibilities.
+
+## Stage 3 architecture refinement
+
+**DEC-026 — agreed/selected, 2026-12-02:** Project schema 2 supersedes the project-v1
+choice and compatibility wording in DEC-009/012 and the original no-schema-change
+assumption in DEC-021. Required set `display_name` is independent of stable IDs and
+fields; creation chooses the first unused `Set N`, and user labels can duplicate.
+`TemplateEntry` contains only `snapshot` and optional `TemplateProvenance` with optional
+`source`/`originating_version` strings. Snapshot ID/version alone control identity;
+provenance may differ and does not verify game conventions. Remove the former redundant
+outer ID/version/source fields and `snapshot_mismatch` check. All current fixtures are
+rewritten to schema 2; no legacy reader, migrations, aliases or deprecated forms exist.
+
+Descriptive template filenames replace generic names. The EE template's `portrait_stem`
+field and template version 2.0.0 replace its previous filename field. Project/set
+settings start collapsed, navigation uses display names, Rename is independent, IDs
+are shown by an on-demand Details action, and compact toolbar/slot icon actions leave
+space for previews. Image metadata and operational safeguards remain unchanged.
+This is Stage 3, pending owner inspection; Stage 4 is not started. Earlier verification
+records describe their historical checkpoints and are not current format instructions.
 
 ## Explicitly superseded storage proposals
 

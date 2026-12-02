@@ -78,7 +78,7 @@ are checked separately from actual source availability. Readiness does not gate 
 
 `core.operations` provides `create_project`, `register_template`, `register_asset`
 (metadata only), `add_set`, `update_field`, `assign_asset` (replace or clear using None),
-`change_count` and `change_folder`. IDs are supplied by callers as schema-valid stable
+`change_count`, `change_folder` and `rename_set`. IDs are supplied by callers as schema-valid stable
 identifiers, independently of display names. Operations return `EditResult.accepted`,
 structured issues and affected slot IDs; rejected operations leave state unchanged.
 Invalid entered field values may be retained as readiness issues. Snapshot registration
@@ -94,7 +94,7 @@ asset ID, resolved relative destination and no applicable issues. Inspect plan-w
 issues as well; future execution must independently inspect all sources/outputs.
 
 ```python
-from isc.core.models import PathReference
+from isc.core.models import PathReference, TemplateProvenance
 from isc.core.operations import create_project, register_template, add_set, update_field
 from isc.core.validation import validate_project
 from isc.services.contracts import load_document
@@ -102,8 +102,9 @@ from isc.services.projects import parse_template, project_data
 from pathlib import Path
 
 project = create_project("my-project", "Ongoing collection", PathReference("project", "../exports"))
-template = parse_template(load_document(Path("examples/template.toml")))
-assert register_template(project, template, "examples/template.toml").accepted
+template = parse_template(load_document(Path("examples/synthetic_pack.toml")))
+provenance = TemplateProvenance(source="examples/synthetic_pack.toml")
+assert register_template(project, template, provenance).accepted
 assert add_set(project, "character-001", template.id).accepted
 assert update_field(project, "character-001", "name", "Example").accepted
 issues = validate_project(project)  # Empty required artwork is readiness, not corruption.
@@ -121,9 +122,9 @@ name other offending references. More than one issue may describe a single input
 
 | Category | Codes |
 | --- | --- |
-| Identity/reference integrity | `duplicate_id`, `snapshot_mismatch`, `unknown_template`, `unknown_asset`, `unknown_image_type`, `unknown_field`, `duplicate_assignment`, `inactive_assignment`, `invalid_reference_base`, `invalid_output_root` |
+| Identity/reference integrity | `duplicate_id`, `unknown_template`, `unknown_asset`, `unknown_image_type`, `unknown_field`, `duplicate_assignment`, `inactive_assignment`, `invalid_reference_base`, `invalid_output_root` |
 | Template/count integrity | `reserved_field_id`, `invalid_field_range`, `invalid_regex`, `invalid_default`, `unknown_group`, `group_cycle`, `invalid_cardinality`, `invalid_filename_pattern`, `invalid_template_path`, `invalid_count`, `invalid_folder_pattern` |
-| Editing/readiness | `missing_field`, `invalid_field`, `incomplete_image_type`, `invalid_set_folder`, `unassigned_slot`, `unresolved_extension`, `unresolved_naming_value`, `invalid_naming_pattern`, `invalid_destination`, `destination_collision` |
+| Editing/readiness | `invalid_display_name`, `missing_field`, `invalid_field`, `incomplete_image_type`, `invalid_set_folder`, `unassigned_slot`, `unresolved_extension`, `unresolved_naming_value`, `invalid_naming_pattern`, `invalid_destination`, `destination_collision` |
 | Rejected operations | `invalid_edit_target`, `inactive_slot`, `occupied_count_reduction`, plus applicable reference/count/folder codes above |
 
 Rejected-edit issues describe an invalid requested operation, not a mutation of the
@@ -133,6 +134,24 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 `image_transparency` readiness issues at each applicable slot.
 
 ## Stage 3 service and desktop APIs
+
+`Project` uses schema 2. `TemplateEntry(snapshot, provenance=None)` replaces the former
+redundant wrapper; every lookup uses `entry.snapshot.id`, and version is read from the
+snapshot too. `TemplateProvenance(source=None, originating_version=None)` is optional
+informational data with no version-match or game-verification semantics. Codec output
+contains only these current fields. No aliases, legacy formats or migrations exist.
+
+`SetInstance.display_name` is a required independent label. `add_set` chooses the first
+unused `Set N`; `rename_set` allows duplicates and preserves IDs, fields and assignments.
+Neither naming nor destination planning reads this label. The desktop Rename dialog
+rejects blank input explicitly; it never silently saves a substituted value.
+
+Project/set settings start collapsed, the toolbar/navigation are compact, and there
+is no large in-window application heading. Slot Browse/Clear are keyboard-focusable
+icon buttons with accessible names and tooltips; clearing still confirms and never
+deletes sources. Image metadata/inspection are unchanged. IDs are hidden in normal
+navigation and shown by **View → Set details**. Returning to a set with an invalid
+folder draft expands its settings for feedback.
 
 - `services.persistence`: `ProjectDocument` binds the model to a saved-file directory;
   `load_project`, `save_project`, `reference_path` and `path_reference` provide UTF-8

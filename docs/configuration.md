@@ -1,4 +1,4 @@
-# Configuration contracts v1
+# Configuration contracts: project v2, templates/settings v1
 
 These are selected Stage 1/2 representations of [agreed requirements](requirements.md).
 They cover structure, pure domain semantics and Stage 3 persistence/image references.
@@ -12,10 +12,11 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-`schema_version = 1` is an integer selecting the document shape, independently for
-application/template/project documents. Unsupported versions are rejected. A future
-breaking shape change requires a new schema version and explicit migration; do not
-reinterpret an old version silently. Embedded snapshots carry their own schema version.
+Project JSON requires `schema_version = 2`. Authored templates and application settings
+remain at `schema_version = 1`, including embedded template snapshots. Unsupported
+versions and removed representations are rejected. There is no legacy reader,
+migration, compatibility shim or deprecated representation. Current repository fixtures
+and examples use the current contracts.
 
 Template `id` is stable; `version` is a three-component numeric `major.minor.patch`
 string identifying a published definition. Selected convention: major for incompatible
@@ -26,7 +27,7 @@ per template ID in a project; multiple versions in one project need a later deci
 
 Schemas check shapes, required properties, primitive types, enums, ranges on individual
 numbers, folder variants and `{ext}` presence. Stage 2 semantic validation implements:
-unique IDs, references resolving, matching reference/snapshot IDs/versions, choice
+unique IDs, references resolved against snapshot IDs, choice
 defaults being members, minimum ≤ default_count ≤ maximum, group cycles, field values
 within template constraints, assignment uniqueness and index/count consistency,
 placeholder validity and output collisions. Basic regexes are not full path/name
@@ -45,7 +46,7 @@ file's directory; templates and projects do not inherit an implicit process cwd.
 
 ## Templates, cardinality and stable slots
 
-See [template.toml](../examples/template.toml). Metadata and display labels are separate
+See [synthetic_pack.toml](../examples/synthetic_pack.toml). Metadata and display labels are separate
 from stable IDs. Array order controls presentation only. Field kinds are text, choice
 (stable choice IDs with display labels), or integer with bounds. Groups refer to an
 optional `parent_id`; image types refer to `group_id`.
@@ -105,13 +106,9 @@ actual ISC checks from documentary evidence. No new metadata status or schema fi
 is introduced. BMP/PNG/WebP target-workflow requirements are documented in the guides;
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
-Both schemas (standalone and embedded) were updated with parity tests. `schema_version`
-remains 1: the refinements accept all prior fixtures and do not rewrite snapshots or
-inject new optional properties during round-trip. Older Stage 1 consumers may reject
-documents using the new properties/status; this is forward-compatible reading of old
-documents, not a guarantee of backward reading by old software. The selected default
-`required=true` keeps existing nonempty text defaults meaningful; old contracts had no
-core omission/readiness semantics to migrate.
+The standalone and embedded template contracts remain equal, checked by tests. Template
+schema version remains 1; project schema version is 2. Optional properties retain
+omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
 
@@ -134,11 +131,28 @@ Substituted field values must not inject `/` or `\`; no sanitising or counters a
 
 See [annotated fixture guide](../examples/README.md) and
 [example_project_01.json](../examples/example_project_01.json).
-`templates` records ID, version, advisory source locator and complete snapshot. The
-snapshot is authoritative for existing sets; the external source is not reapplied on
-open. Sets refer to the template ID, contain entered `fields`, `repeat_counts`,
-`assignments`, explicit folder mode and optional settings `overrides` (an empty object
-means no overrides). Stage 2 checks snapshot/reference integrity using saved definitions.
+Each `templates` entry contains a required complete `snapshot` and optional
+`provenance`. There are no outer `id`, `version` or `source` keys. Identity and version
+come only from `snapshot.id` and `snapshot.version`; set `template_id` references
+resolve against those snapshot IDs. Duplicate snapshot IDs are integrity errors.
+
+Optional `provenance` contains optional string `source` and `originating_version`
+properties. It can be omitted or empty, and originating version need not match the
+snapshot version or follow numeric version syntax. These values are informational:
+they do not control identity, validation, trust or template updates. Sources are not
+opened/fetched during project loading. Template metadata `verification` and its
+research notes describe game conventions separately; provenance does not verify them.
+
+Every set has required nonempty `display_name`, independent of stable `id` and
+`fields`. Creation chooses the first unused exact `Set N`, starting at 1; user-entered
+names may duplicate. Renaming changes only this label. Display names do not participate
+in destination substitution, asset identity or slot assignment. The navigator shows
+display names; **View → Set details** exposes IDs/provenance. Use the independent
+**Rename** action (or double-click) to edit the display name.
+
+Snapshots are authoritative; external definitions are not reapplied on open. Sets
+contain entered `fields`, `repeat_counts`, `assignments`, explicit folder mode and
+optional settings `overrides` (an empty object means no overrides).
 
 `output.root` has a `base` and `path`. Base `project` means the saved JSON file's parent
 directory; `absolute` means an absolute platform path. Local asset references use the
@@ -178,7 +192,7 @@ passing lexical plan is not permission to write or a promise of source availabil
 Case folding is a conservative lexical comparison, not a filesystem query.
 
 Project `output.output_format` defaults by convention to
-`{"active":false,"format":"preserve"}` and is required explicitly in v1. Other future
+`{"active":false,"format":"preserve"}` and is required explicitly. Other future
 choices may be recorded but `active` must remain false. All exports remain preserve
 until conversion is implemented. Future set `overrides.output_format` and
 `overrides.image_types.<image_type_id>.output_format` follow the same inactive shape;
@@ -247,8 +261,9 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-No schema shape/version change is needed for Stage 3. Existing snapshots, source
-paths, IDs, optional properties and inactive preferences remain supported. JSON files
+The Stage 3 architecture refinement adopts project schema 2 with required display
+names and snapshot-only template entries. Current snapshots, source paths, IDs,
+optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
 `os.replace`. A failed write/publication preserves the previous project file. Atomicity
 and power-loss durability depend on the filesystem; network filesystems and crash

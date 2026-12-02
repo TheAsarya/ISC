@@ -19,9 +19,9 @@ def context(tmp_path):
     path = tmp_path / "project.json"
     project = create_project("storage-test", "Storage test", PathReference("project", "output"))
     template = parse_template(
-        load_document(Path(__file__).resolve().parents[1] / "examples/template.toml")
+        load_document(Path(__file__).resolve().parents[1] / "examples/synthetic_pack.toml")
     )
-    register_template(project, template, "template.toml")
+    register_template(project, template)
     add_set(project, "one", template.id)
     return project, path
 

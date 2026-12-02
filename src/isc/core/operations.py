@@ -22,7 +22,8 @@ from isc.core.models import (
     SetInstance,
     SlotId,
     Template,
-    TemplateSnapshot,
+    TemplateEntry,
+    TemplateProvenance,
 )
 from isc.core.paths import relative_problem
 from isc.core.slots import generate_slots
@@ -59,7 +60,7 @@ def _reject(
 
 def create_project(project_id: str, name: str, output_root: PathReference) -> Project:
     return Project(
-        1,
+        2,
         project_id,
         name,
         [],
@@ -74,17 +75,17 @@ def create_project(project_id: str, name: str, output_root: PathReference) -> Pr
     )
 
 
-def register_template(project: Project, template: Template, source: str) -> EditResult:
-    if any(entry.id == template.id for entry in project.templates):
+def register_template(
+    project: Project, template: Template, provenance: TemplateProvenance | None = None
+) -> EditResult:
+    if any(entry.snapshot.id == template.id for entry in project.templates):
         return _reject(
             project, "duplicate_id", "Template ID already registered; no implicit update"
         )
     issues = validate_template(template, Location(project_id=project.id))
     if issues:
         return EditResult(False, tuple(issues))
-    project.templates.append(
-        TemplateSnapshot(template.id, template.version, source, deepcopy(template))
-    )
+    project.templates.append(TemplateEntry(deepcopy(template), deepcopy(provenance)))
     return EditResult(True)
 
 
@@ -101,7 +102,7 @@ def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | No
     if len(instances) != 1:
         return None
     instance = instances[0]
-    entries = [entry for entry in project.templates if entry.id == instance.template_id]
+    entries = [entry for entry in project.templates if entry.snapshot.id == instance.template_id]
     if len(entries) != 1:
         return None
     return instance, entries[0].snapshot
@@ -110,7 +111,7 @@ def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | No
 def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
     if any(instance.id == set_id for instance in project.sets):
         return _reject(project, "duplicate_id", "Set ID already exists", set_id=set_id)
-    entries = [entry for entry in project.templates if entry.id == template_id]
+    entries = [entry for entry in project.templates if entry.snapshot.id == template_id]
     if len(entries) != 1:
         return _reject(
             project, "unknown_template", "Template ID missing or ambiguous", set_id=set_id
@@ -119,9 +120,14 @@ def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
     issues = validate_template(template, Location(project_id=project.id, set_id=set_id))
     if issues:
         return EditResult(False, tuple(issues))
+    used_names = {instance.display_name for instance in project.sets}
+    number = 1
+    while f"Set {number}" in used_names:
+        number += 1
     project.sets.append(
         SetInstance(
             set_id,
+            f"Set {number}",
             template_id,
             {f.id: f.default for f in template.fields if f.default is not None},
             {t.id: t.cardinality.default_count for t in template.image_types},
@@ -129,6 +135,17 @@ def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
             FolderPolicy("inherit"),
         )
     )
+    return EditResult(True)
+
+
+def rename_set(project: Project, set_id: str, display_name: str) -> EditResult:
+    """Change only the human label; duplicates are allowed and IDs stay stable."""
+    instances = [instance for instance in project.sets if instance.id == set_id]
+    if len(instances) != 1:
+        return _reject(project, "invalid_edit_target", "Missing/ambiguous set", set_id=set_id)
+    if not display_name.strip():
+        return _reject(project, "invalid_display_name", "Enter a set display name", set_id=set_id)
+    instances[0].display_name = display_name
     return EditResult(True)
 
 

@@ -179,3 +179,14 @@ folder policy. Both save paths check all drafts before persistence. Failed saves
 the current document, dirty state and input, including during Close/New/Open prompts.
 Replacing the document after a successful open/new (or explicit discard) resets drafts.
 This Stage 3 correction adds neither a general editing framework nor a persisted draft schema.
+
+## Early practical example authoring
+
+The limited scope amendment in [the stage register](stages.md) supplies four data-only
+packs under `examples/`: separate BGII original/Enhanced recipes, Wesnoth's pinned
+Spearman javelin artwork subset and SillyTavern's pinned expression starter. Each
+sample embeds its authored template unchanged. Documentary rules that the existing
+schema cannot represent (encoding/bit depth/DPI, WML timing and classifier settings)
+remain explicit guide limitations, not new validators or runtime branches. No game
+specific behaviour enters core/services/desktop. Broader compatibility and scale
+remain later work.

@@ -1,0 +1,102 @@
+# Seven documented baseline expressions; not a mandatory or exhaustive emotion set.
+schema_version = 1
+id = "sillytavern-starter-expressions"
+version = "1.0.0"
+label = "SillyTavern 1.19.1 - seven-expression starter"
+
+[metadata]
+game = "SillyTavern"
+edition = "1.19.1 release, commit 82b64a45c34facbc98ff4b9f33c067d3ccab6a17"
+asset_type = "optional character expression sprites for VN mode"
+verification = "illustrative-unverified"
+reference_urls = [
+  "https://docs.sillytavern.app/extensions/expression-images/",
+  "https://docs.sillytavern.app/usage/user-settings/visual-novel/",
+  "https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/public/scripts/extensions/expressions/index.js",
+  "https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/src/endpoints/sprites.js",
+]
+verification_notes = "Researched 2026-12-02. Seven author-selected labels from the 28-label baseline; all optional. name is a staging folder/display-name suggestion, not a filename prefix. label-index filenames follow documented multi-sprite naming. Enable Allow multiple sprites per expression in ST. Eight variants is an ISC example cap, not an ST limit. No fixed dimensions/transparency requirement, import/ZIP creation or target-app test. See README.md."
+
+[[fields]]
+id = "name"
+label = "Character display name / staging folder"
+kind = "text"
+default = "Elara"
+# Author-selected Windows-safe folder spelling; ST names need not follow this regex.
+pattern = "[A-Za-z][A-Za-z0-9 _-]*"
+
+[[groups]]
+id = "expressions"
+label = "Optional baseline expressions (starter subset)"
+
+# No expression is mandatory. Transparent PNG is a recommendation, not a validator rule.
+# All types allow 0-8 variants; 8 is a modest author-selected GUI-evaluation cap.
+[[image_types]]
+id = "neutral"
+label = "Neutral"
+group_id = "expressions"
+filename_pattern = "neutral-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "joy"
+label = "Joy"
+group_id = "expressions"
+filename_pattern = "joy-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 2, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "anger"
+label = "Anger"
+group_id = "expressions"
+filename_pattern = "anger-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "fear"
+label = "Fear"
+group_id = "expressions"
+filename_pattern = "fear-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "love"
+label = "Love"
+group_id = "expressions"
+filename_pattern = "love-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "sadness"
+label = "Sadness"
+group_id = "expressions"
+filename_pattern = "sadness-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}
+
+[[image_types]]
+id = "surprise"
+label = "Surprise"
+group_id = "expressions"
+filename_pattern = "surprise-{index}.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 0, maximum = 8, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}

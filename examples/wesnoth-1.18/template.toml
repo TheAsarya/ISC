@@ -1,0 +1,66 @@
+# Modest artwork subset, not a complete Spearman replacement or generated WML.
+schema_version = 1
+id = "wesnoth-spearman-javelin"
+version = "1.0.0"
+label = "Wesnoth 1.18 - Spearman javelin artwork subset"
+
+[metadata]
+game = "The Battle for Wesnoth"
+edition = "1.18.0 source tag; Spearman javelin subset"
+asset_type = "base sprite, three ranged frames and optional portrait"
+verification = "illustrative-unverified"
+reference_urls = [
+  "https://github.com/wesnoth/wesnoth/blob/1.18.0/data/core/units/humans/Loyalist_Spearman.cfg",
+  "https://wiki.wesnoth.org/UnitTypeWML",
+  "https://wiki.wesnoth.org/AnimationWML",
+  "https://wiki.wesnoth.org/Create_Art",
+  "https://wiki.wesnoth.org/Creating_Unit_Art",
+]
+verification_notes = "Researched 2026-12-02. Source pins the base/portrait paths and three distinct ranged sprite files (frame 2 is reused). This pack requires all three for that sequence, not for every Wesnoth unit. 72x72 transparent sprites follow art guidance, not a universal engine limit. Portrait has no invented size. PNG sprites/WebP portrait are not enforced or converted by ISC; no in-game test. See README.md."
+
+[[fields]]
+id = "name"
+label = "Filename stem (changing it also requires WML edits)"
+kind = "text"
+default = "spearman"
+# Author-selected safe slug convention, not a WML unit ID restriction.
+pattern = "[a-z][a-z0-9-]*"
+
+[[groups]]
+id = "unit"
+label = "Unit artwork subset"
+
+[[groups]]
+id = "javelin"
+label = "Javelin sprite frames (not projectile images)"
+parent_id = "unit"
+
+[[image_types]]
+id = "base"
+label = "Base map sprite"
+group_id = "unit"
+filename_pattern = "{name}.{ext}"
+relative_output_path = "units/human-loyalists"
+cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {width = 72, height = 72, transparency = "required"}
+
+[[image_types]]
+id = "ranged"
+label = "Javelin frames 1-3"
+group_id = "javelin"
+filename_pattern = "{name}-attack-ranged{index}.{ext}"
+relative_output_path = "units/human-loyalists"
+cardinality = {minimum = 3, maximum = 3, default_count = 3, index_origin = 1}
+numbering = {padding = 1}
+requirements = {width = 72, height = 72, transparency = "required"}
+
+[[image_types]]
+id = "portrait"
+label = "Dialogue portrait"
+group_id = "unit"
+filename_pattern = "{name}.{ext}"
+relative_output_path = "portraits/humans"
+cardinality = {minimum = 0, maximum = 1, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {transparency = "any"}

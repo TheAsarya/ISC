@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "id": "bg2ee-lyra",
+  "name": "BGII Enhanced Edition - Lyra portrait study",
+  "templates": [
+    {
+      "id": "bg2-enhanced-player-portraits",
+      "version": "1.0.0",
+      "source": "template.toml",
+      "snapshot": {
+        "schema_version": 1,
+        "id": "bg2-enhanced-player-portraits",
+        "version": "1.0.0",
+        "label": "BGII Enhanced Edition - portraits (L/M/S)",
+        "metadata": {
+          "game": "Baldur's Gate II: Enhanced Edition",
+          "edition": "Desktop Enhanced Edition; Amn Survival Guide profile (patch unspecified)",
+          "asset_type": "custom player portrait pack",
+          "verification": "illustrative-unverified",
+          "reference_urls": [
+            "https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34"
+          ],
+          "verification_notes": "Researched 2026-12-02: publisher-hosted Amn Survival Guide p.33 specifies S 54x84, M 169x266, L 210x330 BMP names and 200 dpi. Required L and optional M/S are author-selected pack completion defaults, not a verified engine minimum. Manual profile is not a test of current patch scaling/selection. ISC does not enforce BMP, bit depth or DPI and performs no conversion. See README.md."
+        },
+        "fields": [
+          {
+            "id": "name",
+            "label": "Portrait stem (example convention: 1-7 letters)",
+            "kind": "text",
+            "default": "LYRA",
+            "pattern": "[A-Za-z]{1,7}",
+            "min_length": 1,
+            "max_length": 7
+          }
+        ],
+        "groups": [
+          {
+            "id": "portraits",
+            "label": "Enhanced Edition manual portrait sizes"
+          }
+        ],
+        "image_types": [
+          {
+            "id": "large",
+            "label": "Large L - 210 x 330",
+            "group_id": "portraits",
+            "filename_pattern": "{name}L.{ext}",
+            "relative_output_path": ".",
+            "cardinality": {
+              "minimum": 1,
+              "maximum": 1,
+              "default_count": 1,
+              "index_origin": 1
+            },
+            "numbering": {
+              "padding": 1
+            },
+            "requirements": {
+              "width": 210,
+              "height": 330,
+              "transparency": "any"
+            }
+          },
+          {
+            "id": "medium",
+            "label": "Medium M - 169 x 266",
+            "group_id": "portraits",
+            "filename_pattern": "{name}M.{ext}",
+            "relative_output_path": ".",
+            "cardinality": {
+              "minimum": 0,
+              "maximum": 1,
+              "default_count": 1,
+              "index_origin": 1
+            },
+            "numbering": {
+              "padding": 1
+            },
+            "requirements": {
+              "width": 169,
+              "height": 266,
+              "transparency": "any"
+            }
+          },
+          {
+            "id": "small",
+            "label": "Small S - 54 x 84",
+            "group_id": "portraits",
+            "filename_pattern": "{name}S.{ext}",
+            "relative_output_path": ".",
+            "cardinality": {
+              "minimum": 0,
+              "maximum": 1,
+              "default_count": 1,
+              "index_origin": 1
+            },
+            "numbering": {
+              "padding": 1
+            },
+            "requirements": {
+              "width": 54,
+              "height": 84,
+              "transparency": "any"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "output": {
+    "root": {
+      "base": "project",
+      "path": "../../exports/bg2-enhanced"
+    },
+    "default_set_folder": {
+      "mode": "pattern",
+      "pattern": "{name}"
+    },
+    "output_format": {
+      "active": false,
+      "format": "preserve"
+    },
+    "processing": {
+      "active": false
+    }
+  },
+  "assets": [],
+  "sets": [
+    {
+      "id": "lyra-ee",
+      "template_id": "bg2-enhanced-player-portraits",
+      "fields": {
+        "name": "LYRA"
+      },
+      "repeat_counts": {
+        "large": 1,
+        "medium": 1,
+        "small": 1
+      },
+      "assignments": [],
+      "output_folder": {
+        "mode": "custom",
+        "path": "Lyra"
+      },
+      "overrides": {}
+    }
+  ]
+}

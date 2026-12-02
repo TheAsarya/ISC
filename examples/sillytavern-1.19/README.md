@@ -1,0 +1,67 @@
+# SillyTavern: Elara expression starter
+
+Target: **SillyTavern 1.19.1**, release source pinned to
+`82b64a45c34facbc98ff4b9f33c067d3ccab6a17`. Seven baseline expressions make a modest
+GUI trial. They are a subset, not a complete or mandatory set. No SillyTavern import,
+classification or browser rendering was tested.
+
+## Evidence (accessed 2026-12-02)
+
+| Primary source | What it establishes |
+| --- | --- |
+| [Character Expressions documentation](https://docs.sillytavern.app/extensions/expression-images/) | Per-expression uploads; character display-name folders under `data/<user-handle>/characters/`; flat ZIP imports; optional fallback choices; multiple sprites named with a dot/dash suffix; custom expressions. Documents image formats broadly, explicitly WebP and animated GIF, and recommends transparent PNG. |
+| [Visual Novel mode](https://docs.sillytavern.app/usage/user-settings/visual-novel/) | VN mode is a built-in User Settings layout toggle. Expressions are not a separate required VN asset format. |
+| [Pinned expression frontend](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/public/scripts/extensions/expressions/index.js) | The 28-label default list below; fallback behaviour and classification-source handling. |
+| [Pinned sprite endpoint](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/src/endpoints/sprites.js), [package version](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/package.json) | Server selects files with image MIME types and derives the expression label before a dash/dot suffix; version is 1.19.1. MIME acceptance does not prove a browser can decode every image format. |
+
+Baseline labels from that version:
+
+```text
+admiration amusement anger annoyance approval caring confusion curiosity desire
+disappointment disapproval disgust embarrassment excitement fear gratitude grief
+joy love nervousness optimism pride realization relief remorse sadness surprise neutral
+```
+
+The template selects **neutral, joy, anger, fear, love, sadness, surprise**. Every
+image is optional (minimum 0). Missing expressions can use the configured fallback,
+emoji defaults or no image. Classification models can expose different label sets;
+do not equate this default list with all models. No universal dimensions or mandatory
+transparency were established, so neither is enforced. Transparent PNG is a useful
+authoring recommendation. JPEG/PNG/WebP/GIF decoding in a target browser is separate
+from server MIME acceptance and ISC's documented development decoder tests.
+
+## Selected preparation workflow
+
+`Elara` is an invented display name and suggested staging folder. Its spelling must
+match the intended character display name or explicit Sprite Folder Override in ST;
+it is not prefixed to filenames. `joy-1.{ext}` and `joy-2.{ext}` follow the documented
+multi-sprite convention. Enable **Allow multiple sprites per expression** in ST.
+Eight variants per expression is an author-selected small evaluation cap, not an ST
+limit. The sample begins with two joy slots and one for each other selected expression.
+
+After eventual export, individual images could be uploaded in ST's Character
+Expressions panel. A sprite ZIP must contain the images at its top level, **without
+an enclosing `Elara/` folder**. ISC currently creates neither exports nor ZIPs and does
+not install files in ST. The sample's `Elara` folder groups a preparation set only.
+Enable VN mode separately in ST User Settings when testing there later.
+
+Custom labels are intentionally excluded from this baseline template. ST supports
+configuring them separately; automatic use depends on the classifier (the docs
+distinguish Local/Extras label limits from LLM/WebLLM). Renaming a file to an arbitrary
+label alone does not configure a custom expression or classifier.
+
+## Try it in ISC
+
+```powershell
+.\.venv\Scripts\isc.exe examples/sillytavern-1.19/elara_expressions.json
+```
+
+Or create a personal project, load `examples/sillytavern-1.19/template.toml` and add a
+set. Enter a character name, assign your own expressions, increase Joy from 2 to 3,
+or set an unused emotion's count to 0. Check distinct `joy-1`/`joy-2` destination
+previews and that changing the character name changes the inherited staging folder,
+not the expression stem. Size/transparency differences have no invented validation
+rule here. Animations get only ISC's representative preview; original files stay intact.
+Save a personal copy outside `examples/`. All initial assets/assignments are empty;
+format is preserve and processing is inactive. Metadata stays
+`illustrative-unverified` because source review is not an end-to-end target-app test.

@@ -406,3 +406,76 @@ def test_repeat_count_events_keep_the_active_form_controls_alive(window, tmp_pat
     QTest.keyClick(spinner, Qt.Key.Key_Down)
     QApplication.processEvents()
     assert spinner.value() == 2 and SlotId(identity, "expression", 3) not in window.slot_cards
+
+
+@pytest.mark.parametrize(
+    "folder,filename,slots",
+    [
+        ("bg2-original", "lyra_portraits.json", 2),
+        ("bg2-enhanced", "lyra_portraits.json", 3),
+        ("wesnoth-1.18", "spearman_artwork.json", 5),
+        ("sillytavern-1.19", "elara_expressions.json", 8),
+    ],
+)
+def test_practical_example_open_save_and_authored_template_workflow(
+    window, tmp_path, folder, filename, slots
+):
+    directory = TEMPLATE.parent / folder
+    original = (directory / filename).read_bytes()
+    assert window.open_path(directory / filename)
+    assert len(window.slot_cards) == slots
+    assert all(
+        card.preview.text().startswith("Drop one local image")
+        for card in window.slot_cards.values()
+    )
+    assert not window.document.project.assets and not window._requests
+    assert not window.messages
+    data = project_data(window.document.project)
+    saved = tmp_path / "personal.json"
+    assert window.save_to(saved)
+    assert window.open_path(saved)
+    assert project_data(window.document.project)["sets"] == data["sets"]
+    assert (directory / filename).read_bytes() == original
+    assert window.new_project(tmp_path / "from-template.json", "Personal trial")
+    assert window.load_template(directory / "template.toml")
+    assert window.add_set(data["templates"][0]["id"])
+    assert len(window.slot_cards) == slots
+    assert not window.messages
+
+
+@pytest.mark.parametrize(
+    "folder,filename,image_type,size,image_format",
+    [
+        ("bg2-original", "lyra_portraits.json", "large", (110, 170), "BMP"),
+        ("bg2-enhanced", "lyra_portraits.json", "large", (210, 330), "BMP"),
+        ("wesnoth-1.18", "spearman_artwork.json", "base", (72, 72), "PNG"),
+        ("sillytavern-1.19", "elara_expressions.json", "joy", (160, 240), "PNG"),
+    ],
+)
+def test_practical_example_inspection_feedback_with_generated_images(
+    window, tmp_path, folder, filename, image_type, size, image_format
+):
+    assert window.open_path(TEMPLATE.parent / folder / filename)
+    slot = SlotId(window.document.project.sets[0].id, image_type, 1)
+    source = tmp_path / ("generated." + image_format.lower())
+    mode, color = ("RGBA", (20, 100, 150, 100)) if image_format == "PNG" else ("RGB", "blue")
+    with Image.new(mode, size, color) as picture:
+        picture.save(source, format=image_format)
+    original = source.read_bytes()
+    window._assign_path(slot, source)
+    wait_for_images(window)
+    card = window.slot_cards[slot]
+    assert not card.preview.pixmap().isNull()
+    assert card.destination.text().endswith("." + image_format.lower())
+    assert not card.feedback.text() and source.read_bytes() == original
+    # Wrong size and opaque pixels exercise real template requirements, not new validators.
+    with Image.new("RGB", (size[0] + 1, size[1]), "red") as changed:
+        changed.save(source, format=image_format)
+    window._check_changed_sources()
+    wait_for_images(window)
+    if folder == "sillytavern-1.19":
+        assert not card.feedback.text()  # No invented size or alpha mandate for ST.
+    else:
+        assert "Width" in card.feedback.text()
+    if folder == "wesnoth-1.18":
+        assert "nonopaque" in card.feedback.text().lower()

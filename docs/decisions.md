@@ -40,6 +40,18 @@ core/service contract changes. This corrects Stage 3's silent save of an older f
 value and loss of unfinished edits on navigation; Stage 3 remains implemented/pending
 architecture review, and Stages 4–8 remain not started.
 
+## Early practical-example amendment
+
+**DEC-025 — agreed/selected, 2026-12-02:** The owner authorises a limited early
+delivery of Stage 7's example-template authoring for current GUI evaluation, including
+both original and Enhanced BGII portrait packs. Selected additional targets are the
+Wesnoth 1.18.0 Spearman javelin artwork subset and SillyTavern 1.19.1 expression starter.
+Primary-source guides distinguish documentary evidence, author defaults and untested
+application compatibility. Keep `illustrative-unverified` metadata with explicit notes;
+no schema/runtime expansion. Stage 3 remains implemented/pending owner GUI review;
+Stage 4 is not started and Stage 7 is not complete. Dwarf Fortress scale work and
+broader compatibility remain Stage 7 responsibilities.
+
 ## Explicitly superseded storage proposals
 
 The latest agreed policy supersedes these proposals; do not reintroduce them as defaults:
@@ -57,8 +69,9 @@ The latest agreed policy supersedes these proposals; do not reintroduce them as 
 
 ## Unresolved questions and deferred details
 
-- Owner licence choice; Baldur's Gate II edition and all game-specific rules need
-  confirmation and actual reference verification before game-ready claims.
+- Owner licence choice; target-application execution checks, patch-specific differences
+  and broader game-specific workflows remain unresolved before game-ready claims.
+  The limited examples now record their own documentary edition/version evidence.
 - Template update/migration UI, support for multiple versions of one template ID in
   one project and inactive-slot recovery representation need later design/review.
   Stage 2 selects explicit caller IDs and the limited documented naming grammar;

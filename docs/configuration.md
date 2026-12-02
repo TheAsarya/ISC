@@ -98,6 +98,13 @@ Optional `reference_urls` (URI string list) and `verification_notes` (text) reco
 Status is descriptive and never bypasses validation. All repository synthetic fixtures
 remain explicitly unverified; this stage verifies no real game integration.
 
+The early practical packs also retain `illustrative-unverified`: their `reference_urls`
+and `verification_notes` record documentary research, date, target edition/version and
+unenforced requirements, rather than implying an in-game test. Their guides separate
+actual ISC checks from documentary evidence. No new metadata status or schema field
+is introduced. BMP/PNG/WebP target-workflow requirements are documented in the guides;
+templates retain `{ext}`, and sample projects select inactive preserve format.
+
 Both schemas (standalone and embedded) were updated with parity tests. `schema_version`
 remains 1: the refinements accept all prior fixtures and do not rewrite snapshots or
 inject new optional properties during round-trip. Older Stage 1 consumers may reject

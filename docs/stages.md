@@ -7,11 +7,11 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | --- | --- | --- |
 | **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Accepted following architecture review at `5f5ec92` |
 | **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. | Accepted following architecture review at `db70b6d` |
-| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. | Implemented / pending architecture review |
+| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Implemented / pending owner GUI review |
 | **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Not started |
 | **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Not started |
 | **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions. Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
-| **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. | Not started |
+| **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. Limited template authoring delivered early; remaining acceptance below. | Not complete; template-authoring subset delivered early, broader compatibility/scale not started |
 | **8 — Packaging and Release Verification** | Build distributable desktop app, verify clean-machine startup, persistence/import/export, packaged codecs and tested drag sources. Document exact support/environment, licensing decisions and remaining limitations before release. | Not started |
 
 ## Stage 1 verification record
@@ -102,6 +102,22 @@ all drafts before writing, and Close/New/Open honour failed saves. Focused Qt ch
 warnings and Windows symlink-privilege skip. Ruff lint/format and diff checks passed.
 See the detailed verification record for regression scope and commands. Stage 3 remains
 **implemented / pending architecture review**; later stage statuses are unchanged.
+
+## Limited early delivery of practical examples
+
+The owner's scope amendment permits documentary research and current-schema example
+authoring ahead of Stage 7: BGII original and Enhanced Edition are separate packs,
+alongside a Wesnoth 1.18.0 Spearman javelin subset and SillyTavern 1.19.1 expression
+starter. Each has a template, matching embedded snapshot project, empty assignments,
+source/access-date record and practical guide. Acceptance for this limited delivery:
+structural/semantic validation, snapshot parity, meaningful naming/count tests and
+actual GUI opening where available, with target-app tests explicitly distinguished.
+Evidence is recorded in [practical-example verification](verification/practical-examples.md).
+
+Stage 3 remains **implemented / pending owner GUI review**; Stage 4 is not started.
+This does not complete Stage 7: Dwarf Fortress scale fixtures, large-set UI exercise,
+broader workflow coverage and end-to-end target-application compatibility remain there.
+No export/conversion, schema, download, processing or game integration work is added.
 
 ## Deferred features (no new numbered stages)
 

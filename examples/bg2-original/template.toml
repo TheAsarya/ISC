@@ -1,0 +1,49 @@
+# Original BGII: Shadows of Amn, NOT Enhanced Edition. See README.md for evidence.
+schema_version = 1
+id = "bg2-original-player-portraits"
+version = "1.0.0"
+label = "BGII original - player portraits (S/L)"
+
+[metadata]
+game = "Baldur's Gate II: Shadows of Amn"
+edition = "Original PC release (2000 manual); not Enhanced Edition"
+asset_type = "custom player portrait pair"
+verification = "illustrative-unverified"
+reference_urls = [
+  "https://www.dosdays.co.uk/media/games/baldur/BG2_Manual.pdf#page=12",
+  "https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34",
+]
+verification_notes = "Researched 2026-12-02: original BioWare/Black Isle manual p.11 (archival mirror), Appearance. Documentary evidence only; not tested in BGII. Small BMP must be 8-bit, large BMP 24-bit; ISC cannot enforce encoding/depth or convert. EE uses different sizes. See README.md."
+
+[[fields]]
+id = "name"
+label = "Portrait stem (1-7 letters; excludes S/L suffix)"
+kind = "text"
+default = "LYRA"
+pattern = "[A-Za-z]{1,7}"
+min_length = 1
+max_length = 7
+
+[[groups]]
+id = "portraits"
+label = "Original-game player portraits"
+
+[[image_types]]
+id = "small"
+label = "Small S - 38 x 60"
+group_id = "portraits"
+filename_pattern = "{name}S.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {width = 38, height = 60, transparency = "any"}
+
+[[image_types]]
+id = "large"
+label = "Large L - 110 x 170"
+group_id = "portraits"
+filename_pattern = "{name}L.{ext}"
+relative_output_path = "."
+cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
+numbering = {padding = 1}
+requirements = {width = 110, height = 170, transparency = "any"}

@@ -1,0 +1,57 @@
+# BGII Enhanced Edition: Lyra portrait pack
+
+Target: **Baldur's Gate II: Enhanced Edition desktop**, the publisher's Amn Survival
+Guide profile. The manual does not identify a patch; this is not a claim about a
+particular current engine build. The [original-edition example](../bg2-original/README.md)
+is separate.
+
+## Documentary evidence
+
+Accessed **2026-12-02**: [Beamdog's Amn Survival Guide, printed p.33, Portrait](https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34).
+The primary manual establishes these player-portrait dimensions/naming patterns:
+
+| Variant | Dimensions | Manual name |
+| --- | --- | --- |
+| Large | 210×330 | `XXXXXXXL.bmp` |
+| Medium | 169×266 | `XXXXXXXM.bmp` |
+| Small | 54×84 | `XXXXXXXS.bmp` |
+
+It also lists 200 DPI and a custom-portrait menu/folder workflow. Its path text says
+`Documents\Baldur's Gate - Enhanced Edition` despite being the BGII guide; that
+ambiguous path is not copied into the sample as a verified BGII installation path.
+Confirm the actual user-data location in the installed game before deployment.
+
+## Selected recipe and uncertainties
+
+The template uses these exact manual sizes and suffixes. One L slot is required for
+this ISC pack; M and S are optional, initially visible. These **completion defaults
+are author choices**: the manual's list does not establish a minimum necessary set or
+verify modern automatic scaling. Turn M/S counts to 0 if preparing only an L image;
+this does not certify that the installed game will accept that selection.
+
+The 1–7-letter stem restriction and uppercase `LYRA` default are conservative author
+choices matching the illustrated seven-X stems. They do not claim that all other
+EE filenames fail. The original game's 38×60/110×170 pair must not be substituted for
+these dimensions. Original bit-depth rules are not silently imposed on EE: the cited
+EE section names BMP/DPI but does not establish bit depth. Encoding, depth, metadata,
+patch-specific selection and scaling require target-game checks.
+
+## Try it in ISC
+
+```powershell
+.\.venv\Scripts\isc.exe examples/bg2-enhanced/lyra_portraits.json
+```
+
+Or create a personal project, **Load template** →
+`examples/bg2-enhanced/template.toml`, **Add set**, and enter `LYRA`. Assign your own
+prepared images to L/M/S. Review size feedback and destination previews such as
+`Lyra/LYRAL.{ext}`. Try hiding an empty optional M/S slot by setting its count to 0.
+The `Lyra` subfolder is a staging convenience, not a required in-game directory.
+Save As outside `examples/` before making personal edits.
+
+The project is empty of assignments/assets and uses preserve format, inactive
+processing, and an ignored staging output root. No export or conversion exists.
+ISC cannot enforce BMP, bit depth or 200 DPI, and a PNG preview stays `.png`.
+Exact dimensions are a manual-profile recipe, not proof that other sizes are rejected
+by EE. Metadata stays `illustrative-unverified`; documentary verification is separate
+from an unperformed in-game test.

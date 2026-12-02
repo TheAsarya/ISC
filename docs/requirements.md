@@ -195,8 +195,18 @@ do not build one. Browser migration needs a new UI and browser file workflows. N
 elaborate plugin framework or speculative abstraction hierarchy.
 
 **REQ-EX-01** Initial example targets: Baldur's Gate II portraits (small,
-dimension-specific; edition unconfirmed), Wesnoth units (required/optional artwork,
+dimension-specific; original and Enhanced Edition templates must be distinct),
+Wesnoth units (required/optional artwork,
 repeated animation frames), SillyTavern expressions (named expressions/variants),
 Dwarf Fortress (large-set UI fixture, not initially a complete game-ready graphics
 exporter). Invented rules are not universal game requirements. Game configuration
 files and ISC templates are different deliverables. No assets downloaded in Stage 1.
+
+**REQ-EX-02** Limited early delivery brings practical template authoring forward from
+Stage 7 for owner GUI evaluation: separate original/Enhanced BGII packs, a modest
+Wesnoth workflow and SillyTavern expressions. Use primary documentary research with
+URLs, access dates and edition/version scope; distinguish evidence, author defaults,
+unresolved rules and target-application tests. Supply current-schema TOML and matching
+snapshot projects with empty assignments or generated placeholders. Preserve synthetic
+regression fixtures. No schema/runtime/export/conversion/game integration is added;
+Dwarf Fortress scale work and broader compatibility verification remain Stage 7.

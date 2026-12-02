@@ -51,6 +51,20 @@ Load `examples/template.toml` from the GUI, add two sets, and browse/drop those 
 JPEG and WebP files onto slots. See the [walkthrough and screenshots](docs/verification/stage3.md)
 for the complete acceptance sequence and actual decoder evidence. No artwork is downloaded.
 
+Four [researched GUI examples](examples/README.md) are also available: BGII Enhanced
+Edition and original-edition portraits, a Wesnoth 1.18.0 Spearman artwork subset, and
+SillyTavern 1.19.1 expressions. For example:
+
+```powershell
+.\.venv\Scripts\isc.exe examples/bg2-enhanced/lyra_portraits.json
+```
+
+Each folder provides a template, an empty-assignment sample project and a source guide.
+Save a personal copy outside `examples/`, then assign your own images. These are
+documentary-researched preparation recipes, not game-ready export or compatibility
+claims. This limited early delivery of Stage 7 template authoring does not start Stage 4
+or complete Stage 7. Stage 3 remains implemented / pending owner GUI review.
+
 ## Development and validation
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.13.
@@ -104,7 +118,8 @@ now launches the GUI; `isc-preview` keeps its existing lexical-only behaviour.
 For core APIs and an in-memory editing example, see [architecture](docs/architecture.md).
 For naming, text constraints and planning limits, see [configuration](docs/configuration.md).
 `src/isc/core`, `services`, and `desktop` preserve the intended boundaries.
-Schemas ship inside `src/isc/schemas`; `examples/` contains only synthetic data.
+Schemas ship inside `src/isc/schemas`; `examples/` contains synthetic regression data
+and researched preparation templates with empty sample projects, without third-party artwork.
 Keep real projects, imports, and exports in ignored `projects/`, `imports/`,
 `assets/`, and `exports/` directories or outside the checkout. JSON files (`*.json`)
 are ignored throughout the checkout except under `src/isc/` and `examples/`, where

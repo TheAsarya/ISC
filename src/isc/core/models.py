@@ -87,9 +87,9 @@ class TemplateMetadata:
 
 @dataclass(frozen=True)
 class Template:
-    schema_version: int
-    id: str
-    version: str
+    template_schema_version: int
+    template_id: str
+    template_version: str
     label: str
     metadata: TemplateMetadata
     fields: tuple[NamingField, ...]
@@ -100,12 +100,12 @@ class Template:
 @dataclass(frozen=True)
 class TemplateProvenance:
     source: str | None = None
-    originating_version: str | None = None
+    version: str | None = None
 
 
 @dataclass(frozen=True)
 class TemplateEntry:
-    snapshot: Template
+    template: Template
     provenance: TemplateProvenance | None = None
 
 
@@ -195,9 +195,9 @@ class SetInstance:
 
 @dataclass
 class Project:
-    schema_version: int
-    id: str
-    name: str
+    project_schema_version: int
+    project_id: str
+    project_name: str
     templates: list[TemplateEntry]
     output: OutputSettings
     assets: list[Asset]

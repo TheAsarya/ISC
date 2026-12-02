@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/project.schema.json",
-  "title": "ISC project v2",
+  "title": "ISC project v3",
   "type": "object",
   "properties": {
-    "schema_version": {
-      "const": 2
+    "project_schema_version": {
+      "const": 3
     },
-    "id": {
+    "project_id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9._-]*$"
     },
-    "name": {
+    "project_name": {
       "type": "string",
       "minLength": 1
     },
@@ -20,20 +20,20 @@
       "items": {
         "type": "object",
         "properties": {
-          "snapshot": {
+          "template": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://github.com/TheAsarya/ISC/schemas/template.schema.json",
-            "title": "ISC template v1",
+            "title": "ISC template v2",
             "type": "object",
             "properties": {
-              "schema_version": {
-                "const": 1
+              "template_schema_version": {
+                "const": 2
               },
-              "id": {
+              "template_id": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9._-]*$"
               },
-              "version": {
+              "template_version": {
                 "type": "string",
                 "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
               },
@@ -348,9 +348,9 @@
               }
             },
             "required": [
-              "schema_version",
-              "id",
-              "version",
+              "template_schema_version",
+              "template_id",
+              "template_version",
               "label",
               "metadata",
               "fields",
@@ -365,7 +365,7 @@
               "source": {
                 "type": "string"
               },
-              "originating_version": {
+              "version": {
                 "type": "string"
               }
             },
@@ -373,7 +373,7 @@
           }
         },
         "required": [
-          "snapshot"
+          "template"
         ],
         "additionalProperties": false
       }
@@ -799,9 +799,9 @@
     }
   },
   "required": [
-    "schema_version",
-    "id",
-    "name",
+    "project_schema_version",
+    "project_id",
+    "project_name",
     "templates",
     "output",
     "assets",

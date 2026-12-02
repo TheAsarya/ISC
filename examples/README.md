@@ -3,7 +3,7 @@
 ## Practical GUI trials (limited early example delivery)
 
 These researched examples use the existing template/project contracts. Each folder
-contains a descriptively named TOML template, one self-contained project JSON with a matching snapshot,
+contains a descriptively named TOML template, one self-contained project JSON with a matching embedded template,
 and a guide recording primary sources, access dates, author choices and limitations.
 No images are bundled or downloaded; all assignments/assets start empty. Source review
 does not establish an in-game/import test. All four keep `illustrative-unverified`
@@ -30,7 +30,7 @@ its real suffix; PNG remains PNG even when the target workflow needs BMP. Format
 bit depths and DPI cannot be enforced by these templates. ISC exports/converts
 nothing yet. No runtime, schema or game integration was added for these examples.
 
-Check all new packs and snapshots with `uv run pytest -q tests/test_examples.py`;
+Check all new packs and embedded templates with `uv run pytest -q tests/test_examples.py`;
 `uv run pytest -q tests/test_desktop.py` exercises GUI opening, personal saving and
 new-project template loading when desktop/imaging extras are installed. Actual local
 evidence is in [the example verification record](../docs/verification/practical-examples.md).
@@ -40,10 +40,10 @@ Dwarf Fortress and large-set UI work remain undelivered; Stage 4 is not started.
 ## Preserved synthetic regression fixtures
 
 The root `synthetic_pack.toml`, `application.toml` and `example_project_01.json` are synthetic
-contract fixtures. None is game-ready. `synthetic_pack.toml` and the project's embedded snapshot
+contract fixtures. None is game-ready. `synthetic_pack.toml` and the project's embedded embedded template
 describe the same definition. TOML comments annotate authored settings; this section annotates JSON.
 
-`example_project_01.json` contains two sets using one snapshot. Alpha inherits the project's
+`example_project_01.json` contains two sets using one embedded template. Alpha inherits the project's
 `{set_id}` subfolder policy; beta uses `characters/beta`. The alternative
 `{"mode":"root"}` uses the shared output root directly (covered by tests).
 Inactive output format settings reserve future conversion preferences; preserve is
@@ -62,8 +62,8 @@ boolean. No examples are downloaded, decoded, exported, or cleaned up in Stage 1
 
 ## Current project and preview workflow
 
-Projects use **schema 2 only**. All committed projects have required set display names
-independent of filename fields; templates are embedded as snapshots with optional
+Projects use **project_schema_version 3 only**. All committed projects have required set display names
+independent of filename fields; templates are embedded as embedded templates with optional
 informational provenance. Earlier project formats are rejected; there is no migration.
 
 | Pack | Authored template |
@@ -82,3 +82,7 @@ settings** for output configuration; both start collapsed. The EE example uses
 icons have tooltips and accessible names. IDs/provenance are under **View → Set details**.
 The real-example [refinement walkthrough and screenshots](../docs/verification/stage3-refinements.md)
 show the current GUI; earlier screenshots/verification are historical evidence.
+
+Authored templates use `template_schema_version = 2`, `template_id` and
+`template_version`; project entries store that same definition under `template`.
+See the [final ISC naming map](../docs/configuration.md#final-naming-map) for current authoring keys.

@@ -1,5 +1,5 @@
 # Synthetic operating preferences. Copy is the only initial operation.
-schema_version = 1
+application_schema_version = 2
 operation = "copy"
 collision_policy = "review" # differing existing outputs: review, skip, or replace
 

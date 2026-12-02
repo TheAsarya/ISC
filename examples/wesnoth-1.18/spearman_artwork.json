@@ -1,13 +1,13 @@
 {
-  "schema_version": 2,
-  "id": "wesnoth-spearman-study",
-  "name": "Wesnoth - Spearman javelin study",
+  "project_schema_version": 3,
+  "project_id": "wesnoth-spearman-study",
+  "project_name": "Wesnoth - Spearman javelin study",
   "templates": [
     {
-      "snapshot": {
-        "schema_version": 1,
-        "id": "wesnoth-spearman-javelin",
-        "version": "1.0.0",
+      "template": {
+        "template_schema_version": 2,
+        "template_id": "wesnoth-spearman-javelin",
+        "template_version": "1.0.0",
         "label": "Wesnoth 1.18 - Spearman javelin artwork subset",
         "metadata": {
           "game": "The Battle for Wesnoth",
@@ -109,7 +109,7 @@
       },
       "provenance": {
         "source": "wesnoth_spearman_javelin.toml",
-        "originating_version": "1.0.0"
+        "version": "1.0.0"
       }
     }
   ],

@@ -50,7 +50,7 @@ def field_problems(definition: NamingField, value) -> list[str]:
 
 
 def validate_template(template: Template, location: Location | None = None) -> list[Issue]:
-    location = replace(location or Location(), template_id=template.id)
+    location = replace(location or Location(), template_id=template.template_id)
     issues = []
 
     def error(code, message, loc=location):
@@ -118,22 +118,22 @@ def validate_template(template: Template, location: Location | None = None) -> l
 
 
 def validate_project(project: Project) -> list[Issue]:
-    location = Location(project_id=project.id)
+    location = Location(project_id=project.project_id)
     issues = []
 
     def issue(code, message, loc=location, category="integrity"):
         issues.append(Issue(code, category, message, loc))
 
-    for scope, values in [
-        ("template", [entry.snapshot for entry in project.templates]),
-        ("set", project.sets),
-        ("asset", project.assets),
+    for scope, identities in [
+        ("template", (entry.template.template_id for entry in project.templates)),
+        ("set", (instance.id for instance in project.sets)),
+        ("asset", (asset.id for asset in project.assets)),
     ]:
-        issues.extend(_duplicates((v.id for v in values), scope, location))
+        issues.extend(_duplicates(identities, scope, location))
     for entry in project.templates:
-        loc = replace(location, template_id=entry.snapshot.id)
-        issues.extend(validate_template(entry.snapshot, loc))
-    templates = {entry.snapshot.id: entry.snapshot for entry in project.templates}
+        loc = replace(location, template_id=entry.template.template_id)
+        issues.extend(validate_template(entry.template, loc))
+    templates = {entry.template.template_id: entry.template for entry in project.templates}
     asset_ids = {asset.id for asset in project.assets}
     for asset in project.assets:
         ref = asset.reference
@@ -165,7 +165,7 @@ def validate_project(project: Project) -> list[Issue]:
         for field_id in instance.fields.keys() - field_defs.keys():
             issue(
                 "unknown_field",
-                "Entered field is not defined by snapshot",
+                "Entered field is not defined by template",
                 replace(loc, field_id=field_id),
             )
         for definition in template.fields:

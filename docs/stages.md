@@ -1,7 +1,7 @@
 # Canonical stage register
 
 Verification sections below are historical checkpoints unless explicitly labelled current.
-Current schema/layout evidence is in the Stage 3 refinement record.
+Current field-name evidence is in the scoped naming record; layout evidence remains in the Stage 3 refinement record.
 
 Numbering is fixed. Acceptance criteria describe each stage's intended completion,
 not an assertion that later work exists. Later features remain unnumbered backlog.
@@ -122,11 +122,11 @@ This does not complete Stage 7: Dwarf Fortress scale fixtures, large-set UI exer
 broader workflow coverage and end-to-end target-application compatibility remain there.
 No export/conversion, schema, download, processing or game integration work is added.
 
-## Stage 3 architecture refinements
+## Stage 3 architecture refinements (prior naming checkpoint)
 
 Project schema 2, required independent set display names, snapshot-only template
 entries with optional informational provenance, descriptive template filenames and
-EE `portrait_stem` are the current contracts. All current fixtures/examples use them;
+EE `portrait_stem` were the contracts at that checkpoint; the scoped naming refinement below supersedes those field names. All current fixtures/examples use them;
 there is no legacy support or migration. The preview-focused layout collapses settings,
 compacts navigation/actions, and exposes IDs only through Details. Folder drafts,
 failed-save handling, stable assignments, missing-source tolerance and stale workers
@@ -134,11 +134,22 @@ remain acceptance safeguards. See [current verification and screenshots](verific
 Stage 3 remains **implemented / pending owner inspection**. Stage 4 is **not started**;
 Stage 7 remains incomplete with only its previously authorised example subset delivered.
 
-Current checks: **266 passed, 1 skipped** in the full suite; **144 passed** in focused
+Checks at that checkpoint: **266 passed, 1 skipped** in the full suite; **144 passed** in focused
 core/contract/example/Qt checks. Ruff lint/format and all fixture/snapshot checks pass.
 The skip is the existing Windows symlink-privilege case. Native BGII EE rename/Save
 was verified to change only the display name, with unchanged IDs, assignments, fields,
 destinations and metadata. Current real GUI screenshots and walkthrough are linked above.
+
+## Current Stage 3 scoped naming refinement
+
+Projects use `project_schema_version = 3`, templates use `template_schema_version = 2`,
+and settings use `application_schema_version = 2`. Root identity/revision names are
+scoped, and entries use `template` plus optional provenance `source`/`version`. Nested
+IDs and domain fields remain concise/unchanged. All current artifacts are replaced
+in place; there are no older schemas/examples, migrations or compatibility aliases.
+See [the final naming map](configuration.md#final-naming-map) and
+[verification](verification/scoped-field-names.md). Stage 3 remains **implemented /
+pending owner review**. Stage 4 is **not started**; later stage scope is unchanged.
 
 ## Deferred features (no new numbered stages)
 

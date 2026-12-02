@@ -22,7 +22,7 @@ def context(tmp_path):
         load_document(Path(__file__).resolve().parents[1] / "examples/synthetic_pack.toml")
     )
     register_template(project, template)
-    add_set(project, "one", template.id)
+    add_set(project, "one", template.template_id)
     return project, path
 
 

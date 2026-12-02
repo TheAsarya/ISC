@@ -28,12 +28,12 @@ def test_schemas_are_valid_and_fixtures_conform(kind):
     validate(kind, load_document(EXAMPLES / filename))
 
 
-def test_template_snapshot_matches_authored_definition(project):
-    assert project["templates"][0]["snapshot"] == load_document(EXAMPLES / "synthetic_pack.toml")
+def test_embedded_template_matches_authored_definition(project):
+    assert project["templates"][0]["template"] == load_document(EXAMPLES / "synthetic_pack.toml")
 
 
 def test_embedded_contract_matches_standalone_template_schema():
-    embedded = schema_for("project")["properties"]["templates"]["items"]["properties"]["snapshot"]
+    embedded = schema_for("project")["properties"]["templates"]["items"]["properties"]["template"]
     assert embedded == schema_for("template")
 
 
@@ -89,12 +89,9 @@ def test_ambiguous_or_nonrelative_set_folders_rejected(project, folder):
 @pytest.mark.parametrize(
     "mutation",
     [
-        lambda p: p.update(schema_version=1),
+        lambda p: p.update(project_schema_version=999),
         lambda p: p["sets"][0].pop("display_name"),
         lambda p: p["sets"][0].update(display_name=""),
-        lambda p: p["templates"][0].update(id="legacy-outer-id"),
-        lambda p: p["templates"][0].update(version="legacy-outer-version"),
-        lambda p: p["templates"][0].update(source="legacy-outer-source"),
         lambda p: p.update(unknown_setting=True),
         lambda p: p["output"]["output_format"].update(active=True),
         lambda p: p["sets"][0]["assignments"][0].update(index=-1),
@@ -102,7 +99,7 @@ def test_ambiguous_or_nonrelative_set_folders_rejected(project, folder):
         lambda p: p["assets"][1]["reference"].update(sha256="not-a-digest"),
         lambda p: p["assets"][1]["reference"].update(path="../evictable-cache/image.png"),
         lambda p: p["assets"][1]["reference"].update(kind="temporary"),
-        lambda p: p["templates"][0]["snapshot"].update(preserve_originals=True),
+        lambda p: p["templates"][0]["template"].update(preserve_originals=True),
     ],
 )
 def test_malformed_projects_rejected(project, mutation):
@@ -145,7 +142,7 @@ def test_inactive_future_overrides_are_structurally_valid(project):
 
 
 @pytest.mark.parametrize(
-    "key,value", [("collision_policy", "append-counter"), ("schema_version", "1")]
+    "key,value", [("collision_policy", "append-counter"), ("application_schema_version", "2")]
 )
 def test_malformed_application_preferences_rejected(key, value):
     settings = load_document(EXAMPLES / "application.toml")

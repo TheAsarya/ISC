@@ -75,7 +75,7 @@ def project_from_data(data: dict) -> Project:
     data = deepcopy(data)
     templates = [
         TemplateEntry(
-            snapshot=template_from_data(t["snapshot"]),
+            template=template_from_data(t["template"]),
             provenance=TemplateProvenance(**t["provenance"]) if "provenance" in t else None,
         )
         for t in data.pop("templates")

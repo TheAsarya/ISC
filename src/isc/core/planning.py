@@ -106,7 +106,7 @@ def build_plan(
     issues = list(semantic)
     entries = []
     completion = []
-    templates = {entry.snapshot.id: entry.snapshot for entry in project.templates}
+    templates = {entry.template.template_id: entry.template for entry in project.templates}
     assets = {asset.id: asset for asset in project.assets}
     for instance in sorted(project.sets, key=lambda item: item.id):
         template = templates.get(instance.template_id)
@@ -130,13 +130,15 @@ def build_plan(
             )
             for index in range(card.index_origin, card.index_origin + count):
                 slot = SlotId(instance.id, image_type.id, index)
-                location = Location(project.id, instance.id, template.id, image_type.id, index)
+                location = Location(
+                    project.project_id, instance.id, template.template_id, image_type.id, index
+                )
                 applicable = [
                     i
                     for i in semantic
                     if (
                         i.location.set_id in (None, instance.id)
-                        and i.location.template_id in (None, template.id)
+                        and i.location.template_id in (None, template.template_id)
                         and i.location.image_type_id in (None, image_type.id)
                         and i.location.index in (None, index)
                     )
@@ -227,7 +229,7 @@ def build_plan(
                 "readiness",
                 f"{len(claims)} slots claim case-insensitive destination {destination}",
                 Location(
-                    project.id,
+                    project.project_id,
                     entry.slot.set_id,
                     image_type_id=entry.slot.image_type_id,
                     index=entry.slot.index,
@@ -236,5 +238,5 @@ def build_plan(
             entry.issues.append(issue)
             issues.append(issue)
     return DestinationPlan(
-        project.id, project.output.root, tuple(entries), tuple(completion), tuple(issues)
+        project.project_id, project.output.root, tuple(entries), tuple(completion), tuple(issues)
     )

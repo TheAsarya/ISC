@@ -1,7 +1,7 @@
 # Illustrative invented conventions, NOT a game-ready template.
-schema_version = 1
-id = "synthetic-pack"
-version = "1.0.0"
+template_schema_version = 2
+template_id = "synthetic-pack"
+template_version = "1.0.0"
 label = "Synthetic pack"
 
 [metadata]

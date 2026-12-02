@@ -62,7 +62,7 @@ def resolutions(project, format="PNG", extension=".png"):
     return {asset.id: ExtensionResolution(format, extension) for asset in project.assets}
 
 
-def test_original_project_semantics_and_detached_lossless_roundtrip(data, project):
+def test_current_project_semantics_and_detached_lossless_roundtrip(data, project):
     assert validate_project(project) == []
     assert project_data(project) == data
     detached = project_data(project)
@@ -93,7 +93,7 @@ def test_empty_project_creation_and_incomplete_set_are_saveable(template_data):
     assert not add_set(project, "stable-id", "synthetic-pack").accepted
 
 
-def test_text_and_metadata_schema_refinements_are_additive(template_data):
+def test_text_constraints_and_verification_metadata_roundtrip(template_data):
     definition = template_data["fields"][0]
     definition.pop("default")
     definition.update(required=True, pattern="[A-Z]+", min_length=2, max_length=4)
@@ -127,7 +127,7 @@ def test_text_and_metadata_schema_refinements_are_additive(template_data):
     ],
 )
 def test_required_text_constraints_preserve_exact_input(data, value, expected):
-    field = data["templates"][0]["snapshot"]["fields"][0]
+    field = data["templates"][0]["template"]["fields"][0]
     field.pop("default")
     field.update(required=True, pattern="[A-Z]+", min_length=2, max_length=4)
     project = parse_project(data)
@@ -147,7 +147,7 @@ def test_required_text_constraints_preserve_exact_input(data, value, expected):
 
 
 def test_optional_omission_vs_empty_and_defaults_not_reapplied(data):
-    field = data["templates"][0]["snapshot"]["fields"][0]
+    field = data["templates"][0]["template"]["fields"][0]
     field.update(required=False, pattern="[a-z]*")
     project = parse_project(data)
     update_field(project, "alpha", "name", None)
@@ -219,7 +219,7 @@ def test_template_semantic_integrity_errors(template_data, mutation, code):
         (lambda p: p["sets"].append(copy.deepcopy(p["sets"][0])), "duplicate_id"),
         (lambda p: p["assets"].append(copy.deepcopy(p["assets"][0])), "duplicate_id"),
         (lambda p: p["templates"].append(copy.deepcopy(p["templates"][0])), "duplicate_id"),
-        (lambda p: p["templates"][0]["snapshot"].update(id="other"), "unknown_template"),
+        (lambda p: p["templates"][0]["template"].update(template_id="other"), "unknown_template"),
         (lambda p: p["sets"][0].update(template_id="unknown"), "unknown_template"),
         (lambda p: p["sets"][0]["assignments"][0].update(asset_id="unknown"), "unknown_asset"),
         (
@@ -259,7 +259,7 @@ def test_project_integrity_errors_remain_losslessly_representable(data, mutation
 
 
 def test_invalid_origins_are_structural_and_active_indices_semantic(data):
-    card = data["templates"][0]["snapshot"]["image_types"][2]["cardinality"]
+    card = data["templates"][0]["template"]["image_types"][2]["cardinality"]
     card["index_origin"] = -1
     with pytest.raises(ValidationError):
         parse_project(data)
@@ -279,15 +279,15 @@ def test_invalid_field_choices_and_integer_values_are_readiness(project):
 
 def test_count_increase_reordering_and_reduction_are_identity_safe(project):
     before_assignments = copy.deepcopy(project.sets[0].assignments)
-    before_slots = generate_slots(project.sets[0], project.templates[0].snapshot)
+    before_slots = generate_slots(project.sets[0], project.templates[0].template)
     assert change_count(project, "alpha", "expression", 4).accepted
-    assert set(before_slots) < set(generate_slots(project.sets[0], project.templates[0].snapshot))
+    assert set(before_slots) < set(generate_slots(project.sets[0], project.templates[0].template))
     assert project.sets[0].assignments == before_assignments
     entry = project.templates[0]
     project.templates[0] = replace(
-        entry, snapshot=replace(entry.snapshot, image_types=entry.snapshot.image_types[::-1])
+        entry, template=replace(entry.template, image_types=entry.template.image_types[::-1])
     )
-    reordered = generate_slots(project.sets[0], project.templates[0].snapshot)
+    reordered = generate_slots(project.sets[0], project.templates[0].template)
     assert reordered == tuple(sorted(reordered))
     before = project_data(project)
     rejected = change_count(project, "alpha", "expression", 1)
@@ -299,23 +299,23 @@ def test_count_increase_reordering_and_reduction_are_identity_safe(project):
     assert assign_asset(project, rejected.affected_slots[0], None).accepted
     assert change_count(project, "alpha", "expression", 1).accepted
     assert SlotId("alpha", "expression", 1) in generate_slots(
-        project.sets[0], project.templates[0].snapshot
+        project.sets[0], project.templates[0].template
     )
 
 
 def test_defaults_and_nonconsecutive_required_completion(project):
     project.sets[0].repeat_counts.pop("expression")
     assert SlotId("alpha", "expression", 2) in generate_slots(
-        project.sets[0], project.templates[0].snapshot
+        project.sets[0], project.templates[0].template
     )
     entry = project.templates[0]
     types = tuple(
         replace(t, cardinality=replace(t.cardinality, minimum=2, default_count=4))
         if t.id == "expression"
         else t
-        for t in entry.snapshot.image_types
+        for t in entry.template.image_types
     )
-    project.templates[0] = replace(entry, snapshot=replace(entry.snapshot, image_types=types))
+    project.templates[0] = replace(entry, template=replace(entry.template, image_types=types))
     assert change_count(project, "alpha", "expression", 4).accepted
     assign_asset(project, SlotId("alpha", "expression", 1), None)
     assign_asset(project, SlotId("alpha", "expression", 2), None)
@@ -355,7 +355,7 @@ def test_asset_assignment_replace_clear_and_failed_edits(project):
 
 
 def test_multiple_snapshots_assets_and_inactive_preferences_roundtrip(project, template_data):
-    template_data.update(id="second-template", version="2.0.0")
+    template_data.update(template_id="second-template", template_version="2.0.0")
     assert register_template(project, parse_template(template_data)).accepted
     assert add_set(project, "third", "second-template").accepted
     asset = Asset(
@@ -377,7 +377,7 @@ def test_multiple_snapshots_assets_and_inactive_preferences_roundtrip(project, t
     assert not any(i.category == "integrity" for i in validate_project(project))
     # Incoming external definition edits cannot change registered snapshots.
     template_data["image_types"][0]["filename_pattern"] = "changed.{ext}"
-    assert "changed" not in project.templates[-1].snapshot.image_types[0].filename_pattern
+    assert "changed" not in project.templates[-1].template.image_types[0].filename_pattern
 
 
 def test_snapshot_source_is_never_read(data):
@@ -409,14 +409,14 @@ def test_first_unused_set_number_is_generated_without_using_template_fields(temp
     project = create_project("names", "Names", PathReference("project", "output"))
     template = parse_template(template_data)
     assert register_template(project, template).accepted
-    assert add_set(project, "one", template.id).accepted
-    assert add_set(project, "two", template.id).accepted
+    assert add_set(project, "one", template.template_id).accepted
+    assert add_set(project, "two", template.template_id).accepted
     assert [s.display_name for s in project.sets] == ["Set 1", "Set 2"]
     assert rename_set(project, "one", "User label").accepted
-    assert add_set(project, "three", template.id).accepted
+    assert add_set(project, "three", template.template_id).accepted
     assert project.sets[-1].display_name == "Set 1"
     assert rename_set(project, "three", "Set 2").accepted
-    assert add_set(project, "four", template.id).accepted
+    assert add_set(project, "four", template.template_id).accepted
     assert project.sets[-1].display_name == "Set 1"
 
 
@@ -426,26 +426,26 @@ def test_first_unused_set_number_is_generated_without_using_template_fields(temp
         None,
         {},
         {"source": "missing/external.toml"},
-        {"originating_version": "vendor build 7"},
-        {"source": "https://example.invalid/informational", "originating_version": "99.0.0"},
+        {"version": "vendor build 7"},
+        {"source": "https://example.invalid/informational", "version": "99.0.0"},
     ],
 )
-def test_snapshot_identity_is_authoritative_and_provenance_is_optional_information(
+def test_embedded_template_identity_is_authoritative_and_provenance_is_optional_information(
     data, provenance
 ):
     entry = data["templates"][0]
     entry.pop("provenance")
     if provenance is not None:
         entry["provenance"] = provenance
-    entry["snapshot"]["id"] = "saved-template"
-    entry["snapshot"]["version"] = "2.3.4"
+    entry["template"]["template_id"] = "saved-template"
+    entry["template"]["template_version"] = "2.3.4"
     for instance in data["sets"]:
         instance["template_id"] = "saved-template"
     project = parse_project(data)
     assert not validate_project(project)
     assert project_data(project) == data
     assert build_plan(project, resolutions(project)).entries
-    assert not register_template(project, project.templates[0].snapshot).accepted
+    assert not register_template(project, project.templates[0].template).accepted
 
 
 def test_pure_core_roundtrip_retains_missing_source_paths(project):
@@ -463,3 +463,36 @@ def test_pure_core_roundtrip_retains_missing_source_paths(project):
         assert not any(i.code == "invalid_reference_base" for i in validate_project(project))
         assert parse_project(project_data(project)).assets[0].reference.path == path
     assert project_data(project)["assets"][1:] == original[1:]
+
+
+def test_scoped_project_headers_roundtrip_without_affecting_domain_names_or_destinations(data):
+    project = parse_project(data)
+    before = build_plan(project, resolutions(project))
+    assert project.project_schema_version == 3
+    assert project.project_id == data["project_id"]
+    project.project_name = "Another collection name"
+    encoded = project_data(project)
+    assert encoded["project_name"] == "Another collection name"
+    assert encoded["sets"][0]["fields"]["name"] == "alpha"
+    assert encoded["sets"][0]["id"] == "alpha"
+    assert build_plan(project, resolutions(project)) == before
+    assert project_data(parse_project(encoded)) == encoded
+
+
+def test_scoped_template_headers_resolve_through_embedded_definition(template_data):
+    template = parse_template(template_data)
+    project = create_project(
+        project_id="manual-authoring",
+        project_name="Manual authoring",
+        output_root=PathReference("project", "output"),
+    )
+    assert template.template_schema_version == 2
+    assert register_template(
+        project, template, TemplateProvenance(version="source revision")
+    ).accepted
+    assert add_set(project, "one", template.template_id).accepted
+    encoded = project_data(project)
+    assert encoded["templates"][0]["template"] == template_data
+    assert encoded["templates"][0]["provenance"] == {"version": "source revision"}
+    assert project.sets[0].fields["name"] == template_data["fields"][0]["default"]
+    assert not [i for i in validate_project(project) if i.category == "integrity"]

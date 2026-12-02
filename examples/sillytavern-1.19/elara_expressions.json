@@ -1,13 +1,13 @@
 {
-  "schema_version": 2,
-  "id": "sillytavern-elara",
-  "name": "SillyTavern - Elara expressions",
+  "project_schema_version": 3,
+  "project_id": "sillytavern-elara",
+  "project_name": "SillyTavern - Elara expressions",
   "templates": [
     {
-      "snapshot": {
-        "schema_version": 1,
-        "id": "sillytavern-starter-expressions",
-        "version": "1.0.0",
+      "template": {
+        "template_schema_version": 2,
+        "template_id": "sillytavern-starter-expressions",
+        "template_version": "1.0.0",
         "label": "SillyTavern 1.19.1 - seven-expression starter",
         "metadata": {
           "game": "SillyTavern",
@@ -175,7 +175,7 @@
       },
       "provenance": {
         "source": "sillytavern_starter_expressions.toml",
-        "originating_version": "1.0.0"
+        "version": "1.0.0"
       }
     }
   ],

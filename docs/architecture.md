@@ -41,7 +41,7 @@ data and reject malformed alternatives; they do not simulate future image servic
 
 ## Data flow and remaining execution boundary
 
-Project persistence retains snapshots and unresolved references. Core models derive
+Project persistence retains embedded templates and unresolved references. Core models derive
 slots and a reviewable lexical plan. Services inspect images; executing a validated
 copy plan remains Stage 6. The desktop shows previews, readiness/integrity errors and
 missing sources; export omissions/conflict review remain later. Background
@@ -56,7 +56,7 @@ schemas and lexical planning are not permission for filesystem writes.
 ## Stage 2 APIs and ownership
 
 `core.models` contains dataclasses for templates, fields/choices, groups, image types,
-cardinality, saved snapshots, projects/sets, assets/references and slot identities.
+cardinality, saved embedded templates, projects/sets, assets/references and slot identities.
 Models assume the application boundary has checked JSON-compatible structure. They
 are not a replacement structural validator. Templates and leaf records are frozen;
 project/set collections are mutable. Do not edit them concurrently. No Qt, Pillow,
@@ -66,7 +66,7 @@ network client or filesystem service is imported by core.
 then call pure `core.codec` conversion. `project_data` returns structurally validated,
 detached data. `to_data` and the pure decoders do no I/O. They preserve array order,
 omitted optional properties, all supported references/metadata/provenance, inactive
-preferences and snapshots. They neither enforce export readiness nor discard integrity
+preferences and embedded templates. They neither enforce export readiness nor discard integrity
 errors; callers must inspect `validate_project` before relying on references. Direct
 dataclass construction and pure decoders are for structurally valid inputs; application
 input must go through the service boundary. Stage 3 adds the separate file adapters below.
@@ -81,10 +81,10 @@ are checked separately from actual source availability. Readiness does not gate 
 `change_count`, `change_folder` and `rename_set`. IDs are supplied by callers as schema-valid stable
 identifiers, independently of display names. Operations return `EditResult.accepted`,
 structured issues and affected slot IDs; rejected operations leave state unchanged.
-Invalid entered field values may be retained as readiness issues. Snapshot registration
+Invalid entered field values may be retained as readiness issues. Embedded template registration
 rejects an already registered ID; it never implements an implicit template migration.
 
-`core.slots.generate_slots` uses explicit counts or snapshot defaults, in stable
+`core.slots.generate_slots` uses explicit counts or embedded template defaults, in stable
 image-type-ID/index order. `core.planning.build_plan(project, extensions)` sorts sets
 by ID, retains root separately, lists every active slot, references and relative
 previews, reports assignment completion and detects lexical collisions. Entries with
@@ -105,14 +105,14 @@ project = create_project("my-project", "Ongoing collection", PathReference("proj
 template = parse_template(load_document(Path("examples/synthetic_pack.toml")))
 provenance = TemplateProvenance(source="examples/synthetic_pack.toml")
 assert register_template(project, template, provenance).accepted
-assert add_set(project, "character-001", template.id).accepted
+assert add_set(project, "character-001", template.template_id).accepted
 assert update_field(project, "character-001", "name", "Example").accepted
 issues = validate_project(project)  # Empty required artwork is readiness, not corruption.
 data = project_data(project)  # JSON-compatible, no file is written.
 ```
 
 The preview CLI reads only the explicitly requested configuration. It never follows
-snapshot source locators, probes asset paths or treats known metadata as fresh inspection.
+embedded template source locators, probes asset paths or treats known metadata as fresh inspection.
 
 ## Issue codes
 
@@ -135,9 +135,9 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 
 ## Stage 3 service and desktop APIs
 
-`Project` uses schema 2. `TemplateEntry(snapshot, provenance=None)` replaces the former
-redundant wrapper; every lookup uses `entry.snapshot.id`, and version is read from the
-snapshot too. `TemplateProvenance(source=None, originating_version=None)` is optional
+`Project` uses `project_schema_version = 3`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
+redundant wrapper; every lookup uses `entry.template.template_id`, and version is read from the
+embedded template too. `TemplateProvenance(source=None, version=None)` is optional
 informational data with no version-match or game-verification semantics. Codec output
 contains only these current fields. No aliases, legacy formats or migrations exist.
 
@@ -209,3 +209,10 @@ schema cannot represent (encoding/bit depth/DPI, WML timing and classifier setti
 remain explicit guide limitations, not new validators or runtime branches. No game
 specific behaviour enters core/services/desktop. Broader compatibility and scale
 remain later work.
+
+The naming refinement uses the same scoped field names directly in model dataclasses
+and serialized documents; the generic codec adds no key aliases. Template models use
+`template_schema_version`, `template_id` and `template_version`, while nested IDs stay
+concise. TemplateEntry stores `template` and optional provenance (`source`/`version`).
+The packaged template schema is embedded unchanged in the project contract. See the
+[final naming map](configuration.md#final-naming-map). No behaviour or Stage 4 scope changes.

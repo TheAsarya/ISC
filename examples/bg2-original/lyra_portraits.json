@@ -1,13 +1,13 @@
 {
-  "schema_version": 2,
-  "id": "bg2-lyra",
-  "name": "BGII original - Lyra portrait study",
+  "project_schema_version": 3,
+  "project_id": "bg2-lyra",
+  "project_name": "BGII original - Lyra portrait study",
   "templates": [
     {
-      "snapshot": {
-        "schema_version": 1,
-        "id": "bg2-original-player-portraits",
-        "version": "1.0.0",
+      "template": {
+        "template_schema_version": 2,
+        "template_id": "bg2-original-player-portraits",
+        "template_version": "1.0.0",
         "label": "BGII original - player portraits (S/L)",
         "metadata": {
           "game": "Baldur's Gate II: Shadows of Amn",
@@ -84,7 +84,7 @@
       },
       "provenance": {
         "source": "bg2_original_player_portraits.toml",
-        "originating_version": "1.0.0"
+        "version": "1.0.0"
       }
     }
   ],

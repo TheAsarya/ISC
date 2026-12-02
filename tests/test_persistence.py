@@ -28,7 +28,7 @@ def project():
 
 
 def test_incomplete_project_missing_sources_metadata_and_snapshots_roundtrip(tmp_path, project):
-    project.name = "Collection — déjà vu"
+    project.project_name = "Collection — déjà vu"
     before = project_data(project)
     path = tmp_path / "project.json"
     saved = save_project(project, path)
@@ -43,7 +43,7 @@ def test_failed_atomic_publication_keeps_previous_file_and_model(tmp_path, proje
     path = tmp_path / "project.json"
     save_project(project, path)
     previous = path.read_bytes()
-    project.name = "Unsaved new name"
+    project.project_name = "Unsaved new name"
     before = project_data(project)
 
     def fail(*args):

@@ -34,11 +34,11 @@ Refresh sources. Project output settings are under the collapsed **Project setti
 counts and per-set folders are under **Set settings**. Export is
 explicitly unavailable; generated destinations are previews only.
 
-Current projects require **schema_version 2**; older representations are rejected without
-migration. Settings/templates remain version 1. Set **Rename** edits only an independent
+Current projects require **project_schema_version 3**; older representations are rejected without
+migration. Settings/templates each require their own scoped schema version 2. Set **Rename** edits only an independent
 display name (duplicates allowed); new sets use the first unused `Set N`. Filename fields
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
-snapshot/provenance details are available on demand through **View → Set details**.
+embedded template/provenance details are available on demand through **View → Set details**.
 Slot Browse/Clear actions are small accessible icons. See the [current screenshot
 walkthrough](docs/verification/stage3-refinements.md). Stage 4 is not started.
 

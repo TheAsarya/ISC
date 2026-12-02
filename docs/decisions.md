@@ -52,7 +52,7 @@ no schema/runtime expansion. Stage 3 remains implemented/pending owner GUI revie
 Stage 4 is not started and Stage 7 is not complete. Dwarf Fortress scale work and
 broader compatibility remain Stage 7 responsibilities.
 
-## Stage 3 architecture refinement
+## Stage 3 architecture refinement (field naming superseded by DEC-027)
 
 **DEC-026 — agreed/selected, 2026-12-02:** Project schema 2 supersedes the project-v1
 choice and compatibility wording in DEC-009/012 and the original no-schema-change
@@ -71,6 +71,21 @@ are shown by an on-demand Details action, and compact toolbar/slot icon actions 
 space for previews. Image metadata and operational safeguards remain unchanged.
 This is Stage 3, pending owner inspection; Stage 4 is not started. Earlier verification
 records describe their historical checkpoints and are not current format instructions.
+
+## Scoped ISC naming refinement
+
+**DEC-027 — agreed/selected, 2026-12-02:** Supersede DEC-026's generic root header
+names, project/template schema declarations, `snapshot` entry key and long provenance
+version key. Current projects use `project_schema_version = 3`, `project_id`,
+`project_name`; templates use `template_schema_version = 2`, `template_id`,
+`template_version`; settings use `application_schema_version = 2`. A project entry has
+`template` plus optional `provenance` with concise `source`/`version`. Nested IDs,
+`display_name`, display labels and domain field IDs stay unchanged. These scoped
+names are shared by models, TOML, JSON, schemas and UI references. The field map is in
+configuration.md. No legacy readers, aliases, migrations or compatibility layers exist;
+version numbers select only the current contracts. Values, filenames, saved definitions,
+independent display names and operational safeguards retain their prior meaning.
+Stage 3 remains implemented/pending owner review; Stage 4 is not started.
 
 ## Explicitly superseded storage proposals
 

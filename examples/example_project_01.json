@@ -1,13 +1,13 @@
 {
-  "schema_version": 2,
-  "id": "demo-project",
-  "name": "Synthetic ongoing collection",
+  "project_schema_version": 3,
+  "project_id": "demo-project",
+  "project_name": "Synthetic ongoing collection",
   "templates": [
     {
-      "snapshot": {
-        "schema_version": 1,
-        "id": "synthetic-pack",
-        "version": "1.0.0",
+      "template": {
+        "template_schema_version": 2,
+        "template_id": "synthetic-pack",
+        "template_version": "1.0.0",
         "label": "Synthetic pack",
         "metadata": {
           "game": "Fictional example",
@@ -126,7 +126,7 @@
       },
       "provenance": {
         "source": "synthetic_pack.toml",
-        "originating_version": "1.0.0"
+        "version": "1.0.0"
       }
     }
   ],

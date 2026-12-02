@@ -1,7 +1,7 @@
 # Modest artwork subset, not a complete Spearman replacement or generated WML.
-schema_version = 1
-id = "wesnoth-spearman-javelin"
-version = "1.0.0"
+template_schema_version = 2
+template_id = "wesnoth-spearman-javelin"
+template_version = "1.0.0"
 label = "Wesnoth 1.18 - Spearman javelin artwork subset"
 
 [metadata]

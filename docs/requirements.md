@@ -51,12 +51,18 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Project JSON requires schema version 2; templates/application settings
-remain version 1. Template entries contain a snapshot plus optional provenance only.
-Derive template ID/version from the snapshot; optional provenance source/originating
-version is informational and may be absent or differ. Keep it separate from
-game-convention verification. Reject superseded project representations; no legacy
-support, migrations, aliases or deprecated representations are implemented.
+**REQ-CFG-08** Projects require `project_schema_version = 3`, templates require
+`template_schema_version = 2`, and settings require `application_schema_version = 2`.
+Project template entries contain `template` plus optional provenance only. Derive ID
+and rule revision from the embedded `template_id`/`template_version`; optional provenance
+`source`/`version` is informational and may be absent or differ. Keep it separate from
+game-convention verification. No legacy support, migrations, aliases or deprecated forms.
+
+**REQ-CFG-10** Use scoped ISC root names (`project_id`, `project_name`, `template_id`,
+`template_version` and the scoped schema declarations) consistently in TOML/JSON/models.
+Keep concise names in clearly scoped nested objects and preserve domain field IDs.
+Standalone and embedded templates must use identical keys; `template` is the project
+entry's saved-definition key. The final naming map is in configuration.md.
 
 **REQ-CFG-09** Set display names are required, separate from stable IDs and template
 fields. Creation chooses the first unused `Set N`; user-entered duplicates are allowed.
@@ -83,7 +89,7 @@ N. Reject ordinary reductions that deactivate occupied slots without changing st
 returning affected identities; the user may clear them explicitly then retry.
 
 **REQ-CORE-03** Provide pure project/template registration, set/field/assignment/count/
-folder editing and JSON-compatible serialization. Use saved snapshots and explicit IDs.
+folder editing and JSON-compatible serialization. Use saved embedded templates and explicit IDs.
 No source existence checks, image decoding, network access or filesystem mutation in core.
 
 **REQ-CORE-04** Preview destinations with exact field-ID, index/padding and extension
@@ -227,6 +233,6 @@ Stage 7 for owner GUI evaluation: separate original/Enhanced BGII packs, a modes
 Wesnoth workflow and SillyTavern expressions. Use primary documentary research with
 URLs, access dates and edition/version scope; distinguish evidence, author defaults,
 unresolved rules and target-application tests. Supply current-schema TOML and matching
-snapshot projects with empty assignments or generated placeholders. Preserve synthetic
+embedded template projects with empty assignments or generated placeholders. Preserve synthetic
 regression fixtures. Example authoring itself adds no schema/runtime/export/conversion/game integration;
 Dwarf Fortress scale work and broader compatibility verification remain Stage 7.

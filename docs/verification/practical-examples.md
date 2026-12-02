@@ -1,5 +1,8 @@
 # Early practical examples: verification
 
+For current serialized field names, use [configuration](../configuration.md#final-naming-map);
+the scoped naming refinement replaces prior contract declarations in historical evidence.
+
 Historical checkpoint. Current project schema/layout and screenshots are documented in
 [Stage 3 refinements](stage3-refinements.md); use current example guides for instructions.
 

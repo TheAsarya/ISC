@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/template.schema.json",
-  "title": "ISC template v1",
+  "title": "ISC template v2",
   "type": "object",
   "properties": {
-    "schema_version": {
-      "const": 1
+    "template_schema_version": {
+      "const": 2
     },
-    "id": {
+    "template_id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9._-]*$"
     },
-    "version": {
+    "template_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
@@ -326,9 +326,9 @@
     }
   },
   "required": [
-    "schema_version",
-    "id",
-    "version",
+    "template_schema_version",
+    "template_id",
+    "template_version",
     "label",
     "metadata",
     "fields",

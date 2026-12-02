@@ -1,7 +1,7 @@
 # BGII Enhanced Edition manual profile; separate from bg2-original.
-schema_version = 1
-id = "bg2-enhanced-player-portraits"
-version = "2.0.0"
+template_schema_version = 2
+template_id = "bg2-enhanced-player-portraits"
+template_version = "2.0.0"
 label = "BGII Enhanced Edition - portraits (L/M/S)"
 
 [metadata]

@@ -314,7 +314,7 @@ class MainWindow(QMainWindow):
         self._message_box.open()
 
     def _update_title(self):
-        name = self.document.project.name if self.document else "Welcome"
+        name = self.document.project.project_name if self.document else "Welcome"
         self.setWindowTitle(f"{'* ' if self.dirty else ''}{name} — Image Set Creator")
         self.statusBar().showMessage(
             f"{'Unsaved changes' if self.dirty else 'Saved'} · Export unavailable · "
@@ -364,7 +364,7 @@ class MainWindow(QMainWindow):
         if path:
             self.new_project(Path(path), Path(path).stem)
 
-    def new_project(self, path: Path, name: str) -> bool:
+    def new_project(self, path: Path, project_name: str) -> bool:
         if not self._maybe_save():
             return False
         try:
@@ -374,7 +374,7 @@ class MainWindow(QMainWindow):
                     "Choose another filename or open the existing project."
                 )
             project = create_project(
-                "project-" + uuid.uuid4().hex, name, PathReference("project", "output")
+                "project-" + uuid.uuid4().hex, project_name, PathReference("project", "output")
             )
             self.set_document(save_project(project, path))
             return True
@@ -408,7 +408,7 @@ class MainWindow(QMainWindow):
         self.project_toggle.setChecked(False)
         self.set_toggle.setChecked(False)
         self._building = True
-        self.project_name.setText(document.project.name)
+        self.project_name.setText(document.project.project_name)
         self.output_root.setText(document.project.output.root.path)
         policy = document.project.output.default_set_folder
         self.default_folder.setCurrentIndex(self.default_folder.findData(policy.mode))
@@ -477,9 +477,7 @@ class MainWindow(QMainWindow):
             result = register_template(
                 self.document.project,
                 template,
-                TemplateProvenance(
-                    source=str(path.absolute()), originating_version=template.version
-                ),
+                TemplateProvenance(source=str(path.absolute()), version=template.template_version),
             )
             if not result.accepted:
                 raise ValueError("; ".join(issue.message for issue in result.issues))
@@ -496,10 +494,12 @@ class MainWindow(QMainWindow):
         if not templates:
             self._message("Load a template first, then add a set from it.")
             return
-        labels = [f"{entry.snapshot.label} v{entry.snapshot.version}" for entry in templates]
+        labels = [
+            f"{entry.template.label} v{entry.template.template_version}" for entry in templates
+        ]
         label, accepted = QInputDialog.getItem(self, "Add a set", "Template", labels, 0, False)
         if accepted:
-            self.add_set(templates[labels.index(label)].snapshot.id)
+            self.add_set(templates[labels.index(label)].template.template_id)
 
     def add_set(self, template_id: str) -> str | None:
         if not self.document:
@@ -567,26 +567,28 @@ class MainWindow(QMainWindow):
         if instance is None:
             return
         entry = next(
-            (t for t in self.document.project.templates if t.snapshot.id == instance.template_id),
+            (
+                t
+                for t in self.document.project.templates
+                if t.template.template_id == instance.template_id
+            ),
             None,
         )
         provenance = entry.provenance if entry else None
         source = (
             provenance.source if provenance and provenance.source is not None else "Not recorded"
         )
-        originating_version = (
-            provenance.originating_version
-            if provenance and provenance.originating_version is not None
-            else "Not recorded"
+        version = (
+            provenance.version if provenance and provenance.version is not None else "Not recorded"
         )
         lines = [
             f"Display name: {instance.display_name}",
-            f"Project ID: {self.document.project.id}",
+            f"Project ID: {self.document.project.project_id}",
             f"Set ID: {instance.id}",
             f"Template ID: {instance.template_id}",
-            f"Snapshot version: {template.version if template else 'Unresolved'}",
+            f"Template version: {template.template_version if template else 'Unresolved'}",
             f"Provenance source: {source}",
-            f"Originating version (informational): {originating_version}",
+            f"Provenance version (informational): {version}",
         ]
         self._details_box = QMessageBox(
             QMessageBox.Icon.Information,
@@ -607,9 +609,9 @@ class MainWindow(QMainWindow):
         )
         template = next(
             (
-                t.snapshot
+                t.template
                 for t in self.document.project.templates
-                if instance and t.snapshot.id == instance.template_id
+                if instance and t.template.template_id == instance.template_id
             ),
             None,
         )
@@ -820,10 +822,10 @@ class MainWindow(QMainWindow):
         if (
             self.document
             and not self._building
-            and self.project_name.text() != self.document.project.name
+            and self.project_name.text() != self.document.project.project_name
         ):
             if self.project_name.text():
-                self.document.project.name = self.project_name.text()
+                self.document.project.project_name = self.project_name.text()
             self._changed()
 
     def _output_changed(self):
@@ -1011,7 +1013,7 @@ class MainWindow(QMainWindow):
         }
         plan = build_plan(project, resolutions)
         assets = {asset.id: asset for asset in self.document.project.assets}
-        templates = {t.snapshot.id: t.snapshot for t in project.templates}
+        templates = {t.template.template_id: t.template for t in project.templates}
         all_image_issues = []
         for entry in plan.entries:
             card = self.slot_cards.get(entry.slot)
@@ -1072,7 +1074,7 @@ class MainWindow(QMainWindow):
                         if t.id == entry.slot.image_type_id
                     )
                     location = Location(
-                        project.id,
+                        project.project_id,
                         instance.id,
                         instance.template_id,
                         image_type.id,

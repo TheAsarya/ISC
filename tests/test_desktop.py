@@ -1,5 +1,6 @@
 """Focused desktop workflows using real Qt events and generated local files."""
 
+import json
 import os
 import time
 from pathlib import Path
@@ -440,7 +441,7 @@ def test_practical_example_open_save_and_authored_template_workflow(
     assert (directory / filename).read_bytes() == original
     assert window.new_project(tmp_path / "from-template.json", "Personal trial")
     assert window.load_template(next(directory.glob("*.toml")))
-    assert window.add_set(data["templates"][0]["snapshot"]["id"])
+    assert window.add_set(data["templates"][0]["template"]["template_id"])
     assert len(window.slot_cards) == slots
     assert not window.messages
 
@@ -526,7 +527,7 @@ def test_preview_layout_collapses_settings_and_exposes_ids_only_in_details(windo
     assert window.navigator.currentItem().text() == "Set 1"
     window.details_action.trigger()
     assert identity in window._details_box.text()
-    assert window.document.project.templates[0].snapshot.id in window._details_box.text()
+    assert window.document.project.templates[0].template.template_id in window._details_box.text()
     window._details_box.accept()
     card = window.slot_cards[SlotId(identity, "portrait", 1)]
     assert card.browse_button.accessibleName() and card.clear_button.accessibleName()
@@ -535,3 +536,24 @@ def test_preview_layout_collapses_settings_and_exposes_ids_only_in_details(windo
     assert not card.browse_button.icon().isNull() and not card.clear_button.icon().isNull()
     QTest.mouseClick(window.set_toggle, Qt.MouseButton.LeftButton)
     assert window.set_box.isVisible()
+
+
+def test_gui_create_save_reopen_uses_scoped_headers_and_keeps_domain_fields(window, tmp_path):
+    path = tmp_path / "manual-project.json"
+    identity = new_set(window, path)
+    window.project_name.setText("Manually named collection")
+    window.field_controls["name"].setText("asset-name")
+    assert window.save()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["project_schema_version"] == 3
+    assert data["project_name"] == "Manually named collection"
+    template = data["templates"][0]["template"]
+    assert template["template_schema_version"] == 2
+    assert template["template_id"] == data["sets"][0]["template_id"]
+    assert data["sets"][0]["id"] == identity
+    assert data["sets"][0]["fields"]["name"] == "asset-name"
+    assert window.open_path(path)
+    assert window.document.project.project_id == data["project_id"]
+    assert window.project_name.text() == "Manually named collection"
+    assert window.field_controls["name"].text() == "asset-name"
+    assert window.navigator.currentItem().text() == "Set 1"

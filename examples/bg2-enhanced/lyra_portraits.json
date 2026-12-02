@@ -1,13 +1,13 @@
 {
-  "schema_version": 2,
-  "id": "bg2ee-lyra",
-  "name": "BGII Enhanced Edition - Lyra portrait study",
+  "project_schema_version": 3,
+  "project_id": "bg2ee-lyra",
+  "project_name": "BGII Enhanced Edition - Lyra portrait study",
   "templates": [
     {
-      "snapshot": {
-        "schema_version": 1,
-        "id": "bg2-enhanced-player-portraits",
-        "version": "2.0.0",
+      "template": {
+        "template_schema_version": 2,
+        "template_id": "bg2-enhanced-player-portraits",
+        "template_version": "2.0.0",
         "label": "BGII Enhanced Edition - portraits (L/M/S)",
         "metadata": {
           "game": "Baldur's Gate II: Enhanced Edition",
@@ -104,7 +104,7 @@
       },
       "provenance": {
         "source": "bg2_enhanced_player_portraits.toml",
-        "originating_version": "1.0.0"
+        "version": "1.0.0"
       }
     }
   ],

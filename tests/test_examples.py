@@ -28,12 +28,12 @@ def project_for(folder, filename="lyra_portraits.json"):
 
 
 @pytest.mark.parametrize("folder,filename", PACKS)
-def test_practical_templates_snapshots_and_empty_projects_conform(folder, filename):
+def test_practical_templates_and_empty_projects_conform(folder, filename):
     authored = load_document(next((EXAMPLES / folder).glob("*.toml")))
     template = parse_template(authored)
     assert not validate_template(template)
     project = project_for(folder, filename)
-    assert project_data(project)["templates"][0]["snapshot"] == authored
+    assert project_data(project)["templates"][0]["template"] == authored
     assert not project.assets and all(not s.assignments for s in project.sets)
     # Empty required artwork is deliberate WIP, not a malformed example or missing asset.
     assert all(i.code == "incomplete_image_type" for i in validate_project(project))
@@ -57,7 +57,7 @@ def test_practical_templates_snapshots_and_empty_projects_conform(folder, filena
 )
 def test_bg_editions_keep_distinct_documented_dimensions_and_suffixes(folder, expected):
     project = project_for(folder)
-    template = project.templates[0].snapshot
+    template = project.templates[0].template
     types = {t.id: t for t in template.image_types}
     stem_field = "portrait_stem" if folder == "bg2-enhanced" else "name"
     assert types.keys() == expected.keys()
@@ -92,7 +92,7 @@ def test_wesnoth_pack_matches_three_distinct_source_frames_without_zero_padding(
 def test_st_optional_variants_use_label_prefix_and_preserve_slot_identity():
     project = project_for("sillytavern-1.19", "elara_expressions.json")
     instance = project.sets[0]
-    template = project.templates[0].snapshot
+    template = project.templates[0].template
     assert not validate_project(project)  # No invented mandatory emotions.
     original = set(generate_slots(instance, template))
     assert change_count(project, instance.id, "joy", 3).accepted
@@ -108,7 +108,7 @@ def test_st_optional_variants_use_label_prefix_and_preserve_slot_identity():
 def test_practical_packs_preserve_inspected_suffix_and_do_not_pretend_to_convert(folder, filename):
     project = deepcopy(project_for(folder, filename))
     instance = project.sets[0]
-    slot = generate_slots(instance, project.templates[0].snapshot)[0]
+    slot = generate_slots(instance, project.templates[0].template)[0]
     # Pure metadata-only planning: no source file is opened or invented image decoded.
     asset = Asset(
         "plan-input",

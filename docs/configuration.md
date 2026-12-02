@@ -1,4 +1,4 @@
-# Configuration contracts: project v2, templates/settings v1
+# Configuration contracts: scoped ISC field names
 
 These are selected Stage 1/2 representations of [agreed requirements](requirements.md).
 They cover structure, pure domain semantics and Stage 3 persistence/image references.
@@ -12,22 +12,41 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Project JSON requires `schema_version = 2`. Authored templates and application settings
-remain at `schema_version = 1`, including embedded template snapshots. Unsupported
-versions and removed representations are rejected. There is no legacy reader,
-migration, compatibility shim or deprecated representation. Current repository fixtures
-and examples use the current contracts.
+Current declarations are `project_schema_version = 3`, `template_schema_version = 2`
+and `application_schema_version = 2`. Each integer selects only that current contract;
+the numbers do not imply support for previous formats. There are no legacy readers,
+aliases, migrations or compatibility shims. Standalone templates and embedded definitions
+have identical field names and schema version.
 
-Template `id` is stable; `version` is a three-component numeric `major.minor.patch`
+### Final naming map
+
+| Scope | Replacement | Current meaning |
+| --- | --- | --- |
+| Project root | `schema_version` → `project_schema_version` | Current project contract: 3 |
+| Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
+| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Current template contract: 2 |
+| Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
+| Application settings root | `schema_version` → `application_schema_version` | Current settings contract: 2 |
+| Project template entry | `snapshot` → `template` | Complete saved template definition |
+| Entry provenance | `originating_version` → `version` | Optional informational source revision, separate from template/game verification |
+
+Concise names remain within clearly scoped nested structures: set/asset/field/choice/
+group/image-type `id`, `display_name`, `label`, `source`, `path`, and reference keys such
+as `template_id`, `asset_id`, `group_id` retain their meaning. Template `label` remains
+its display caption. JSON Schema's standard `$id` keyword is unchanged. Domain field
+IDs and values (including `portrait_stem` and the synthetic `name` field) are unchanged;
+ISC header renaming does not rewrite filename patterns or game/application conventions.
+
+Template `template_id` is stable; `template_version` is a three-component numeric `major.minor.patch`
 string identifying a published definition. Selected convention: major for incompatible
 slot/naming meaning changes, minor for additive opt-in changes, patch for corrections
-that preserve identities. Even patch changes do not silently update saved snapshots.
-An explicit update/migration workflow remains undefined. Stage 1 permits one snapshot
+that preserve identities. Even patch changes do not silently update saved embedded templates.
+An explicit update/migration workflow remains undefined. Stage 1 permits one embedded template
 per template ID in a project; multiple versions in one project need a later decision.
 
 Schemas check shapes, required properties, primitive types, enums, ranges on individual
 numbers, folder variants and `{ext}` presence. Stage 2 semantic validation implements:
-unique IDs, references resolved against snapshot IDs, choice
+unique IDs, references resolved against embedded template IDs, choice
 defaults being members, minimum ≤ default_count ≤ maximum, group cycles, field values
 within template constraints, assignment uniqueness and index/count consistency,
 placeholder validity and output collisions. Basic regexes are not full path/name
@@ -107,7 +126,7 @@ is introduced. BMP/PNG/WebP target-workflow requirements are documented in the g
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
-schema version remains 1; project schema version is 2. Optional properties retain
+schema uses `template_schema_version = 2`; projects use `project_schema_version = 3`. Optional properties retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -127,30 +146,30 @@ expressions are unsupported. No `str.format` or expression evaluation is used.
 pattern have substitution semantics. Per-set custom subfolders are literal too.
 Substituted field values must not inject `/` or `\`; no sanitising or counters are added.
 
-## Projects and snapshots
+## Projects and embedded templates
 
 See [annotated fixture guide](../examples/README.md) and
 [example_project_01.json](../examples/example_project_01.json).
-Each `templates` entry contains a required complete `snapshot` and optional
+Each `templates` entry contains a required complete `template` and optional
 `provenance`. There are no outer `id`, `version` or `source` keys. Identity and version
-come only from `snapshot.id` and `snapshot.version`; set `template_id` references
-resolve against those snapshot IDs. Duplicate snapshot IDs are integrity errors.
+come only from `template.template_id` and `template.template_version`; set `template_id` references
+resolve against those embedded template IDs. Duplicate embedded template IDs are integrity errors.
 
-Optional `provenance` contains optional string `source` and `originating_version`
+Optional `provenance` contains optional string `source` and `version`
 properties. It can be omitted or empty, and originating version need not match the
-snapshot version or follow numeric version syntax. These values are informational:
+embedded template version or follow numeric version syntax. These values are informational:
 they do not control identity, validation, trust or template updates. Sources are not
 opened/fetched during project loading. Template metadata `verification` and its
 research notes describe game conventions separately; provenance does not verify them.
 
-Every set has required nonempty `display_name`, independent of stable `id` and
+Every set has required nonempty `display_name`, independent of its nested stable `id` and
 `fields`. Creation chooses the first unused exact `Set N`, starting at 1; user-entered
 names may duplicate. Renaming changes only this label. Display names do not participate
 in destination substitution, asset identity or slot assignment. The navigator shows
 display names; **View → Set details** exposes IDs/provenance. Use the independent
 **Rename** action (or double-click) to edit the display name.
 
-Snapshots are authoritative; external definitions are not reapplied on open. Sets
+Embedded templates are authoritative; external definitions are not reapplied on open. Sets
 contain entered `fields`, `repeat_counts`, `assignments`, explicit folder mode and
 optional settings `overrides` (an empty object means no overrides).
 
@@ -261,8 +280,8 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-The Stage 3 architecture refinement adopts project schema 2 with required display
-names and snapshot-only template entries. Current snapshots, source paths, IDs,
+The Stage 3 architecture refinement adopts project schema 3 with required display
+names and embedded template entries. Current embedded templates, source paths, IDs,
 optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
 `os.replace`. A failed write/publication preserves the previous project file. Atomicity
@@ -275,7 +294,7 @@ drives. Save As clones/rebases relative local/exported references and the config
 output root to preserve their original meaning, including paths that do not exist.
 Absolute references remain unchanged. The caller adopts the rebased model/context
 only after saving succeeds. Advisory template locators are retained verbatim; saved
-snapshots remain authoritative.
+embedded templates remain authoritative.
 
 Save As in the same folder is supported for all reference kinds. Cross-folder Save As
 is rejected before writing whenever any managed asset record exists, even if its file

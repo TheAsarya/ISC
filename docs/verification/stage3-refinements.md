@@ -1,27 +1,20 @@
 # Stage 3 architecture refinements: current verification and walkthrough
 
+For current serialized field names, use [configuration](../configuration.md#final-naming-map);
+the scoped naming refinement replaces prior contract declarations in historical evidence.
+
 Verified **2026-12-02**, Windows x64, CPython 3.13.18, PySide6-Essentials/Qt 6.12.1,
 Pillow 12.3.0, using the existing local `.venv`. Stage 3 is **implemented / pending
 owner inspection**. Stage 4 is **not started**; the limited early example delivery
 does not complete Stage 7.
 
-## Current contracts
+## Current contract reference
 
-- Project JSON uses **schema_version 2 only**. All five committed projects/fixtures
-  are updated; settings/templates (including snapshots) retain schema version 1.
-- Required `display_name` is independent of stable set ID and template fields.
-  New sets use the first unused `Set N`; user labels may duplicate. Rename changes
-  neither filenames/folders, assignments nor IDs.
-- Entries contain `snapshot` plus optional `provenance`, whose optional `source` and
-  `originating_version` strings are informational. Only snapshot ID/version control
-  references. Provenance can be absent, empty, nonnumeric or version-mismatched;
-  game-convention verification metadata stays separate.
-- Removed outer ID/version/source fields, redundant model/checks and generic template
-  filenames have no compatibility aliases. Old project formats are rejected; there
-  are no migrations. The EE template uses `portrait_stem` and template version 2.0.0.
-- Project/set settings start collapsed; compact navigation shows display names, IDs
-  appear under **View → Set details**, and slot Browse/Clear use accessible icon buttons.
-  Image inspection/metadata and the established operational safeguards are unchanged.
+The layout/behaviour evidence below records its original checkpoint. The current
+scoped TOML/JSON keys and schema declarations are in the [final naming map](../configuration.md#final-naming-map)
+and [scoped-name verification](scoped-field-names.md). Use those declarations for
+manual authoring; no earlier format is supported. Display-name independence, saved
+template authority, optional provenance and operational safeguards are unchanged.
 
 ## Actual native GUI captures
 
@@ -43,10 +36,9 @@ as parsed data. Expanded settings still show the independent LYRA portrait stem:
 
 ![Actual settings after independent rename](stage3-refined-settings.jpg)
 
-The on-demand Details action shows the snapshot version 2.0.0 alongside informational
-originating version 1.0.0. It neither rejects the mismatch nor reapplies an external file:
-
-![Actual on-demand diagnostic details](stage3-refined-details.jpg)
+The on-demand Details action exposes template identity and informational provenance.
+Its caption terminology now follows the scoped naming refinement; the superseded
+Details-dialog image has been removed. The other captures show the unchanged layout.
 
 The SillyTavern trial shows repeated joy slots and unchanged alpha/representative
 metadata. Unassigned optional expressions remain empty and keep unresolved extensions:
@@ -101,7 +93,7 @@ Commands run with `ISC_REQUIRE_RUNTIME_TESTS=1` and `QT_QPA_PLATFORM=offscreen` 
 | Ruff lint | `.venv/Scripts/ruff.exe check .` | Passed |
 | Ruff formatting | `.venv/Scripts/ruff.exe format --check .` | Passed |
 | Fixture checks | All application/template TOML and project JSON under `examples/`; packaged schema validation, semantic checks, and authored-template/snapshot equality | All 11 documents passed; empty artwork remains readiness only |
-| Build/resources | `.tools/uv.exe build --offline --cache-dir .tools/uv-cache`; inspect wheel/source archives | Passed; wheel contains the project-v2 schema, and environments/cache/personal editor settings are excluded |
+| Build/resources | `.tools/uv.exe build --offline --cache-dir .tools/uv-cache`; inspect wheel/source archives | Passed; wheel contains the then-current schema (superseded by the scoped naming contract), and environments/cache/personal editor settings are excluded |
 | Diff whitespace | `git diff --check` | Passed |
 
 The skip is actual symlink creation without the Windows privilege; independent
@@ -112,6 +104,5 @@ optional/nonmatching provenance, snapshot identity, collapsed controls and acces
 icon actions. Existing folder/save, identity, missing-source and stale-worker tests pass.
 
 Drafts remain memory-only; there is no Undo, recovery/search, virtualised grid, download,
-export, conversion or target-application integration. Current projects deliberately
-require schema 2. Existing personal files/editor settings are preserved and are not
+export, conversion or target-application integration. Current projects require the scoped declarations in configuration.md. Existing personal files/editor settings are preserved and are not
 silently rewritten or upgraded by the application.

@@ -1,7 +1,7 @@
 # Seven documented baseline expressions; not a mandatory or exhaustive emotion set.
-schema_version = 1
-id = "sillytavern-starter-expressions"
-version = "1.0.0"
+template_schema_version = 2
+template_id = "sillytavern-starter-expressions"
+template_version = "1.0.0"
 label = "SillyTavern 1.19.1 - seven-expression starter"
 
 [metadata]

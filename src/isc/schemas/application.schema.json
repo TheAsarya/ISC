@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/application.schema.json",
-  "title": "ISC application v1",
+  "title": "ISC application settings v2",
   "type": "object",
   "properties": {
-    "schema_version": {
-      "const": 1
+    "application_schema_version": {
+      "const": 2
     },
     "operation": {
       "const": "copy"
@@ -76,7 +76,7 @@
     }
   },
   "required": [
-    "schema_version",
+    "application_schema_version",
     "operation",
     "collision_policy",
     "interface",

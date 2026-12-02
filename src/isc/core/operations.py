@@ -49,7 +49,7 @@ def _reject(
     affected=(),
 ):
     location = Location(
-        project_id=project.id,
+        project_id=project.project_id,
         set_id=slot.set_id if slot else set_id,
         image_type_id=slot.image_type_id if slot else image_type_id,
         index=slot.index if slot else None,
@@ -58,11 +58,11 @@ def _reject(
     return EditResult(False, (Issue(code, "integrity", message, location),), tuple(affected))
 
 
-def create_project(project_id: str, name: str, output_root: PathReference) -> Project:
+def create_project(project_id: str, project_name: str, output_root: PathReference) -> Project:
     return Project(
-        2,
+        3,
         project_id,
-        name,
+        project_name,
         [],
         OutputSettings(
             deepcopy(output_root),
@@ -78,11 +78,11 @@ def create_project(project_id: str, name: str, output_root: PathReference) -> Pr
 def register_template(
     project: Project, template: Template, provenance: TemplateProvenance | None = None
 ) -> EditResult:
-    if any(entry.snapshot.id == template.id for entry in project.templates):
+    if any(entry.template.template_id == template.template_id for entry in project.templates):
         return _reject(
             project, "duplicate_id", "Template ID already registered; no implicit update"
         )
-    issues = validate_template(template, Location(project_id=project.id))
+    issues = validate_template(template, Location(project_id=project.project_id))
     if issues:
         return EditResult(False, tuple(issues))
     project.templates.append(TemplateEntry(deepcopy(template), deepcopy(provenance)))
@@ -102,22 +102,24 @@ def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | No
     if len(instances) != 1:
         return None
     instance = instances[0]
-    entries = [entry for entry in project.templates if entry.snapshot.id == instance.template_id]
+    entries = [
+        entry for entry in project.templates if entry.template.template_id == instance.template_id
+    ]
     if len(entries) != 1:
         return None
-    return instance, entries[0].snapshot
+    return instance, entries[0].template
 
 
 def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
     if any(instance.id == set_id for instance in project.sets):
         return _reject(project, "duplicate_id", "Set ID already exists", set_id=set_id)
-    entries = [entry for entry in project.templates if entry.snapshot.id == template_id]
+    entries = [entry for entry in project.templates if entry.template.template_id == template_id]
     if len(entries) != 1:
         return _reject(
             project, "unknown_template", "Template ID missing or ambiguous", set_id=set_id
         )
-    template = entries[0].snapshot
-    issues = validate_template(template, Location(project_id=project.id, set_id=set_id))
+    template = entries[0].template
+    issues = validate_template(template, Location(project_id=project.project_id, set_id=set_id))
     if issues:
         return EditResult(False, tuple(issues))
     used_names = {instance.display_name for instance in project.sets}

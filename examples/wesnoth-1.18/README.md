@@ -65,7 +65,11 @@ All assignments/assets start empty. Output is an ignored staging root; no game d
 touched. Metadata remains `illustrative-unverified`: source research is established,
 but no Wesnoth load, rendering or WML integration test was performed.
 
-Projects use schema 2: display names are separate from template fields, and template
-entries contain snapshots plus optional informational provenance. Expand **Set settings**
+Projects use `project_schema_version = 3`: display names are separate from template fields, and template
+entries contain embedded templates plus optional informational provenance. Expand **Set settings**
 for filename fields/counts, use the small Browse/Clear icons on each slot, and use
 **View → Set details** for IDs. Project settings also start collapsed.
+
+Authored templates use `template_schema_version = 2`, `template_id` and
+`template_version`; project entries store that same definition under `template`.
+See the [final ISC naming map](../../docs/configuration.md#final-naming-map) for current authoring keys.

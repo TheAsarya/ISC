@@ -80,12 +80,12 @@ def test_extension_aliases_preserved_without_claiming_decode(format, extension, 
 
 @pytest.mark.parametrize("pattern", ["fixed.{ext}.png", "{ext}-fixed.{ext}"])
 def test_extension_placeholder_cannot_hide_a_different_suffix(project, pattern):
-    snapshot = project.templates[0]
+    template = project.templates[0]
     types = tuple(
         replace(t, filename_pattern=pattern) if t.id == "portrait" else t
-        for t in snapshot.snapshot.image_types
+        for t in template.template.image_types
     )
-    project.templates[0] = replace(snapshot, snapshot=replace(snapshot.snapshot, image_types=types))
+    project.templates[0] = replace(template, template=replace(template.template, image_types=types))
     entry = portrait(build_plan(project, resolutions(project)))
     assert "invalid_filename_pattern" in codes(entry.issues)
     assert entry.relative_destination is None
@@ -143,14 +143,14 @@ def test_project_root_folder_default_and_field_based_subfolders(project):
 def test_dot_and_hyphen_field_ids_are_exact_keys(project):
     entry = project.templates[0]
     fields = tuple(
-        replace(f, id="unit.name-x") if f.id == "name" else f for f in entry.snapshot.fields
+        replace(f, id="unit.name-x") if f.id == "name" else f for f in entry.template.fields
     )
     types = tuple(
         replace(t, filename_pattern=t.filename_pattern.replace("{name}", "{unit.name-x}"))
-        for t in entry.snapshot.image_types
+        for t in entry.template.image_types
     )
     project.templates[0] = replace(
-        entry, snapshot=replace(entry.snapshot, fields=fields, image_types=types)
+        entry, template=replace(entry.template, fields=fields, image_types=types)
     )
     for instance in project.sets:
         instance.fields["unit.name-x"] = instance.fields.pop("name")
@@ -255,12 +255,12 @@ def test_windows_relative_restrictions(path):
     "pattern", ["CON.{ext}", "NUL.{ext}", "bad?.{ext}", "ok.{ext}.", "../escape.{ext}"]
 )
 def test_invalid_generated_filenames_are_reported_without_sanitising(project, pattern):
-    snapshot = project.templates[0]
+    template = project.templates[0]
     types = tuple(
         replace(t, filename_pattern=pattern) if t.id == "portrait" else t
-        for t in snapshot.snapshot.image_types
+        for t in template.template.image_types
     )
-    project.templates[0] = replace(snapshot, snapshot=replace(snapshot.snapshot, image_types=types))
+    project.templates[0] = replace(template, template=replace(template.template, image_types=types))
     entry = portrait(build_plan(project, resolutions(project)))
     assert codes(entry.issues) & {"invalid_destination", "invalid_filename_pattern"}
     assert not entry.lexically_ready
@@ -279,11 +279,11 @@ def test_separators_in_fields_cannot_inject_folder_paths(project, value):
 
 
 def test_separator_guard_also_applies_to_fields_used_only_in_folder(project):
-    snapshot = project.templates[0]
+    template = project.templates[0]
     types = tuple(
-        replace(t, filename_pattern="fixed_{index}.{ext}") for t in snapshot.snapshot.image_types
+        replace(t, filename_pattern="fixed_{index}.{ext}") for t in template.template.image_types
     )
-    project.templates[0] = replace(snapshot, snapshot=replace(snapshot.snapshot, image_types=types))
+    project.templates[0] = replace(template, template=replace(template.template, image_types=types))
     project.output = replace(
         project.output, default_set_folder=FolderPolicy("pattern", pattern="{name}")
     )
@@ -323,11 +323,11 @@ def test_no_filesystem_or_network_work_during_core_planning(project, monkeypatch
 
 
 def test_empty_rendered_pattern_is_not_implicit_shared_root(project):
-    snapshot = project.templates[0]
+    template = project.templates[0]
     fields = tuple(
-        replace(f, required=False) if f.id == "name" else f for f in snapshot.snapshot.fields
+        replace(f, required=False) if f.id == "name" else f for f in template.template.fields
     )
-    project.templates[0] = replace(snapshot, snapshot=replace(snapshot.snapshot, fields=fields))
+    project.templates[0] = replace(template, template=replace(template.template, fields=fields))
     project.output = replace(
         project.output, default_set_folder=FolderPolicy("pattern", pattern="{name}")
     )

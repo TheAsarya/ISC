@@ -14,9 +14,17 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
       - run: uv run python -c "import isc; import isc.core.operations"
-      - run: uv run isc-validate application examples/application.toml
-      - run: uv run isc-validate template examples/synthetic_pack.toml
-      - run: uv run isc-validate project examples/example_project_01.json
+      - name: Validate all current authored contracts
+        run: |
+          uv run isc-validate application examples/application.toml
+          for template in examples/*.toml examples/*/*.toml; do
+            if [[ "$template" != "examples/application.toml" ]]; then
+              uv run isc-validate template "$template"
+            fi
+          done
+          for project in examples/*.json examples/*/*.json; do
+            uv run isc-validate project "$project"
+          done
       - run: uv run isc-preview examples/example_project_01.json
       - run: uv build
   runtime:

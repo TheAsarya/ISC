@@ -28,6 +28,7 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-020 | selected | Managed bytes publish exclusively at SHA-256 paths after checked project-local directories; existing targets are hashed before reuse, and symlinks/reparse points are rejected. Originals remain referenced and untouched; clearing never deletes files. |
 | 2026-12-02 | DEC-021 | selected | Use PySide6-Essentials for the Qt Widgets desktop extra, retaining Pillow as an imaging extra. The default `isc` entry point now launches the GUI; structural and lexical CLI tools remain separate. No schema changes are required for Stage 3. |
 | 2026-12-02 | DEC-022 | selected | Add the small `rfc3986-validator` dependency so jsonschema's declared URI format checks actually run before managed metadata is published. Contract shapes/version remain unchanged; malformed URIs that previously slipped through an absent optional checker are now rejected. |
+| 2026-12-02 | DEC-023 | selected | Ignore `*.json` by default throughout the checkout, except JSON under `src/isc/` and `examples/` for package contracts and synthetic examples. This supersedes relying on a `.isc.json` suffix to ignore personal projects; ordinary `.json` filenames are supported. Keep personal data outside the exception folders. Existing tracked files remain tracked, and separate user-data folder exclusions remain in effect. |
 
 ## Explicitly superseded storage proposals
 

@@ -106,8 +106,12 @@ For naming, text constraints and planning limits, see [configuration](docs/confi
 `src/isc/core`, `services`, and `desktop` preserve the intended boundaries.
 Schemas ship inside `src/isc/schemas`; `examples/` contains only synthetic data.
 Keep real projects, imports, and exports in ignored `projects/`, `imports/`,
-`assets/`, and `exports/` directories or outside the checkout. Arbitrarily named
-data elsewhere is not automatically ignored; inspect `git status` before commit.
+`assets/`, and `exports/` directories or outside the checkout. JSON files (`*.json`)
+are ignored throughout the checkout except under `src/isc/` and `examples/`, where
+package contracts and synthetic examples are versioned. Personal project filenames
+can end in ordinary `.json`; no `.isc.json` suffix is required. Keep personal data
+out of those two exception folders. Other data files elsewhere are not automatically
+ignored, and already tracked JSON stays tracked; inspect `git status` before commit.
 
 No licence existed at bootstrap. Choosing a project licence remains an owner
 decision; no permission grant is implied by this repository bootstrap.

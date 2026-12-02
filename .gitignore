@@ -15,5 +15,7 @@ dist/
 /assets/
 /exports/
 /output/
-*.isc.json
-!examples/**/*.isc.json
+# JSON is user data by default; package contracts and examples are versioned.
+*.json
+!src/isc/**/*.json
+!examples/**/*.json

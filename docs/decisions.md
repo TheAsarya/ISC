@@ -21,6 +21,13 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-013 | agreed | Separate integrity errors from readiness; minimum completion counts assigned active slots anywhere. Ordinary occupied-slot reductions reject atomically and return affected identities; clear explicitly before retry. Inactive storage/Undo deferred. |
 | 2026-12-02 | DEC-014 | selected | Explicit caller IDs, dataclasses, detached data codec and schema boundary; literal placeholder parser with exact dotted/hyphen IDs. Reserve `index`/`ext`/`set_id`; folder patterns support applicable fields plus set ID. |
 | 2026-12-02 | DEC-015 | selected | Pure Windows lexical plans, conservative casefold collisions, explicit service format/extension assertions, JPEG alias preservation. No source probing, conversion or export execution; unresolved extensions remain visible per slot. |
+| 2026-12-02 | DEC-016 | agreed | Owner accepts Stage 2 at `db70b6d` and amends Stage 3 to include services plus the first working Qt desktop. Stage 4 completes/refines editing (Undo/filtering/recovery/scale), Stage 5 handles downloads and verified external drops. Numbering is unchanged. |
+| 2026-12-02 | DEC-017 | selected | UTF-8 atomic JSON save via sibling temporary file and replace; Save As rebases local/exported and output-root references. Reject cross-folder Save As whenever managed asset records exist until portable relocation is implemented. |
+| 2026-12-02 | DEC-018 | selected | Pillow inspects only the representative: oriented static image, first displayed animation frame (skip APNG default), first TIFF page, largest ICO resolution. Transparency requirements refer to actual nonopaque pixels, separately reporting alpha capability. No claim that all frames/pages were decoded. |
+| 2026-12-02 | DEC-019 | selected | Two Qt worker threads, generation/request checks and current-assignment lookup discard stale UI results. Disposable thumbnails use a 32 MiB in-memory LRU; stat fingerprints trigger source refresh. No Qt in inspection/storage/core. |
+| 2026-12-02 | DEC-020 | selected | Managed bytes publish exclusively at SHA-256 paths after checked project-local directories; existing targets are hashed before reuse, and symlinks/reparse points are rejected. Originals remain referenced and untouched; clearing never deletes files. |
+| 2026-12-02 | DEC-021 | selected | Use PySide6-Essentials for the Qt Widgets desktop extra, retaining Pillow as an imaging extra. The default `isc` entry point now launches the GUI; structural and lexical CLI tools remain separate. No schema changes are required for Stage 3. |
+| 2026-12-02 | DEC-022 | selected | Add the small `rfc3986-validator` dependency so jsonschema's declared URI format checks actually run before managed metadata is published. Contract shapes/version remain unchanged; malformed URIs that previously slipped through an absent optional checker are now rejected. |
 
 ## Explicitly superseded storage proposals
 
@@ -45,8 +52,9 @@ The latest agreed policy supersedes these proposals; do not reintroduce them as 
   one project and inactive-slot recovery representation need later design/review.
   Stage 2 selects explicit caller IDs and the limited documented naming grammar;
   adding further syntax requires a new scope decision.
-- Runtime codec availability, representative frame/page/resolution policy and actual
-  browser/Explorer/Q-Dir/FastStone drop payloads need recorded tests.
+- Packaged codec availability and actual browser/Explorer/Q-Dir/FastStone drop payloads
+  still need recorded tests. Stage 3 selects representative policy and records development
+  decoder evidence separately; it does not establish packaged or external-app compatibility.
 - Filesystem metadata preservation guarantees, portable output format/extension policy,
   collision review UX and path containment need export-stage verification.
 - Managed cleanup/Undo retention and optional finalisation need explicit workflows.

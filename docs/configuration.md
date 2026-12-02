@@ -1,10 +1,14 @@
 # Configuration contracts v1
 
 These are selected Stage 1/2 representations of [agreed requirements](requirements.md).
-They cover structure and pure domain semantics, without image/export execution. Author application and
+They cover structure, pure domain semantics and Stage 3 persistence/image references.
+There is no export execution. Author application and
 template files as TOML; parse to JSON-compatible data before applying the packaged
 [schemas](../src/isc/schemas/). Projects are JSON. Objects are closed to unknown
-properties to expose mistakes. No runtime source-file existence check occurs.
+properties to expose mistakes. Structural/core validation never probes sources;
+Stage 3 inspection reports availability separately without invalidating the saved model.
+The `rfc3986-validator` dependency enables jsonschema's existing URI format checker;
+previously that optional checker could be absent. No handwritten duplicate URI rule is added.
 
 ## Versions and validation scope
 
@@ -68,7 +72,7 @@ Filename patterns reference entered field IDs, `{index}` and `{ext}`. `relative_
 is a folder below the set destination; `.` can mean no extra folder. No format,
 copy/rename or preserve-original flags belong to templates. Optional requirements
 express width/height and transparency (`any`, `required`, `forbidden`). Semantic checks
-will use oriented image dimensions in Stage 3. Synthetic values are not real game conventions.
+use oriented representative dimensions in Stage 3. Synthetic values are not real game conventions.
 
 ### Additive Stage 2 schema refinements
 
@@ -205,12 +209,13 @@ slots. Source names never become identity or generated output names. Reference k
 - `local`: original user file; no default duplication. Base is project or absolute.
 - `managed`: project-relative durable path plus SHA-256 digest. Selected layout is
   `assets/sha256/<digest>`; digest identity avoids source-name collisions and enables
-  project-local byte deduplication. Future import must verify bytes before reuse;
-  Stage 1 validates digest shape only. Managed files are not thumbnails/cache.
+  project-local byte deduplication. Stage 3 imports verify existing bytes before reuse;
+  structural validation alone still validates only digest shape. Managed files are not thumbnails/cache.
 - `exported`: reserved for explicit future finalisation rebinding to verified outputs,
   with project or absolute base. Stage 1 performs no rebinding or deletion.
 
-Core editing APIs require explicit stable IDs; digest verification is a later service responsibility.
+Core editing APIs require explicit stable IDs; desktop/service-created records use UUIDs.
+Digest verification is a Stage 3 managed-storage service responsibility.
 Do not treat the illustrative digest as proof of bytes. Known metadata may be empty
 or stale and remains when files disappear. Missing state is derived by future source
 resolution, not a persisted boolean. Opening/editing/saving preserves unresolved
@@ -222,3 +227,62 @@ externally referenced files. Finalisation may verify exported copies before rebi
 and removing redundant managed sources, but ongoing usability and retention cannot
 depend solely on project closure. No cleanup/finalisation state machine is reserved
 speculatively beyond the necessary exported reference kind.
+
+## Stage 3 persistence and Save As
+
+No schema shape/version change is needed for Stage 3. Existing snapshots, source
+paths, IDs, optional properties and inactive preferences remain supported. JSON files
+are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
+`os.replace`. A failed write/publication preserves the previous project file. Atomicity
+and power-loss durability depend on the filesystem; network filesystems and crash
+durability have not been established by the simulated failure tests.
+
+The context is always the project JSON file's parent, never the process directory.
+Local assignment prefers relative paths, retaining absolute paths on different Windows
+drives. Save As clones/rebases relative local/exported references and the configured
+output root to preserve their original meaning, including paths that do not exist.
+Absolute references remain unchanged. The caller adopts the rebased model/context
+only after saving succeeds. Advisory template locators are retained verbatim; saved
+snapshots remain authoritative.
+
+Save As in the same folder is supported for all reference kinds. Cross-folder Save As
+is rejected before writing whenever any managed asset record exists, even if its file
+is missing: portable asset relocation is not implemented, and missing references must
+not silently change meaning. This conservative rule is intentional. Local/exported-only
+projects can Save As elsewhere; it is reference rebasing, not portable source copying.
+
+The four persisted `known_metadata` properties (size, width, height, format) are updated
+only after successful inspection and retained on missing/unreadable sources. Additional
+representative/transparency/frame information is transient inspection data and is
+recomputed on reopen; stale saved metadata is never proof of current availability.
+
+## Stage 3 image and managed-storage semantics
+
+Transparency `required` means at least one pixel of the decoded representative has
+alpha below 255; `forbidden` means every representative pixel is opaque. An opaque
+RGBA image is alpha-capable but passes forbidden and fails required. Palette
+transparency is converted for inspection too. Dimensions are display-oriented using
+EXIF transpose on a detached preview; originals are not rewritten. In multiframe cases,
+these checks cover the labelled representative only, not all frames/pages/resolutions.
+
+Successfully decoded content supplies extensions to the existing planner. Matching
+suffixes, including `.jfif` for JPEG, keep their spelling. A missing/misleading suffix
+uses the actual format's canonical suffix with an explicit warning; encoded bytes
+are never converted. Missing/corrupt/unsupported/oversized sources stay unresolved.
+Pillow bomb protections remain enabled; warnings are treated as errors and representative
+dimensions are checked before pixel decoding. Runtime support is recorded in the
+[verification report](verification/stage3.md), not inferred from installed dependencies.
+
+Managed import is a service only: supplied bytes or an explicitly managed file, no
+network acquisition or browser drop integration. Project-relative managed directories
+are checked for containment and symlinks/reparse points before publication, and digest
+targets are opened as regular files and hashed before reuse. Windows rename is exclusive;
+POSIX uses exclusive linking because ordinary POSIX rename can overwrite. Publication
+failure removes the service's temporary file and leaves the model unchanged. Directory
+creation may remain after a failed import; no partial encoded file is published.
+These checks cover configured paths and ordinary races, not a sandbox against a hostile
+process continuously replacing directories. Export-path checks remain separate Stage 6 work.
+
+Clearing/replacing an assignment retains its asset record and never deletes an original
+or managed file. No cleanup, finalisation, automatic redownload, project-close deletion,
+conversion or output-format activation is introduced.

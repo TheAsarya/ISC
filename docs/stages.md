@@ -6,10 +6,10 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | Stage | Scope and acceptance criteria | Status |
 | --- | --- | --- |
 | **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Accepted following architecture review at `5f5ec92` |
-| **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. Test references, constraints, count rejection, incomplete states, aliases and destination limits; no runtime image/I/O features. | Implemented / pending architecture review |
-| **3 — Managed Assets and Image Inspection** | Durable browser-managed data, local references, deduplication, retained unresolved metadata, content-based format inspection, orientation and representative preview policy, bounded cache. Test source-name collisions/shared assets, missing sources and actual codec matrix; do not infer support from dependencies. | Not started |
-| **4 — Desktop Editing Workflow** | Qt Widgets project/set navigation, dynamic forms, slots/previews/counts, completion/validation, browse/local assignment, replacement/Undo, missing-source recovery, filters and compact/lazy display. Verify stable identity and responsiveness across view/count changes. | Not started |
-| **5 — External Drag-and-Drop Compatibility** | Integrate source-supplied paths/image bytes/download URLs, background work, clear unsupported-page/download failures, ordered multi-drop and excess reporting. Record actual browser, Explorer, Q-Dir and FastStone versions/payloads/results; claims limited to tests. | Not started |
+| **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. | Accepted following architecture review at `db70b6d` |
+| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. | Implemented / pending architecture review |
+| **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Not started |
+| **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Not started |
 | **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions. Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
 | **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. | Not started |
 | **8 — Packaging and Release Verification** | Build distributable desktop app, verify clean-machine startup, persistence/import/export, packaged codecs and tested drag sources. Document exact support/environment, licensing decisions and remaining limitations before release. | Not started |
@@ -63,9 +63,37 @@ Qt/imaging extras, real artwork or external application integrations were instal
 
 No check remains blocked. Build/cache hardlink warnings fell back to copying and did
 not affect results. CI retains its Linux platform and adds preview/build checks; no
-hosted Stage 2 run is claimed in this local record. Architecture review is pending.
-Stages 3–8 remain not started. No source-existence/image/codec, drag-and-drop or
+hosted Stage 2 run is claimed in this local record. Architecture review subsequently
+accepted `db70b6db1afc0a8727c57ffabacb653edffe44e7` per the revised Stage 3 request;
+this acceptance adds no new baseline verification claims. No source-existence/image/codec, drag-and-drop or
 filesystem-execution compatibility has been established by these core checks.
+
+## Stage 3 scope amendment and verification
+
+The owner amended Stage 3 to include the first usable desktop application, moving
+basic project/set/local-slot editing forward from Stage 4. Stage 4 retains completion
+and refinement of desktop editing; Stage 5 retains browser/external-source work. Stage
+numbers are unchanged. Service tests alone cannot establish Stage 3 completion.
+
+Local checks: Ruff lint/formatting, all three fixture validations, the preserved lexical
+CLI demonstration, build/archive checks, clean core/runtime wheel installs and an
+installed GUI smoke all passed. Final full suite: **222 passed, 1 skipped**, with three Qt
+test-event deprecation warnings. A follow-up test of Windows exclusive rename
+publication passed **9 tests, 1 skipped**. The clean core-only wheel, with neither
+Qt nor Pillow installed, passed **188 tests, 1 skipped**. Required PNG/JPEG/WebP and
+the additional generated-format matrix passed (24 image tests, no codec skips).
+
+The skip is actual symlink creation without the required Windows privilege; independent
+reparse/no-outside-write tests pass. Ten focused Qt workflow cases cover the editing
+acceptance sequence. Native launch and real screenshots were captured, followed by
+native field/count editing, occupied-reduction feedback, Save, missing-source detection,
+continued editing of another set and a successful full close/reopen. A transient 360
+Total Security prompt was cleared by the user; the agent did not operate or bypass it.
+Native verification found and fixed an accessibility edit notification and rebuilding
+the active count control inside its callback. Counts now rebuild only the slot grid,
+and warning dialogs do not block accessibility setter callbacks. Final checks pass.
+See [detailed verification and walkthrough](verification/stage3.md). No hosted CI result
+is claimed here. Stages 4–8 remain not started.
 
 ## Deferred features (no new numbered stages)
 

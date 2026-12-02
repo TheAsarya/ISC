@@ -1,16 +1,16 @@
 # Architecture and implemented core boundary
 
 The canonical behaviour is in [requirements](requirements.md); this document records
-the intended architecture, bootstrap design and Stage 2 core APIs. Image services,
-desktop workflows and export execution remain future work.
+the implemented core, Stage 3 services and first desktop workflow. Export execution,
+downloads and the complete/refined desktop workflow remain future work.
 
 ## Boundaries
 
-| Package | Responsibility | Implemented contents (Stages 1–2) |
+| Package | Responsibility | Implemented contents (Stages 1–3) |
 | --- | --- | --- |
 | `isc.core` | Project/template models, stable slots, naming, requirements validation, export planning | Typed dataclasses, data codec, semantic issues, editing operations, slots, naming and lexical destination planning |
-| `isc.services` | Persistence, asset management, decoders, downloads, thumbnails, export execution | Parsed-document loader, JSON Schema boundary, model adapters and read-only preview CLI |
-| `isc.desktop` | Qt Widgets presentation and user interaction | Boundary only; no GUI |
+| `isc.services` | External I/O and imaging adapters | Schema boundary, atomic project persistence/rebasing, local/managed references, Pillow inspection, bounded thumbnail cache, sample generator and lexical preview CLI; no downloads/export execution |
+| `isc.desktop` | Qt Widgets presentation and user interaction | Project/set navigator, dynamic forms/counts/folders, local file slots, previews, validation, save/open and a two-worker Qt adapter |
 | `isc.schemas` | Packaged structural contracts | Draft 2020-12 JSON Schemas |
 
 Core must not depend on Qt or user-interface state. Services adapt external resources
@@ -31,24 +31,27 @@ schema fetching. Changes to template shape must update both the standalone schem
 and embedded contract, with parity checked by tests. Optional extras declare PySide6
 and Pillow without installing them for bootstrap/core checks.
 
-The entry point prints an accurate bootstrap status and exits. It is not a GUI shell.
+The default `isc`/`python -m isc` entry point now launches the actual Qt desktop.
+Imports are lazy so core-only installations can still use the separate CLI tools;
+launching without extras reports the exact install command and exits unsuccessfully.
 `isc-validate` loads one explicitly selected contract and validates structure only.
 It does not evaluate patterns, generate slots, check cross-references, touch source
 images, resolve destinations, or perform migrations. Tests validate actual fixture
 data and reject malformed alternatives; they do not simulate future image services.
 
-## Future data flow (required intent, not implemented)
+## Data flow and remaining execution boundary
 
 Project persistence retains snapshots and unresolved references. Core models derive
-slots and a reviewable export plan. Services inspect images and execute a validated
-copy plan; desktop shows previews, errors, omissions and conflict choices. Background
+slots and a reviewable lexical plan. Services inspect images; executing a validated
+copy plan remains Stage 6. The desktop shows previews, readiness/integrity errors and
+missing sources; export omissions/conflict review remain later. Background
 work and bounded thumbnail cache keep the UI responsive. Managed assets are durable
 project data, separate from disposable previews. Shared references and Undo constrain
 cleanup. Export/finalisation must not invalidate an ongoing collection.
 
-Source inspection, filesystem containment and metadata preservation require later
-implementation and verification. Structural schemas and lexical planning are not a
-security guarantee or permission for filesystem writes.
+Managed-storage containment checks exist in Stage 3; export destination containment
+and metadata preservation still require Stage 6 execution verification. Structural
+schemas and lexical planning are not permission for filesystem writes.
 
 ## Stage 2 APIs and ownership
 
@@ -66,7 +69,7 @@ omitted optional properties, all supported references/metadata/provenance, inact
 preferences and snapshots. They neither enforce export readiness nor discard integrity
 errors; callers must inspect `validate_project` before relying on references. Direct
 dataclass construction and pure decoders are for structurally valid inputs; application
-input must go through the service boundary. File-writing workflows remain Stage 3.
+input must go through the service boundary. Stage 3 adds the separate file adapters below.
 
 `core.validation.validate_template/validate_project` return structured `Issue` objects,
 with `integrity` or `readiness` category and project/set/template/type/index/field
@@ -124,5 +127,47 @@ name other offending references. More than one issue may describe a single input
 | Rejected operations | `invalid_edit_target`, `inactive_slot`, `occupied_count_reduction`, plus applicable reference/count/folder codes above |
 
 Rejected-edit issues describe an invalid requested operation, not a mutation of the
-stored project's validity. No unavailable-file issue is manufactured by core: source
-availability and image validity are explicitly unchecked until later services exist.
+stored project's validity. Core never manufactures source-availability issues; Stage 3
+inspection adapters add `source_missing`, `source_unreadable`, `source_oversized`,
+`source_unsupported`, `source_changed`, `image_width`, `image_height` and
+`image_transparency` readiness issues at each applicable slot.
+
+## Stage 3 service and desktop APIs
+
+- `services.persistence`: `ProjectDocument` binds the model to a saved-file directory;
+  `load_project`, `save_project`, `reference_path` and `path_reference` provide UTF-8
+  JSON, same-directory temporary publication, atomic replacement and Save As rebasing.
+  Load/save never probe image existence or follow external template locators.
+- `services.assets`: `prepare_local_asset` and transactional `assign_local_image`
+  reference original files and reuse the asset for the same lexical local path. IDs
+  use UUIDs independently of basenames. Only a selected directory is rejected; missing
+  paths can remain as unresolved references. No original is copied, moved or rewritten.
+- `services.managed`: `import_bytes`/`import_managed_file` publish original encoded
+  bytes into checked `assets/sha256/<digest>` paths. Directory links/reparse points
+  and nonregular targets are rejected, existing content is hashed before reuse, and
+  no-overwrite publication uses Windows rename or POSIX hard linking. Candidate model
+  metadata is structurally validated before writes and committed only after success.
+- `services.imaging`: `inspect_image` returns immutable metadata plus bounded-size PNG
+  preview bytes, with `image_issues` applying per-slot requirements and a trustworthy
+  `ExtensionResolution` only on successful current decoding. No Qt imports or source
+  mutation. Only the representative is explicitly validated; complete-file export
+  remains unchanged/future.
+- `services.thumbnails.PreviewCache`: thread-safe 32 MiB LRU keyed by source stat
+  fingerprints (path/device/inode/size/mtime/ctime). It conservatively accounts for
+  encoded bytes plus decoded thumbnail footprint, evicts oldest entries and invalidates
+  stale sources. It never substitutes for originals or writes persistent previews.
+
+The desktop owns the model on the GUI thread. `InspectionTask` runs only service work
+on a two-thread `QThreadPool`, delivering results through queued Qt signals. Project
+generation, request serial, current source signature and current assignment checks
+reject stale results. Workers return bytes/metadata; only the GUI creates `QImage`/
+`QPixmap` or updates widgets. Closing cancels queued work and waits for active decodes
+so their handles are released. Source signatures are polled every two seconds and
+can be refreshed explicitly. Identical-stat changes are not cryptographically detected;
+export will need fresh verification. Large-set virtualisation and scheduling refinements
+are explicitly Stage 4 work, not claimed by this first grid.
+
+The slot widget accepts exactly one local file URL; multiple local files are rejected
+with an explanation and no assignment. Occupied replace/clear requires confirmation
+until Undo arrives. All assignments use existing core operations and stable IDs.
+Browsers, HTTP downloads, Q-Dir and FastStone have not been integrated or verified.

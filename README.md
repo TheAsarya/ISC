@@ -4,10 +4,11 @@ ISC will be a Python desktop application for preparing consistently named sets o
 existing images. A project is an ongoing user-defined collection, normally for a
 game or mod; it may hold one character or many sets using different templates.
 
-Stage 1 is accepted following architecture review of `5f5ec92`. Stage 2 adds typed
-core models, editing operations, semantic validation, stable slots and lexical
-destination plans. There is no GUI, image import/inspection, or export execution.
-Review status and verification evidence are in [the stage register](docs/stages.md).
+Stages 1 and 2 are accepted following architecture review of `5f5ec92` and `db70b6d`.
+Revised Stage 3 adds the first usable Qt desktop: create/open projects, register templates,
+edit sets and naming fields, assign local images, inspect previews/requirements and
+save/reopen, including missing sources. Export is not implemented. Review status and
+evidence are in [the stage register](docs/stages.md).
 
 The repository reference for implementation is:
 
@@ -18,22 +19,56 @@ The repository reference for implementation is:
 - [Decisions](docs/decisions.md): choices, superseded proposals, open questions.
 - [AGENTS.md](AGENTS.md): implementation instructions.
 
-## Development
+## Launch the desktop
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the
+repository root:
+
+```text
+uv sync --locked --extra desktop --extra imaging
+uv run isc
+```
+
+The File menu and toolbar provide New/Open, Load template, Add set, Save/Save As and
+Refresh sources. Project output settings are under **Project settings**. Export is
+explicitly unavailable; generated destinations are previews only.
+
+In VS Code, select `.venv` as the Python interpreter, choose **ISC desktop** in Run
+and Debug, then press **F5**. With the project environment activated, `isc` also works
+directly. On Windows, this works even without activation or uv on PATH:
+
+```powershell
+.\.venv\Scripts\isc.exe
+```
+
+Make synthetic artwork locally and use the existing unverified demonstration template:
+
+```text
+uv run isc-sample-images imports/demo-images
+```
+
+Load `examples/template.toml` from the GUI, add two sets, and browse/drop those PNG,
+JPEG and WebP files onto slots. See the [walkthrough and screenshots](docs/verification/stage3.md)
+for the complete acceptance sequence and actual decoder evidence. No artwork is downloaded.
+
+## Development and validation
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.13.
 The supported range is 3.13.x, selected for modern standard-library TOML support
 and a bounded interpreter target. `.python-version` selects that minor release;
-`uv.lock` pins resolved packages. Qt and Pillow are optional and unverified here.
-No system Python activation or display is needed for bootstrap checks.
+`uv.lock` pins resolved packages. Qt and Pillow remain optional so core-only checks
+need neither a display nor those libraries. The desktop extra uses PySide6-Essentials
+(Qt Widgets), avoiding unused WebEngine/add-on downloads. Codec support is limited to
+the actual environment/results recorded in the verification report; packaged support
+has not been verified.
 
 From the repository root, in PowerShell or a POSIX shell:
 
 ```text
 uv python install 3.13
-uv sync --locked
+uv sync --locked --extra desktop --extra imaging
 uv run python -c "import isc; print(isc.__file__)"
-uv run python -m isc
-uv run isc
+uv run isc --help
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
@@ -45,15 +80,26 @@ uv build
 ```
 
 `uv sync` creates the repository-local `.venv` and installs the package editably.
-`uv sync --locked --extra desktop --extra imaging` is reserved for later runtime
-work; dependency resolution alone proves no codec or external-app compatibility.
-CI runs the implemented checks without these extras.
+For all image/GUI tests, install both extras as above and run `uv run pytest`.
+The runtime CI job sets `ISC_REQUIRE_RUNTIME_TESTS=1` so missing runtime dependencies
+fail rather than skip; required PNG/JPEG/WebP codec tests never skip missing codecs.
+For explicitly core/storage-only validation without extras:
+
+```text
+uv sync --locked
+uv run pytest tests/test_contracts.py tests/test_core.py tests/test_planning.py tests/test_preview.py tests/test_persistence.py tests/test_assets.py
+```
+
+An ordinary test run without optional extras reports their runtime modules as skipped
+with an install reason. CI has a core job and an imaging/offscreen-Qt job, both on Linux.
+Native Windows desktop verification is documented separately.
 
 `isc-preview` distinguishes structural validity from semantic integrity and readiness.
 It lists assignment completion and destination previews, leaving `{ext}` unresolved
 because no image inspection has occurred. Exit codes: 0 for structurally valid projects
 without integrity errors (readiness may be incomplete), 1 for loading/structure errors,
-2 for semantic integrity errors. It performs no export or source-file checks.
+2 for semantic integrity errors. It performs no export or source-file checks. `isc`
+now launches the GUI; `isc-preview` keeps its existing lexical-only behaviour.
 
 For core APIs and an in-memory editing example, see [architecture](docs/architecture.md).
 For naming, text constraints and planning limits, see [configuration](docs/configuration.md).

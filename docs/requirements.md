@@ -127,8 +127,9 @@ resolution and a full export engine are not part of Stage 1.
 
 **REQ-IMG-01** Minimum input targets: PNG, JPEG, WebP; recognise JPEG aliases such as
 `.jfif`. Additional initial targets, subject to runtime verification: GIF, BMP, TIFF,
-TGA, ICO, AVIF. Detect actual format from content. Codec availability is unestablished
-in both development and packaged environments; a target list is not a support claim.
+TGA, ICO, AVIF. Detect actual format from content. A target list is not a support claim.
+Stage 3 records actual development decoder results; packaged availability remains
+unestablished until release verification.
 
 **REQ-IMG-02** Keep original bytes for unprocessed copying. Apply EXIF orientation
 to preview/dimension interpretation. Detect animated, multipage, multiresolution
@@ -138,6 +139,14 @@ never silently flatten animation or select an export frame/page.
 **REQ-IMG-03** Deferred: SVG, HEIC/HEIF, DDS; conversion, resizing, cropping, layer
 compositing, frame extraction and sprite-sheet assembly. Future sheet export must
 allow multiple slots to feed one output image without building sheet machinery now.
+
+**REQ-IMG-04** Stage 3 explicitly validates only a representative: oriented static
+image, first displayed animation frame (skip an APNG separate default image), first
+TIFF page or largest ICO resolution where supported. Report actual content format,
+bytes, display dimensions, transparency capability/nonopaque pixels, frame/page/
+resolution information and the representative. Keep Pillow size protections and
+clearly report corrupt/missing/oversized sources. Representative checks are not a
+promise that all frames/pages satisfy requirements. Preview resizing never rewrites sources.
 
 ## Import and desktop interaction
 
@@ -155,6 +164,19 @@ and previews, required/optional status and destination previews, repeat controls
 ranges, completion/validation feedback, grouping/search/missing-assigned-invalid
 filters, adjustable thumbnails and compact views. Use lazy/virtualised display for
 large collections and preserve assignment identities across view changes.
+
+**REQ-UI-04** Revised Stage 3 delivers the first usable Qt workflow: new/open,
+template registration, add/switch sets, naming/count/folder controls, graphical slots,
+single local file browse/drop, background previews/validation, save/reopen and missing
+source placeholders. Confirm occupied replacement/clear until Stage 4 Undo exists.
+Reject multiple-file drops without ambiguous assignment. Keep export explicitly
+unavailable. Stage 4 completes/refines editing; Stage 5 integrates downloads and verifies
+external source compatibility. This amendment changes scope, not stage numbering.
+
+**REQ-PERSIST-01** Save UTF-8 JSON with temporary-file publication and atomic replace
+where supported; failures preserve the previous project file. Explicit file context
+governs relative paths. Save As preserves reference meaning; reject unsupported managed
+asset relocation before writing. Missing sources never gate opening/editing/saving.
 
 ## Architecture and examples
 

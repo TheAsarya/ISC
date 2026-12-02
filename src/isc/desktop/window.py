@@ -1,0 +1,955 @@
+"""First usable desktop workflow; domain rules stay in core and I/O in services."""
+
+import uuid
+from dataclasses import replace
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QThreadPool, QTimer, Slot
+from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPalette, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QSplitter,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from isc.core.issues import Location
+from isc.core.models import FolderPolicy, PathReference, SlotId
+from isc.core.operations import (
+    add_set,
+    assign_asset,
+    change_count,
+    change_folder,
+    create_project,
+    register_template,
+    update_field,
+)
+from isc.core.planning import build_plan
+from isc.core.slots import effective_count, generate_slots
+from isc.desktop.slots import SlotCard
+from isc.desktop.workers import InspectionTask
+from isc.services.assets import assign_local_image
+from isc.services.contracts import load_document
+from isc.services.imaging import Inspection, image_issues, source_signature
+from isc.services.persistence import ProjectDocument, load_project, reference_path, save_project
+from isc.services.projects import parse_template
+from isc.services.thumbnails import PreviewCache
+
+STYLE = """
+QWidget { color: #17243b; }
+QLabel { background: transparent; }
+QMainWindow, QWidget#workspace { background: #f3f5f9; color: #17243b; }
+QToolBar { padding: 8px; spacing: 6px; background: #ffffff; border-bottom: 1px solid #dce2ed; }
+QToolButton, QPushButton { padding: 6px 12px; }
+QLabel#page-title { font-size: 24px; font-weight: 650; color: #17243b; }
+QLabel#notice { color: #445674; padding: 8px; background: #e4ecfa; border-radius: 6px; }
+QGroupBox { font-weight: 600; border: 1px solid #dce2ed; border-radius: 8px;
+margin-top: 12px; padding: 14px 10px 8px; background: white; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; }
+QListWidget { background: #ffffff; border: 1px solid #dce2ed; border-radius: 6px; padding: 5px; }
+QListWidget::item { padding: 12px 8px; border-radius: 4px; }
+QListWidget::item:selected { background: #dce9ff; color: #123b74; }
+QFrame#slot-card { background: white; border: 1px solid #d2dce9; border-radius: 8px; }
+QLabel#slot-title { font-size: 15px; font-weight: 650; }
+QLabel#image-preview { background: #edf1f7; border: 1px dashed #9baac0;
+border-radius: 5px; color: #465773; }
+QLabel#destination-name { color: #204d86; }
+QLabel#slot-feedback { color: #91461c; }
+QLineEdit, QComboBox, QSpinBox { padding: 5px; }
+QScrollArea { border: none; background: transparent; }
+"""
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.document: ProjectDocument | None = None
+        self.dirty = False
+        self.selected_set_id: str | None = None
+        self.slot_cards: dict[SlotId, SlotCard] = {}
+        self.field_controls = {}
+        self.count_controls = {}
+        self._building = False
+        self._generation = 0
+        self._request_serial = 0
+        self._requests = {}
+        self._jobs = {}
+        self.inspections: dict[str, Inspection] = {}
+        self.cache = PreviewCache()
+        self.thread_pool = QThreadPool(self)
+        self.thread_pool.setMaxThreadCount(2)
+        self.source_timer = QTimer(self)
+        self.source_timer.setInterval(2000)
+        self.source_timer.timeout.connect(self._check_changed_sources)
+        self.source_timer.start()
+        self.resize(1240, 900)
+        self.setMinimumSize(940, 650)
+        palette = QPalette()
+        for role, color in [
+            (QPalette.ColorRole.Window, "#f3f5f9"),
+            (QPalette.ColorRole.WindowText, "#17243b"),
+            (QPalette.ColorRole.Base, "#ffffff"),
+            (QPalette.ColorRole.AlternateBase, "#eef2f8"),
+            (QPalette.ColorRole.Text, "#17243b"),
+            (QPalette.ColorRole.Button, "#e8eef7"),
+            (QPalette.ColorRole.ButtonText, "#17243b"),
+            (QPalette.ColorRole.Highlight, "#dce9ff"),
+            (QPalette.ColorRole.HighlightedText, "#123b74"),
+        ]:
+            palette.setColor(role, QColor(color))
+        palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor("#778399"))
+        palette.setColor(
+            QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor("#778399")
+        )
+        self.setPalette(palette)
+        QApplication.instance().setPalette(palette)
+        self.setStyleSheet(STYLE)
+        self._make_actions()
+        workspace = QWidget()
+        workspace.setObjectName("workspace")
+        root = QVBoxLayout(workspace)
+        title = QLabel("Image Set Creator")
+        title.setObjectName("page-title")
+        root.addWidget(title)
+        notice = QLabel(
+            "Prepare named image sets · Local originals stay in place · "
+            "Export is not implemented yet"
+        )
+        notice.setObjectName("notice")
+        notice.setWordWrap(True)
+        root.addWidget(notice)
+        self.pages = QStackedWidget()
+        root.addWidget(self.pages)
+        empty = QWidget()
+        empty_layout = QVBoxLayout(empty)
+        empty_layout.addStretch()
+        welcome = QLabel("Start an image project")
+        welcome.setObjectName("page-title")
+        welcome.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(welcome)
+        explanation = QLabel(
+            "Create an ongoing collection, load a template, then add your first set."
+        )
+        explanation.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(explanation)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        for label, callback in [
+            ("Create project…", self.new_dialog),
+            ("Open project…", self.open_dialog),
+        ]:
+            button = QPushButton(label)
+            button.clicked.connect(callback)
+            buttons.addWidget(button)
+        buttons.addStretch()
+        empty_layout.addLayout(buttons)
+        empty_layout.addStretch()
+        self.pages.addWidget(empty)
+        splitter = QSplitter()
+        left = QWidget()
+        navigation = QVBoxLayout(left)
+        navigation.setContentsMargins(0, 0, 10, 0)
+        navigation.addWidget(QLabel("PROJECT SETS"))
+        self.navigator = QListWidget()
+        self.navigator.currentItemChanged.connect(self._selection_changed)
+        navigation.addWidget(self.navigator)
+        add = QPushButton("Add set…")
+        add.clicked.connect(self.add_set_dialog)
+        navigation.addWidget(add)
+        splitter.addWidget(left)
+        editor_scroll = QScrollArea()
+        editor_scroll.setWidgetResizable(True)
+        editor = QWidget()
+        self.editor_layout = QVBoxLayout(editor)
+        self.project_box = QGroupBox("Project")
+        self.project_form = QFormLayout(self.project_box)
+        self.project_name = QLineEdit()
+        self.project_name.setObjectName("project-name")
+        self.project_name.textChanged.connect(self._project_name_changed)
+        self.project_form.addRow("Name", self.project_name)
+        output_row = QWidget()
+        output_layout = QHBoxLayout(output_row)
+        output_layout.setContentsMargins(0, 0, 0, 0)
+        self.output_root = QLineEdit()
+        self.output_root.setObjectName("output-root")
+        self.output_root.textChanged.connect(self._output_changed)
+        output_layout.addWidget(self.output_root)
+        output_browse = QPushButton("Choose…")
+        output_browse.clicked.connect(self._choose_output)
+        output_layout.addWidget(output_browse)
+        self.project_form.addRow("Output root", output_row)
+        self.default_folder = QComboBox()
+        self.default_folder.addItem("Subfolder pattern", "pattern")
+        self.default_folder.addItem("Shared root", "root")
+        self.default_folder.currentIndexChanged.connect(self._default_folder_changed)
+        self.project_form.addRow("Default set folder", self.default_folder)
+        self.folder_pattern = QLineEdit()
+        self.folder_pattern.textChanged.connect(self._default_folder_changed)
+        self.project_form.addRow("Folder pattern", self.folder_pattern)
+        project_toggle = QPushButton("Project settings ▾")
+        project_toggle.setCheckable(True)
+        project_toggle.toggled.connect(self.project_box.setVisible)
+        self.editor_layout.addWidget(project_toggle)
+        self.editor_layout.addWidget(self.project_box)
+        self.project_box.setVisible(False)
+        self.set_box = QGroupBox("Selected set")
+        self.set_form = QFormLayout(self.set_box)
+        self.editor_layout.addWidget(self.set_box)
+        self.grid_widget = QWidget()
+        self.grid = QGridLayout(self.grid_widget)
+        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.editor_layout.addWidget(self.grid_widget)
+        self.feedback = QLabel("")
+        self.feedback.setWordWrap(True)
+        self.feedback.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.editor_layout.addWidget(self.feedback)
+        self.editor_layout.addStretch()
+        editor_scroll.setWidget(editor)
+        splitter.addWidget(editor_scroll)
+        splitter.setSizes([230, 980])
+        splitter.setStretchFactor(1, 1)
+        self.pages.addWidget(splitter)
+        self.setCentralWidget(workspace)
+        self._update_title()
+
+    def _make_actions(self):
+        toolbar = self.addToolBar("Project actions")
+        toolbar.setMovable(False)
+        file_menu = self.menuBar().addMenu("&File")
+        definitions = [
+            ("New project…", self.new_dialog, QKeySequence.StandardKey.New),
+            ("Open project…", self.open_dialog, QKeySequence.StandardKey.Open),
+            ("Save", self.save, QKeySequence.StandardKey.Save),
+            ("Save As…", self.save_as, QKeySequence.StandardKey.SaveAs),
+            ("Load template…", self.template_dialog, None),
+            ("Add set…", self.add_set_dialog, None),
+            ("Refresh sources", self.refresh_sources, None),
+        ]
+        self.actions_by_name = {}
+        for text, callback, shortcut in definitions:
+            action = QAction(text, self)
+            action.triggered.connect(callback)
+            if shortcut is not None:
+                action.setShortcut(shortcut)
+            toolbar.addAction(action)
+            file_menu.addAction(action)
+            self.actions_by_name[text] = action
+
+    def _message(self, text: str):
+        # Do not keep an accessibility setter or a valueChanged callback blocked in
+        # a nested dialog loop. The parent stays modal, but the callback can return.
+        self._message_box = QMessageBox(
+            QMessageBox.Icon.Warning, "ISC", text, QMessageBox.StandardButton.Ok, self
+        )
+        self._message_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._message_box.open()
+
+    def _update_title(self):
+        name = self.document.project.name if self.document else "Welcome"
+        self.setWindowTitle(f"{'* ' if self.dirty else ''}{name} — Image Set Creator")
+        self.statusBar().showMessage(
+            f"{'Unsaved changes' if self.dirty else 'Saved'} · {self.document.path}"
+            if self.document
+            else "Create or open a project to begin"
+        )
+        for name, action in self.actions_by_name.items():
+            action.setEnabled(
+                self.document is not None or name in {"New project…", "Open project…"}
+            )
+
+    def _changed(self):
+        self.dirty = True
+        self._update_title()
+        self.update_feedback()
+
+    def _maybe_save(self) -> bool:
+        if not self.dirty:
+            return True
+        answer = QMessageBox.question(
+            self,
+            "Unsaved changes",
+            "Save changes before continuing?",
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+        )
+        if answer == QMessageBox.StandardButton.Cancel:
+            return False
+        return self.save() if answer == QMessageBox.StandardButton.Save else True
+
+    def closeEvent(self, event):
+        if self._maybe_save():
+            self.source_timer.stop()
+            self._generation += 1
+            self.thread_pool.clear()
+            self.thread_pool.waitForDone()
+            event.accept()
+        else:
+            event.ignore()
+
+    def new_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Create project in a chosen folder", "project.json", "ISC projects (*.json)"
+        )
+        if path:
+            self.new_project(Path(path), Path(path).stem)
+
+    def new_project(self, path: Path, name: str) -> bool:
+        if not self._maybe_save():
+            return False
+        try:
+            if path.exists():
+                raise ValueError(
+                    "A file already exists there. "
+                    "Choose another filename or open the existing project."
+                )
+            project = create_project(
+                "project-" + uuid.uuid4().hex, name, PathReference("project", "output")
+            )
+            self.set_document(save_project(project, path))
+            return True
+        except (OSError, ValueError) as error:
+            self._message(str(error))
+            return False
+
+    def open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Open ISC project", "", "ISC projects (*.json)")
+        if path:
+            self.open_path(Path(path))
+
+    def open_path(self, path: Path) -> bool:
+        if not self._maybe_save():
+            return False
+        try:
+            self.set_document(load_project(path))
+            return True
+        except Exception as error:
+            self._message(f"Could not open project: {error}")
+            return False
+
+    def set_document(self, document: ProjectDocument):
+        self._generation += 1
+        self._requests.clear()
+        self.inspections.clear()
+        self.cache.clear()
+        self.document = document
+        self.dirty = False
+        self._building = True
+        self.project_name.setText(document.project.name)
+        self.output_root.setText(document.project.output.root.path)
+        policy = document.project.output.default_set_folder
+        self.default_folder.setCurrentIndex(self.default_folder.findData(policy.mode))
+        self.folder_pattern.setText(policy.pattern or "")
+        self.folder_pattern.setEnabled(policy.mode == "pattern")
+        self._building = False
+        self.pages.setCurrentIndex(1)
+        self._refresh_navigator()
+        self._update_title()
+        self.refresh_sources()
+
+    def save(self) -> bool:
+        return self.save_to(self.document.path) if self.document else False
+
+    def save_as(self):
+        if not self.document:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save project as", str(self.document.path), "ISC projects (*.json)"
+        )
+        if path:
+            self.save_to(Path(path))
+
+    def save_to(self, path: Path) -> bool:
+        if not self.document:
+            return False
+        try:
+            if not self.project_name.text() or not self.output_root.text():
+                raise ValueError("Project name and output root must not be empty")
+            if self.default_folder.currentData() == "pattern" and not self.folder_pattern.text():
+                raise ValueError("Enter a folder pattern or choose the shared root")
+            instance, _ = self._selected()
+            if (
+                instance
+                and self.set_folder_mode.currentData() == "custom"
+                and not self.set_folder_path.text()
+            ):
+                raise ValueError("Enter the pending custom subfolder before saving")
+            self._project_name_changed()
+            self._output_changed()
+            self._default_folder_changed()
+            if instance:
+                self._set_folder_changed()
+            saved = save_project(self.document.project, path, previous_path=self.document.path)
+            self.document = saved
+            self.dirty = False
+            self.output_root.setText(saved.project.output.root.path)
+            self._update_title()
+            self.refresh_sources()
+            return True
+        except Exception as error:
+            self._message(f"Save failed; previous file is unchanged.\n{error}")
+            return False
+
+    def template_dialog(self):
+        if not self.document:
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load set-type template", "", "ISC templates (*.toml)"
+        )
+        if path:
+            self.load_template(Path(path))
+
+    def load_template(self, path: Path) -> bool:
+        if not self.document:
+            return False
+        try:
+            template = parse_template(load_document(path))
+            result = register_template(self.document.project, template, str(path.absolute()))
+            if not result.accepted:
+                raise ValueError("; ".join(issue.message for issue in result.issues))
+            self._changed()
+            return True
+        except Exception as error:
+            self._message(f"Could not register template: {error}")
+            return False
+
+    def add_set_dialog(self):
+        if not self.document:
+            return
+        templates = self.document.project.templates
+        if not templates:
+            self._message("Load a template first, then add a set from it.")
+            return
+        labels = [f"{entry.snapshot.label} · {entry.id} v{entry.version}" for entry in templates]
+        label, accepted = QInputDialog.getItem(self, "Add a set", "Template", labels, 0, False)
+        if accepted:
+            self.add_set(templates[labels.index(label)].id)
+
+    def add_set(self, template_id: str) -> str | None:
+        if not self.document:
+            return None
+        set_id = "set-" + uuid.uuid4().hex[:12]
+        result = add_set(self.document.project, set_id, template_id)
+        if not result.accepted:
+            self._message("; ".join(issue.message for issue in result.issues))
+            return None
+        self._changed()
+        self._refresh_navigator(set_id)
+        return set_id
+
+    def _refresh_navigator(self, selected: str | None = None):
+        selected = selected or self.selected_set_id
+        self.navigator.blockSignals(True)
+        self.navigator.clear()
+        for index, instance in enumerate(self.document.project.sets):
+            item = QListWidgetItem(
+                f"{instance.fields.get('name') or f'Set {index + 1}'}\n{instance.id}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, instance.id)
+            self.navigator.addItem(item)
+        self.navigator.blockSignals(False)
+        row = next(
+            (
+                i
+                for i in range(self.navigator.count())
+                if self.navigator.item(i).data(Qt.ItemDataRole.UserRole) == selected
+            ),
+            0,
+        )
+        if self.navigator.count():
+            self.navigator.setCurrentRow(row)
+        else:
+            self.selected_set_id = None
+            self._render_set()
+
+    def _selection_changed(self, current, previous):
+        self.selected_set_id = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self._render_set()
+
+    def _selected(self):
+        if not self.document:
+            return None, None
+        instance = next(
+            (s for s in self.document.project.sets if s.id == self.selected_set_id), None
+        )
+        template = next(
+            (
+                t.snapshot
+                for t in self.document.project.templates
+                if instance and t.id == instance.template_id
+            ),
+            None,
+        )
+        return instance, template
+
+    def _render_set(self):
+        self._building = True
+        while self.set_form.rowCount():
+            self.set_form.removeRow(0)
+        self.field_controls.clear()
+        self.count_controls.clear()
+        instance, template = self._selected()
+        if not instance or not template:
+            self.set_form.addRow(QLabel("Load a template and add a set to begin."))
+        else:
+            self.set_box.setTitle(f"Selected set · {template.label}")
+            for definition in template.fields:
+                value = instance.fields.get(definition.id)
+                if definition.kind == "choice":
+                    control = QComboBox()
+                    control.addItem("— Unfilled —", None)
+                    for choice in definition.choices:
+                        control.addItem(choice.label, choice.id)
+                    if value is not None and control.findData(value) < 0:
+                        control.addItem(f"Invalid saved value: {value}", value)
+                    control.setCurrentIndex(max(0, control.findData(value)))
+                    control.currentIndexChanged.connect(
+                        lambda _, f=definition.id, c=control: self._field_changed(
+                            f, c.currentData()
+                        )
+                    )
+                elif (
+                    definition.kind == "integer"
+                    and definition.maximum <= 2147483647
+                    and (
+                        value is None or (type(value) is int and -1 <= value <= definition.maximum)
+                    )
+                ):
+                    control = QSpinBox()
+                    control.setRange(-1, max(definition.maximum, 0))
+                    control.setSpecialValueText("Unfilled")
+                    control.setValue(value if type(value) is int else -1)
+                    control.valueChanged.connect(
+                        lambda v, f=definition.id: self._field_changed(f, None if v == -1 else v)
+                    )
+                else:
+                    control = QLineEdit("" if value is None else str(value))
+                    control.setPlaceholderText("Required" if definition.is_required else "Optional")
+                    control.textChanged.connect(
+                        lambda v, f=definition.id, kind=definition.kind: self._field_changed(
+                            f, int(v) if kind == "integer" and v.isdecimal() else v
+                        )
+                    )
+                control.setObjectName(f"field-{definition.id}")
+                self.field_controls[definition.id] = control
+                self.set_form.addRow(
+                    definition.label + (" *" if definition.is_required else ""), control
+                )
+            count_row = QWidget()
+            count_layout = QHBoxLayout(count_row)
+            count_layout.setContentsMargins(0, 0, 0, 0)
+            for image_type in template.image_types:
+                card = image_type.cardinality
+                control = QSpinBox()
+                control.setRange(card.minimum, min(card.maximum, 2147483647))
+                control.setValue(effective_count(instance, image_type))
+                control.setObjectName(f"count-{image_type.id}")
+                control.valueChanged.connect(
+                    lambda value, t=image_type.id: self._count_changed(t, value)
+                )
+                self.count_controls[image_type.id] = control
+                count_layout.addWidget(QLabel(image_type.label))
+                count_layout.addWidget(control)
+                control.setToolTip(f"Allowed active count: {card.minimum}–{card.maximum}")
+            self.set_form.addRow("Active slot counts", count_row)
+            folder = QComboBox()
+            for label, mode in [
+                ("Inherit project policy", "inherit"),
+                ("Shared output root", "root"),
+                ("Custom relative subfolder", "custom"),
+            ]:
+                folder.addItem(label, mode)
+            folder.setCurrentIndex(folder.findData(instance.output_folder.mode))
+            self.set_folder_mode = folder
+            self.set_folder_path = QLineEdit(instance.output_folder.path or "")
+            self.set_folder_path.setEnabled(instance.output_folder.mode == "custom")
+            folder.currentIndexChanged.connect(self._set_folder_changed)
+            self.set_folder_path.editingFinished.connect(self._set_folder_changed)
+            self.set_folder_path.textEdited.connect(lambda _: self._changed())
+            self.set_form.addRow("Set output folder", folder)
+            self.set_form.addRow("Custom subfolder", self.set_folder_path)
+        self._building = False
+        self._render_slots()
+
+    def _render_slots(self):
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self.slot_cards.clear()
+        instance, template = self._selected()
+        if instance and template:
+            try:
+                slots = generate_slots(instance, template)
+                types = {t.id: t for t in template.image_types}
+                for position, slot in enumerate(slots):
+                    image_type = types[slot.image_type_id]
+                    minimum = image_type.cardinality.minimum
+                    context = (
+                        f"Required type · at least {minimum} assigned"
+                        if minimum
+                        else "Optional image type"
+                    )
+                    card = SlotCard(slot, image_type.label, context)
+                    card.browse_requested.connect(self._browse_slot)
+                    card.clear_requested.connect(self._clear_slot)
+                    card.file_dropped.connect(self._assign_path)
+                    card.drop_rejected.connect(self._message)
+                    self.grid.addWidget(card, position // 3, position % 3)
+                    self.slot_cards[slot] = card
+            except ValueError as error:
+                self.grid.addWidget(QLabel(str(error)), 0, 0)
+        self.update_feedback()
+
+    def _field_changed(self, field_id, value):
+        if self._building:
+            return
+        update_field(self.document.project, self.selected_set_id, field_id, value)
+        self._changed()
+        item = self.navigator.currentItem()
+        if item and field_id == "name":
+            item.setText(f"{value or 'Unnamed set'}\n{self.selected_set_id}")
+
+    def _count_changed(self, image_type_id, value):
+        if self._building:
+            return
+        result = change_count(self.document.project, self.selected_set_id, image_type_id, value)
+        if not result.accepted:
+            affected = ", ".join(f"{s.image_type_id}/{s.index}" for s in result.affected_slots)
+            self._message(
+                "; ".join(issue.message for issue in result.issues)
+                + (f"\nOccupied slots: {affected}" if affected else "")
+            )
+            control = self.count_controls[image_type_id]
+            instance, template = self._selected()
+            image_type = next(t for t in template.image_types if t.id == image_type_id)
+            control.blockSignals(True)
+            control.setValue(effective_count(instance, image_type))
+            control.blockSignals(False)
+            return
+        self._changed()
+        self._render_slots()
+
+    def _set_folder_changed(self):
+        if self._building:
+            return
+        mode = self.set_folder_mode.currentData()
+        self.set_folder_path.setEnabled(mode == "custom")
+        if mode == "custom" and not self.set_folder_path.text():
+            self.set_folder_path.setPlaceholderText("Enter a relative folder, then press Enter")
+            self._changed()
+            return
+        policy = FolderPolicy(mode, path=self.set_folder_path.text() if mode == "custom" else None)
+        result = change_folder(self.document.project, self.selected_set_id, policy)
+        if not result.accepted:
+            self._message("; ".join(issue.message for issue in result.issues))
+            return
+        self._changed()
+
+    def _project_name_changed(self):
+        if (
+            self.document
+            and not self._building
+            and self.project_name.text() != self.document.project.name
+        ):
+            if self.project_name.text():
+                self.document.project.name = self.project_name.text()
+            self._changed()
+
+    def _output_changed(self):
+        if self.document and not self._building:
+            value = self.output_root.text()
+            if not value:
+                self._changed()
+                return
+            root = PathReference("absolute" if Path(value).is_absolute() else "project", value)
+            if root != self.document.project.output.root:
+                self.document.project.output = replace(self.document.project.output, root=root)
+                self._changed()
+
+    def _choose_output(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose output root")
+        if path:
+            self.output_root.setText(path)
+            self._output_changed()
+
+    def _default_folder_changed(self):
+        if not self.document or self._building:
+            return
+        mode = self.default_folder.currentData()
+        self.folder_pattern.setEnabled(mode == "pattern")
+        pattern = self.folder_pattern.text()
+        if mode == "pattern" and not pattern:
+            self._changed()
+            return
+        policy = FolderPolicy(mode, pattern=pattern if mode == "pattern" else None)
+        if policy != self.document.project.output.default_set_folder:
+            self.document.project.output = replace(
+                self.document.project.output, default_set_folder=policy
+            )
+            self._changed()
+
+    def _assignment(self, slot):
+        instance = next((s for s in self.document.project.sets if s.id == slot.set_id), None)
+        return (
+            next(
+                (
+                    a
+                    for a in instance.assignments
+                    if a.image_type_id == slot.image_type_id and a.index == slot.index
+                ),
+                None,
+            )
+            if instance
+            else None
+        )
+
+    def _confirm_slot(self, slot, verb) -> bool:
+        if self._assignment(slot) is None:
+            return True
+        return (
+            QMessageBox.question(
+                self,
+                f"{verb} assigned image?",
+                f"{verb} the assignment for {slot.image_type_id}/{slot.index}?\n"
+                "The original file will not be deleted. Undo is planned for Stage 4.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            == QMessageBox.StandardButton.Yes
+        )
+
+    def _browse_slot(self, slot):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Assign local image",
+            "",
+            "Images (*.png *.jpg *.jpeg *.jfif *.webp *.gif *.bmp "
+            "*.tif *.tiff *.tga *.ico *.avif);;All files (*)",
+        )
+        if path:
+            self._assign_path(slot, Path(path))
+
+    def _assign_path(self, slot, path):
+        if not self.document or not self._confirm_slot(slot, "Replace"):
+            return
+        try:
+            assign_local_image(self.document.project, self.document.path, slot, Path(path))
+            self._changed()
+            self.refresh_sources()
+        except (OSError, ValueError) as error:
+            self._message(str(error))
+
+    def _clear_slot(self, slot):
+        if self._confirm_slot(slot, "Clear"):
+            result = assign_asset(self.document.project, slot, None)
+            if result.accepted:
+                self._changed()
+
+    def refresh_sources(self):
+        if not self.document:
+            return
+        assigned = {
+            a.asset_id for instance in self.document.project.sets for a in instance.assignments
+        }
+        for asset in self.document.project.assets:
+            if asset.id in assigned:
+                self._request_inspection(asset)
+        self.update_feedback()
+
+    def _request_inspection(self, asset):
+        self._request_serial += 1
+        request = self._request_serial
+        self._requests[asset.id] = request
+        self.inspections.pop(asset.id, None)
+        try:
+            path = reference_path(asset.reference, self.document.path)
+        except ValueError as error:
+            self.inspections[asset.id] = Inspection("missing", message=str(error))
+            self._requests.pop(asset.id, None)
+            return
+        task = InspectionTask(asset.id, self._generation, request, path, self.cache)
+        task.signals.completed.connect(self._inspection_finished)
+        self._jobs[self._generation, asset.id, request] = task
+        self.thread_pool.start(task)
+
+    def _check_changed_sources(self):
+        if not self.document:
+            return
+        assigned = {
+            a.asset_id for instance in self.document.project.sets for a in instance.assignments
+        }
+        changed = False
+        for asset in self.document.project.assets:
+            if asset.id not in assigned or asset.id in self._requests:
+                continue
+            inspection = self.inspections.get(asset.id)
+            try:
+                path = reference_path(asset.reference, self.document.path)
+                signature = source_signature(path)
+            except ValueError:
+                continue
+            if inspection is None or inspection.signature != signature:
+                self._request_inspection(asset)
+                changed = True
+        if changed:
+            self.update_feedback()
+
+    @Slot(str, int, int, object)
+    def _inspection_finished(self, asset_id, generation, request, preview):
+        self._jobs.pop((generation, asset_id, request), None)
+        if generation != self._generation or self._requests.get(asset_id) != request:
+            return
+        self._requests.pop(asset_id, None)
+        if not self.document:
+            return
+        project = self.document.project
+        if not any(
+            a.asset_id == asset_id for instance in project.sets for a in instance.assignments
+        ):
+            return
+        asset = next((a for a in project.assets if a.id == asset_id), None)
+        if asset is None:
+            return
+        inspection = preview.inspection
+        try:
+            signature = source_signature(reference_path(asset.reference, self.document.path))
+        except ValueError:
+            return
+        if inspection.signature != signature:
+            self._request_inspection(asset)
+            return
+        self.inspections[asset_id] = inspection
+        if inspection.status == "ready" and asset.known_metadata != inspection.known_metadata():
+            project.assets[project.assets.index(asset)] = replace(
+                asset, known_metadata=inspection.known_metadata()
+            )
+            self.dirty = True
+            self._update_title()
+        # A delivered preview may already be evicted from the bounded cache. Render it
+        # directly for current slots; metadata never retains full-size preview buffers.
+        self.update_feedback(delivered=(asset_id, preview))
+
+    def update_feedback(self, delivered=None):
+        if not self.document:
+            return
+        project = self.document.project
+        resolutions = {
+            asset_id: result.extension
+            for asset_id, result in self.inspections.items()
+            if result.status == "ready" and result.extension is not None
+        }
+        plan = build_plan(project, resolutions)
+        assets = {asset.id: asset for asset in self.document.project.assets}
+        templates = {t.id: t.snapshot for t in project.templates}
+        all_image_issues = []
+        for entry in plan.entries:
+            card = self.slot_cards.get(entry.slot)
+            if card is None:
+                continue
+            asset = assets.get(entry.asset_id)
+            card.clear_button.setEnabled(asset is not None)
+            card.source.setText(asset.original_name if asset else "No image assigned")
+            card.source.setToolTip(asset.reference.path if asset else "")
+            card.destination.setText(entry.destination_preview or "Naming values unresolved")
+            messages = [
+                i.message
+                for i in entry.issues
+                if i.code not in {"unassigned_slot", "unresolved_extension"}
+            ]
+            if asset is None:
+                card.preview.clear()
+                card.preview.setText("Drop one local image\nor browse below")
+            else:
+                result = self.inspections.get(asset.id)
+                if result is None:
+                    card.preview.clear()
+                    card.preview.setText("Inspecting image…")
+                else:
+                    if result.status == "ready":
+                        cached = (
+                            delivered[1]
+                            if delivered and delivered[0] == asset.id
+                            else self.cache.peek(result.signature)
+                        )
+                        if cached is not None:
+                            image = QImage.fromData(cached.png, "PNG")
+                            card.preview.setPixmap(QPixmap.fromImage(image))
+                        elif card.preview.pixmap() is None or card.preview.pixmap().isNull():
+                            card.preview.setText("Preview evicted · Refresh sources to reload")
+                        card.source.setText(
+                            f"{asset.original_name}\n{result.format} · "
+                            f"{result.width}×{result.height} · {result.byte_size:,} bytes\n"
+                            f"{result.representative}"
+                            + (
+                                "\nTransparency: nonopaque pixels present"
+                                if result.has_transparency
+                                else "\nTransparency: opaque pixels"
+                            )
+                            + (" (alpha capable)" if result.alpha_capable else "")
+                        )
+                        if result.suffix_warning:
+                            messages.append(result.suffix_warning)
+                    else:
+                        card.preview.clear()
+                        card.preview.setText(
+                            "Missing source" if result.status == "missing" else "Image unavailable"
+                        )
+                    instance = next(s for s in project.sets if s.id == entry.slot.set_id)
+                    image_type = next(
+                        t
+                        for t in templates[instance.template_id].image_types
+                        if t.id == entry.slot.image_type_id
+                    )
+                    location = Location(
+                        project.id,
+                        instance.id,
+                        instance.template_id,
+                        image_type.id,
+                        entry.slot.index,
+                    )
+                    slot_issues = image_issues(result, image_type.requirements, location)
+                    all_image_issues.extend(slot_issues)
+                    messages.extend(i.message for i in slot_issues)
+            card.feedback.setText("\n".join(dict.fromkeys(messages)))
+        relevant = [
+            i
+            for i in list(plan.issues) + all_image_issues
+            if i.location.set_id in (None, self.selected_set_id)
+        ]
+        integrity = [i for i in relevant if i.category == "integrity"]
+        readiness = [
+            i
+            for i in relevant
+            if i.category == "readiness"
+            and i.code not in {"unassigned_slot", "unresolved_extension"}
+        ]
+        completion = [
+            f"{c.image_type_id}: {c.assigned}/{c.active} assigned (minimum {c.minimum})"
+            for c in plan.completion
+            if c.set_id == self.selected_set_id
+        ]
+        self.feedback.setText(
+            " · ".join(completion)
+            + f"\nIntegrity: {len(integrity)} issue(s) · Readiness: {len(readiness)} issue(s)"
+            + "\n"
+            + "\n".join(dict.fromkeys(i.message for i in integrity + readiness))
+            + (f"\nInspecting {len(self._requests)} source(s)…" if self._requests else "")
+        )

@@ -1,4 +1,4 @@
-"""Structural validation boundary for model/data conversion; no project writes."""
+"""Structural validation boundary for model/data conversion; persistence is a separate adapter."""
 
 from isc.core.codec import project_from_data, template_from_data, to_data
 from isc.core.models import Project, Template

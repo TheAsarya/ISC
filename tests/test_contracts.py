@@ -145,8 +145,35 @@ def test_malformed_application_preferences_rejected(key, value):
         validate("application", settings)
 
 
-def test_status_entry_point(capsys):
-    main()
-    output = capsys.readouterr().out
-    assert "Image Set Creator (ISC)" in output
-    assert "not implemented" in output
+def test_uri_format_rules_are_enforced_by_the_schema_engine(project):
+    project["assets"][1]["provenance_url"] = "not a URI"
+    with pytest.raises(ValidationError):
+        validate("project", project)
+
+
+def test_desktop_entry_point_delegates_without_importing_gui_in_core_tests(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    called = []
+    monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace())
+    monkeypatch.setitem(
+        sys.modules, "isc.desktop.app", SimpleNamespace(main=lambda argv: called.append(argv) or 7)
+    )
+    assert main(["example.json"]) == 7
+    assert called == [["example.json"]]
+
+
+def test_missing_desktop_dependencies_explain_install_command(monkeypatch, capsys):
+    import builtins
+
+    original = builtins.__import__
+
+    def importing(name, *args, **kwargs):
+        if name == "PIL":
+            raise ImportError("imaging extra is unavailable")
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", importing)
+    assert main([]) == 1
+    assert "uv sync --locked --extra desktop --extra imaging" in capsys.readouterr().out

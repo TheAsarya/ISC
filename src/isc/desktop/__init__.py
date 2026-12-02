@@ -1,1 +1,1 @@
-"""Reserved desktop presentation boundary; no placeholder GUI."""
+"""Qt Widgets desktop presentation and interaction, isolated from core and services."""

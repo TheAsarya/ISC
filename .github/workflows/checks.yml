@@ -13,9 +13,25 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
-      - run: uv run python -m isc
+      - run: uv run python -c "import isc; import isc.core.operations"
       - run: uv run isc-validate application examples/application.toml
       - run: uv run isc-validate template examples/template.toml
       - run: uv run isc-validate project examples/project.json
       - run: uv run isc-preview examples/project.json
       - run: uv build
+  runtime:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      ISC_REQUIRE_RUNTIME_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+          enable-cache: true
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libopengl0
+      - run: uv sync --locked --extra desktop --extra imaging
+      - run: uv run pytest
+      - run: uv run isc --help
+      - run: uv run isc-sample-images "$RUNNER_TEMP/isc-sample-images"

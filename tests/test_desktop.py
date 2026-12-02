@@ -1,0 +1,284 @@
+"""Focused desktop workflows using real Qt events and generated local files."""
+
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.environ.get("ISC_REQUIRE_RUNTIME_TESTS") != "1":
+    pytest.importorskip("PySide6", reason="Desktop extra is optional for core-only checks")
+    pytest.importorskip("PIL", reason="Imaging extra is optional for core-only checks")
+
+from PIL import Image
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from isc.core.codec import to_data
+from isc.core.models import SlotId
+from isc.desktop.window import MainWindow
+from isc.services.imaging import inspect_image
+from isc.services.persistence import load_project
+from isc.services.projects import project_data
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "examples/template.toml"
+
+
+@pytest.fixture(scope="session")
+def application():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def window(application, monkeypatch):
+    main = MainWindow()
+    main.messages = []
+    monkeypatch.setattr(main, "_message", main.messages.append)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
+    main.show()
+    application.processEvents()
+    yield main
+    main.dirty = False
+    main.close()
+    main.deleteLater()
+    application.processEvents()
+
+
+def wait_for_images(window):
+    deadline = time.monotonic() + 20
+    while window._requests and time.monotonic() < deadline:
+        QTest.qWait(10)
+    assert not window._requests, "Background inspection did not finish"
+    QApplication.processEvents()
+
+
+def image(path, format="PNG", color="blue"):
+    with Image.new("RGB", (128, 128), color) as picture:
+        picture.save(path, format=format)
+    return path
+
+
+def new_set(window, path):
+    assert window.new_project(path, "Desktop test")
+    assert window.load_template(TEMPLATE)
+    identity = window.add_set("synthetic-pack")
+    assert identity is not None
+    return identity
+
+
+def enter_text(control, text):
+    control.setFocus()
+    QTest.keyClick(control, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClicks(control, text)
+
+
+def drop_files(card, paths):
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+    enter = QDragEnterEvent(
+        QPoint(20, 20),
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    QApplication.sendEvent(card, enter)
+    event = QDropEvent(
+        QPointF(20, 20),
+        Qt.DropAction.CopyAction,
+        mime,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    QApplication.sendEvent(card, event)
+    return event
+
+
+def test_create_template_sets_fields_counts_browse_drop_and_save_reopen(
+    window, tmp_path, monkeypatch
+):
+    path = tmp_path / "project.json"
+    first = new_set(window, path)
+    second = window.add_set("synthetic-pack")
+    assert window.navigator.count() == 2
+    window.navigator.setCurrentRow(0)
+    assert window.selected_set_id == first
+    assert len(window.slot_cards) == 3
+    enter_text(window.field_controls["name"], "alpha")
+    png = image(tmp_path / "image.png")
+    jpeg = image(tmp_path / "image.jfif", "JPEG")
+    webp = image(tmp_path / "image.webp", "WEBP")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(png), ""))
+    portrait = SlotId(first, "portrait", 1)
+    QTest.mouseClick(window.slot_cards[portrait].browse_button, Qt.MouseButton.LeftButton)
+    assert drop_files(window.slot_cards[SlotId(first, "expression", 1)], [jpeg]).isAccepted()
+    assert drop_files(window.slot_cards[SlotId(first, "expression", 2)], [webp]).isAccepted()
+    wait_for_images(window)
+    assert len(window.document.project.assets) == 3
+    assert window.slot_cards[portrait].destination.text().endswith("alpha_calm_1_portrait_01.png")
+    assert not window.slot_cards[portrait].preview.pixmap().isNull()
+    count = window.count_controls["expression"]
+    count.setValue(3)
+    assert SlotId(first, "expression", 3) in window.slot_cards
+    window.count_controls["expression"].setValue(1)
+    assert window.count_controls["expression"].value() == 3
+    assert "expression/2" in window.messages[-1]
+    assert window.save()
+    encoded = project_data(window.document.project)
+    assert window.open_path(path)
+    wait_for_images(window)
+    assert project_data(window.document.project) == encoded
+    assert window.navigator.count() == 2 and second in {s.id for s in window.document.project.sets}
+    assert not (tmp_path / "assets").exists()
+
+
+def test_replace_clear_require_confirmation_and_never_delete_sources(window, tmp_path, monkeypatch):
+    identity = new_set(window, tmp_path / "project.json")
+    one = image(tmp_path / "one.png")
+    two = image(tmp_path / "two.png", color="green")
+    slot = SlotId(identity, "portrait", 1)
+    window._assign_path(slot, one)
+    original_id = window._assignment(slot).asset_id
+    window._assign_path(slot, two)  # Default No: replacing is cancelled.
+    assert window._assignment(slot).asset_id == original_id
+    window._clear_slot(slot)
+    assert window._assignment(slot) is not None
+    calls = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *args: calls.append(args[1]) or QMessageBox.StandardButton.Yes,
+    )
+    window._assign_path(slot, two)
+    assert window._assignment(slot).asset_id != original_id
+    window._clear_slot(slot)
+    assert window._assignment(slot) is None
+    assert len(calls) == 2
+    assert one.exists() and two.exists()
+
+
+def test_multiple_local_drop_is_explained_without_any_assignment(window, tmp_path):
+    identity = new_set(window, tmp_path / "project.json")
+    one = image(tmp_path / "one.png")
+    two = image(tmp_path / "two.png")
+    slot = SlotId(identity, "portrait", 1)
+    drop_files(window.slot_cards[slot], [one, two])
+    assert window._assignment(slot) is None and window.document.project.assets == []
+    assert "exactly one" in window.messages[-1]
+
+
+def test_missing_source_retained_and_another_set_still_editable(window, tmp_path):
+    path = tmp_path / "project.json"
+    first = new_set(window, path)
+    source = image(tmp_path / "original.png")
+    slot = SlotId(first, "portrait", 1)
+    window._assign_path(slot, source)
+    wait_for_images(window)
+    asset = window.document.project.assets[0]
+    assert window.save()
+    source.rename(tmp_path / "moved.png")
+    assert window.open_path(path)
+    wait_for_images(window)
+    assert window.slot_cards[slot].preview.text() == "Missing source"
+    retained = window.document.project.assets[0]
+    assert retained.reference == asset.reference and retained.known_metadata == asset.known_metadata
+    second = window.add_set("synthetic-pack")
+    enter_text(window.field_controls["name"], "still-editable")
+    assert window.document.project.sets[-1].id == second
+    assert window.save()
+    assert load_project(path).project.assets[0] == retained
+
+
+def test_stale_results_do_not_replace_new_assignment_or_new_project(window, tmp_path, monkeypatch):
+    identity = new_set(window, tmp_path / "project.json")
+    first = image(tmp_path / "first.png")
+    second = image(tmp_path / "second.png", color="green")
+    slot = SlotId(identity, "portrait", 1)
+    window._assign_path(slot, first)
+    old_asset = window._assignment(slot).asset_id
+    old_generation = window._generation
+    old_request = window._requests[old_asset]
+    old_result = inspect_image(first)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    window._assign_path(slot, second)
+    new_asset = window._assignment(slot).asset_id
+    window._inspection_finished(old_asset, old_generation, old_request, old_result)
+    assert old_asset not in window.inspections
+    assert window._assignment(slot).asset_id == new_asset
+    wait_for_images(window)
+    assert window.slot_cards[slot].source.text().startswith("second.png")
+    window.dirty = False
+    assert window.new_project(tmp_path / "another.json", "Another")
+    window._inspection_finished(old_asset, old_generation, old_request, old_result)
+    assert window.inspections == {} and window.document.project.assets == []
+
+
+def test_unsaved_project_switch_cancel_leaves_current_state(window, tmp_path, monkeypatch):
+    new_set(window, tmp_path / "project.json")
+    before = to_data(window.document.project)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Cancel)
+    assert not window.new_project(tmp_path / "other.json", "Other")
+    assert to_data(window.document.project) == before
+    assert not (tmp_path / "other.json").exists()
+
+
+def test_changed_local_source_refreshes_thumbnail_and_requirements(window, tmp_path):
+    identity = new_set(window, tmp_path / "project.json")
+    source = image(tmp_path / "changing.png")
+    slot = SlotId(identity, "portrait", 1)
+    window._assign_path(slot, source)
+    wait_for_images(window)
+    asset_id = window._assignment(slot).asset_id
+    assert window.inspections[asset_id].width == 128
+    with Image.new("RGB", (64, 32), "red") as changed:
+        changed.save(source)
+    window._check_changed_sources()
+    wait_for_images(window)
+    assert window.inspections[asset_id].width == 64
+    assert "Width 64; expected 128" in window.slot_cards[slot].feedback.text()
+
+
+def test_accessible_or_programmatic_text_edits_update_naming_without_losing_omission(
+    window, tmp_path
+):
+    identity = new_set(window, tmp_path / "project.json")
+    source = image(tmp_path / "source.png")
+    slot = SlotId(identity, "portrait", 1)
+    window._assign_path(slot, source)
+    wait_for_images(window)
+    window.field_controls["name"].setText("accessible-edit")
+    assert window.document.project.sets[0].fields["name"] == "accessible-edit"
+    assert "accessible-edit_calm" in window.slot_cards[slot].destination.text()
+
+
+def test_pending_invalid_settings_do_not_silently_save_different_values(window, tmp_path):
+    identity = new_set(window, tmp_path / "project.json")
+    assert window.save()
+    before = window.document.path.read_bytes()
+    window.set_folder_mode.setCurrentIndex(window.set_folder_mode.findData("custom"))
+    assert window.dirty
+    assert not window.save()
+    assert window.document.path.read_bytes() == before
+    assert "pending custom subfolder" in window.messages[-1]
+    window.set_folder_path.setText("custom-folder")
+    assert window.save()
+    restored = load_project(window.document.path).project
+    assert next(s for s in restored.sets if s.id == identity).output_folder.path == "custom-folder"
+
+
+def test_repeat_count_events_keep_the_active_form_controls_alive(window, tmp_path):
+    identity = new_set(window, tmp_path / "project.json")
+    spinner = window.count_controls["expression"]
+    name = window.field_controls["name"]
+    spinner.setFocus()
+    QTest.keyClick(spinner, Qt.Key.Key_Up)
+    QApplication.processEvents()
+    assert spinner is window.count_controls["expression"] and spinner.value() == 3
+    assert name is window.field_controls["name"]
+    assert SlotId(identity, "expression", 3) in window.slot_cards
+    QTest.keyClick(spinner, Qt.Key.Key_Down)
+    QApplication.processEvents()
+    assert spinner.value() == 2 and SlotId(identity, "expression", 3) not in window.slot_cards

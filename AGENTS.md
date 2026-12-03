@@ -24,3 +24,8 @@ add or explicitly supersede them when behaviour changes.
   Do not call a stage implemented unless its applicable checks pass.
 - Do not add a licence without an owner decision. Do not download artwork for
   bootstrap fixtures. Do not implement later runtime features as test helpers.
+
+- Require configuration and blocking checks only where necessary for correct interpretation
+  or safe operation. Prefer inferred behaviour over redundant settings. Support manual
+  authoring, incomplete work and unconventional values. Use advisory feedback where an
+  operation remains possible, and document the concrete reason for blocking restrictions.

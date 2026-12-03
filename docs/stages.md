@@ -1,7 +1,7 @@
 # Canonical stage register
 
 Verification sections below are historical checkpoints unless explicitly labelled current.
-Current contract, controls and verification evidence are in the final Stage 3 record linked below;
+Current contract, controls and verification evidence are in the browser-import/export record linked below;
 previous records document their historical checkpoints.
 
 Numbering is fixed. Acceptance criteria describe each stage's intended completion,
@@ -11,10 +11,10 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | --- | --- | --- |
 | **1 — Repository, Documentation, and Schemas** | uv/local environment, supported Python, src package, truthful status entry point, Ruff/pytest/CI, canonical docs, parsed-data schemas and synthetic fixtures. Installation/import/entry point, lint, formatting, positive/negative contract tests and unresolved-source validation pass. No future domain or GUI runtime. | Accepted following architecture review at `5f5ec92` |
 | **2 — Core Project and Template Model** | Additive text/verification schema refinements; typed pure models, integrity/readiness issues, stable slots and identity-safe editing, snapshot-authoritative data round-trips, limited naming/folder grammar, explicit extension resolution, Windows lexical previews/collision checks and read-only demo. | Accepted following architecture review at `db70b6d` |
-| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Implemented / pending owner inspection |
-| **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Not started |
-| **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Not started |
-| **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions; advisory manual-identifier constraints (REQ-EXP-05). Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
+| **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Accepted by owner at `0f8b49c` |
+| **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Pending — not started |
+| **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Single-image browser subset delivered / pending owner review; broader compatibility and bulk assignment remain incomplete |
+| **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions; advisory manual-identifier constraints (REQ-EXP-05). Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Implemented / pending owner review |
 | **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. Limited template authoring delivered early; remaining acceptance below. | Not complete; template-authoring subset delivered early, broader compatibility/scale not started |
 | **8 — Packaging and Release Verification** | Build distributable desktop app, verify clean-machine startup, persistence/import/export, packaged codecs and tested drag sources. Document exact support/environment, licensing decisions and remaining limitations before release. | Not started |
 
@@ -193,7 +193,7 @@ Stage 3 remains **implemented / pending owner review**. Stage 6's advisory-const
 non-regression requirement (REQ-EXP-05) is recorded, without export or validation changes.
 Stages 4–8 retain their prior statuses; no new stage or migration/compatibility work.
 
-## Current Stage 3 independent placeholders and type descriptions
+## Accepted Stage 3 independent-placeholder baseline
 
 Replace the exclusive selection mechanism with optional type_variable definitions; index
 and editable-variable placeholders can coexist. Single contextual definition errors avoid
@@ -204,3 +204,29 @@ examples annotate content revision 4, with schema annotation still optional/info
 See [verification and practical walkthrough](verification/independent-identifiers.md).
 Stage 3 remains **implemented / pending owner inspection**; Stage 4 is **not started**.
 Stage 6 remains unimplemented with the advisory-constraint non-regression requirement.
+
+## Current execution order: browser-import subset alongside Stage 6 export
+
+The owner accepts the Stage 3 baseline at `0f8b49c` and explicitly brings the single-image
+browser-import portion of Stage 5 forward alongside Stage 6. Stage numbers remain fixed.
+Stage 4 remains whole and pending; none of its Undo/filtering/recovery/scale work is marked
+complete. Stage 5 is not complete: broader browser/source compatibility, Q-Dir/FastStone
+and bulk workflows remain in its scope. The delivered subset and Stage 6 export/retention
+are **implemented / pending owner review** after the checks recorded in
+[verification and walkthrough](verification/browser-export.md).
+
+Acceptance for this delivered scope: actual Windows browser payload evidence and managed
+preview, fresh-source selected/project export review, advisory warnings, explicit conflict/
+partial handling, safe publication/rechecks/cancellation, verified per-assignment retention
+with save-before-removal, missing-reference reopen behaviour, full regression suite/Ruff/
+fixtures/build/installed checks and an owner inspection walkthrough. The Stage 3 outstanding
+unused-definition correction and general permissive-authoring principle are included.
+No conversion/source renaming, general orphan purge or broad Stage 4 completion is implied.
+
+Final verification on 2026-12-03: 381 passed, 1 Windows symlink-privilege skip,
+3 existing Qt deprecation warnings; Ruff lint/format, all 11 example contracts/semantic
+integrity/round trips/template parity, offline source/wheel build and isolated installed
+GUI import/export/create/save/reopen passed. Native Floorp drop/preview observed; owner
+confirmed export and re-export; output/archive bytes and saved retention references were
+independently checked. Native conflict review remains unobserved; offscreen Qt conflict
+replacement is covered. See the linked record for exact evidence and limitations.

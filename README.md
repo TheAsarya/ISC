@@ -1,13 +1,14 @@
 # Image Set Creator (ISC)
 
-ISC will be a Python desktop application for preparing consistently named sets of
+ISC is a pre-release Python desktop application for preparing consistently named sets of
 existing images. A project is an ongoing user-defined collection, normally for a
 game or mod; it may hold one character or many sets using different templates.
 
 Stages 1 and 2 are accepted following architecture review of `5f5ec92` and `db70b6d`.
 Revised Stage 3 adds the first usable Qt desktop: create/open projects, register templates,
 edit sets and naming fields, assign local images, inspect previews/requirements and
-save/reopen, including missing sources. Export is not implemented. Review status and
+save/reopen, including missing sources. Browser import and copy-only named export are now
+implemented under the execution-order amendment recorded below. Review status and
 evidence are in [the stage register](docs/stages.md).
 
 The repository reference for implementation is:
@@ -31,10 +32,10 @@ uv run isc
 
 The File menu and toolbar provide New/Open, Load template, Add set, Save/Save As and
 Refresh sources. Project output settings are under the collapsed **Project settings** control; fields,
-counts and per-set folders are under **Set settings**. Export is
-explicitly unavailable; generated destinations are previews only.
+counts, per-set folders and retention overrides are under **Set settings**. Use **File →
+Export selected set / Export project** to prepare a fresh-source review before copying.
 
-Projects require **project_schema_version 5** and application settings require version **2**.
+Projects require **project_schema_version 6** and application settings require version **2**.
 Template validity is determined by its actual structure and rules. Optional
 `template_schema_version` is informational: a template declaring `2`, `3`, another positive
 integer, or no declaration is checked identically, without rewriting its annotation.
@@ -76,7 +77,8 @@ Each folder provides a template, an empty-assignment sample project and a source
 Save a personal copy outside `examples/`, then assign your own images. These are
 documentary-researched preparation recipes, not game-ready export or compatibility
 claims. This limited early delivery of Stage 7 template authoring does not start Stage 4
-or complete Stage 7. Stage 3 remains implemented / pending owner inspection.
+or complete Stage 7. Stage 3 is accepted by the owner at `0f8b49c`; the delivered Stage 5 subset/Stage 6 workflow
+remains pending owner review. Stage 4 is whole and pending.
 
 ## Development and validation
 
@@ -126,7 +128,7 @@ It lists assignment completion and destination previews, leaving `{ext}` unresol
 because no image inspection has occurred. Exit codes: 0 for structurally valid projects
 without integrity errors (readiness may be incomplete), 1 for loading/structure errors,
 2 for semantic integrity errors. It performs no export or source-file checks. `isc`
-now launches the GUI; `isc-preview` keeps its existing lexical-only behaviour.
+launches the GUI including reviewed export; `isc-preview` remains lexical-only.
 
 For core APIs and an in-memory editing example, see [architecture](docs/architecture.md).
 For naming, text constraints and planning limits, see [configuration](docs/configuration.md).
@@ -170,11 +172,40 @@ In a new synthetic-template set, increase the optional Badge count to 1 to try d
 text `"01"`. Clear its identifier before reducing the count again. Repeated defaults can
 produce collisions, which remain explicit. Wesnoth intentionally omits defaults because
 its frames require distinct 1/2/3 values. See [contract](docs/configuration.md#manual-identifier-defaults-stage-3)
-and [verification](docs/verification/manual-defaults.md). Export/advisory-validation behaviour
-is unchanged; the Stage 6 advisory-constraint requirement is recorded for later work.
+and [verification](docs/verification/manual-defaults.md). Literal-default semantics remain unchanged in the reviewed export workflow.
 
 Image types can define an editable `type_variable` without an extra selector. `{index}`
 still numbers slots, and filenames may use both placeholders. Representable unusual values
 produce names and advisory warnings; missing/unusable values and unsafe paths stay separate.
 Wesnoth now demonstrates a shared image-type description above its ranged-frame previews,
 opened with its information button. See [current walkthrough](docs/verification/independent-identifiers.md).
+
+## Browser import and named export
+
+Drop one browser image onto a slot. Browser encoded bytes/file promises or an accessible
+image URL are inspected in the background and retained in project `assets/sha256/` storage.
+Local file drops still reference the original path. Progress offers Cancel; a failed,
+cancelled or stale import never replaces the current assignment. No browser credentials
+or session integration is used. Size limit is 64 MiB, with bounded network timeouts.
+
+Use **File → Export selected set…** or **Export project…**. ISC saves accepted edits,
+inspects sources freshly and shows every source, destination, warning, conflict and omission
+before output writes. Dimension/transparency recommendations and representable identifier
+constraints are advisory. Resolve conflicting claims by choosing one writer and skipping
+others; different existing content requires review/skip/explicit replacement. Identical
+outputs are skipped without rewriting. Enable the explicit partial-export checkbox when
+exporting with omissions/skips, and inspect the complete result report.
+
+Project settings select web-original retention: **keep**, **archive**, or **discard after
+successful export**; sets may inherit or override. New projects keep originals. Archive
+uses a separate `_originals` folder; discard rebinds successful assignments to verified
+exported bytes. References are saved before unneeded managed bytes are removed. Failed,
+skipped, omitted or cancelled assignments keep their working sources. Local originals
+are never removed. Saving failure retains managed originals and reports incomplete retention.
+No conversion, resizing/cropping or source renaming is performed. Target game BMP requirements
+remain separate from ISC's byte-preserving PNG/JPEG/etc. output.
+
+The owner accepted Stage 3 and brought this single-image browser portion of Stage 5 forward
+alongside Stage 6. Stage 4 remains whole/pending, and broader Stage 5 compatibility/bulk work
+is not marked complete. See the [verification and inspection walkthrough](docs/verification/browser-export.md)
+for actual Windows browser payloads, filesystem guarantees and remaining limitations.

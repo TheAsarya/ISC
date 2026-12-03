@@ -30,3 +30,25 @@ class InspectionTask(QRunnable):
         except Exception as error:
             result = ImagePreview(Inspection("unreadable", message=f"Inspection failed: {error}"))
         self.signals.completed.emit(self.asset_id, self.generation, self.request, result)
+
+
+class BackgroundSignals(QObject):
+    progress = Signal(int, str)
+    completed = Signal(object, object)
+
+
+class BackgroundTask(QRunnable):
+    def __init__(self, operation):
+        super().__init__()
+        from threading import Event
+
+        self.cancel = Event()
+        self.operation = operation
+        self.signals = BackgroundSignals()
+
+    def run(self):
+        try:
+            result = self.operation(self.cancel, self.signals.progress.emit)
+            self.signals.completed.emit(result, None)
+        except Exception as error:
+            self.signals.completed.emit(None, error)

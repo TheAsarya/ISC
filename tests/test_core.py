@@ -468,7 +468,7 @@ def test_pure_core_roundtrip_retains_missing_source_paths(project):
 def test_scoped_project_headers_roundtrip_without_affecting_domain_names_or_destinations(data):
     project = parse_project(data)
     before = build_plan(project, resolutions(project))
-    assert project.project_schema_version == 5
+    assert project.project_schema_version == 6
     assert project.project_id == data["project_id"]
     project.project_name = "Another collection name"
     encoded = project_data(project)

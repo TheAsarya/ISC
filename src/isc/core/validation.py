@@ -142,13 +142,6 @@ def validate_template(template: Template, location: Location | None = None) -> l
                     "from its filename_pattern",
                     loc,
                 )
-            elif variable is not None and not used:
-                error(
-                    "invalid_type_variable",
-                    f"Image type {image_type.label!r} ({image_type.id}): "
-                    "use {type_variable} in its filename_pattern or remove its unused definition",
-                    loc,
-                )
             else:
                 check_filename_pattern(image_type.filename_pattern, field_ids)
         except PatternError as exc:
@@ -293,7 +286,11 @@ def validate_project(project: Project) -> list[Issue]:
                     "inactive_manual_value", "Manual identifier is outside active slots", value_loc
                 )
         for image_type in template.image_types:
-            if image_type.type_variable is None or image_type.id in invalid_variable_types:
+            if (
+                image_type.type_variable is None
+                or image_type.id in invalid_variable_types
+                or "type_variable" not in placeholders(image_type.filename_pattern)
+            ):
                 continue
             origin = image_type.cardinality.index_origin
             for index in range(origin, origin + effective_count(instance, image_type)):

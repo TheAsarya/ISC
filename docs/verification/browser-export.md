@@ -1,0 +1,160 @@
+# Browser import and named export: inspection record
+
+Verified 2026-12-03 on Windows x64, CPython 3.13.18, uv 0.13.12,
+PySide6-Essentials 6.12.1 and Pillow 12.3.0. Stage 3 baseline `0f8b49c` is
+accepted by the owner. The single-image browser subset of Stage 5 was brought
+forward alongside Stage 6; delivered scope is pending owner review. Stage 4
+remains whole and pending. Broader Stage 5 and Stage 7/8 acceptance is not claimed.
+
+## Native Windows evidence
+
+Browser: installed **Ablaze Floorp (x64 en-US)**, registry DisplayVersion
+`12.21.4@161.0`. A controlled localhost page displayed a locally generated PNG
+inside a link to a different HTML page. No game artwork or public image download
+was used. The practical project was the BGII Enhanced Edition Lyra example with
+optional M/S counts set to zero; its edition is a template target, not a statement
+about the owner's installed game.
+
+The actual drag advertised `text/x-moz-url`, `text/x-moz-url-data`,
+`text/x-moz-url-desc`, `text/uri-list`, `text/html`, `text/plain`,
+`application/x-moz-file-promise-url`, `application/x-moz-file-promise-dest-filename`,
+`application/x-moz-nativeimage`, `application/x-qt-image`, and Windows Qt MIME
+wrappers for `FileGroupDescriptor`, `FileGroupDescriptorW`, `FileContents`,
+`UniformResourceLocatorW`, `PNG`, `Preferred DropEffect`, `DragImageBits` and
+`DragContext` (plus Mozilla HTML-context/custom-clipboard data).
+
+An initial attempt incorrectly selected the browser's nonmaterialised temporary
+file URL and displayed missing/inaccessible source. The corrected interpreter
+recognises browser file promises before ordinary local URLs, selects supplied
+encoded content or the image source URL, and never saves that promised temporary
+path as a local reference. A regression test reproduces this observed transport.
+
+The owner retried the real cross-application drag; the native ISC window displayed
+the managed PNG preview, original name, detected format, actual dimensions and
+`Lyra/LYRAL.png`. The generated 128×128 image deliberately violates the template's
+210×330 recommendation: the warning remained advisory. The owner then used File →
+Export project and confirmed both initial export and repeat export worked.
+Agent-side UI automation was interrupted by the input/movement guard; these native
+export operations were completed by the owner, not represented as automated clicks.
+
+![Actual native browser-import preview](browser-import-native.png)
+
+Filesystem inspection independently confirmed normal output and archive both exist,
+share SHA-256 `5cfc47c67d60b162809ce1bf1c54087cb7c179142c648ad5e20dfc65da752de0`,
+and the saved assignment points to the exported archive while retaining PNG metadata
+and localhost provenance. The superseded managed hash file was absent after the
+successful save. The recorded first-export result contains normal/archive `written`
+outcomes and no retention error. Native repeat-export success is owner-confirmed;
+automated tests separately assert `identical` outcomes and unchanged modification times.
+
+Different-content conflict replacement was exercised through the real Qt window's
+export path in offscreen tests, with scripted review-dialog choices. Native manual
+conflict review has not been independently observed. No compatibility claim is made
+for other browsers, Q-Dir, FastStone, bulk drops, private/authenticated URLs or game use.
+
+## Automated and installed verification
+
+Commands below use the repository-local environment. The full runtime suite sets
+`ISC_REQUIRE_RUNTIME_TESTS=1` so missing Qt/imaging dependencies fail rather than
+silently skip those checks. Local HTTP tests ran with host execution because the
+restricted runner denies localhost listener creation with WinError 10013.
+
+```powershell
+$env:PYTHONUTF8 = '1'
+$env:ISC_REQUIRE_RUNTIME_TESTS = '1'
+$env:QT_QPA_PLATFORM = 'offscreen'
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+uv build --offline
+```
+
+Final full run: **381 passed, 1 skipped, 3 warnings in 56.94 seconds**. The skip
+is the directory-symlink test requiring unavailable Windows privilege; reparse rejection
+is separately tested. Warnings are the existing Qt drag-event constructor deprecations.
+The recorded invocation additionally used `-o faulthandler_timeout=55
+--basetemp=.tools/workflow-host-verified --junitxml=.tools/workflow-host-verified.xml
+--maxfail=4`. A previous repeat stalled at the synchronous collision-preference flush;
+removing that unnecessary explicit flush lets QSettings perform its normal deferred
+persistence. The isolated Qt export regression and final full suite then passed.
+
+All 11 current example documents passed structural validation, template/project
+semantic integrity, current-format project round trips and authored/embedded template
+parity. Ruff lint/format and `git diff --check` passed. A source archive and wheel
+built offline; archive inspection found all three packaged schemas/new services and
+no `.tools`, `.venv`, `.git` or personal editor-settings artifacts.
+
+A fresh `.tools/workflow-wheel` environment installed the wheel with desktop/imaging
+extras from cached dependencies. Isolated Python (`-I`, working outside the checkout
+root) confirmed import from its `site-packages`, packaged schema validation, generated
+PNG managed import, reviewed named export and actual Qt create/save/reopen. This is
+an installed Python-package check, not a packaged desktop release/clean-machine claim.
+
+Tests cover controlled HTTP download/page failure/chunk cancellation, actual-payload
+interpretation, local reference imports, managed deduplication/publication failure,
+stale requests, partial/selected/project exports, advisory naming/image warnings,
+duplicate claims, differing/identical targets, concurrent changes and interrupted
+copies, source/project/hardlink/reparse/containment protections, cancellation, all
+retention policies, shared and retained references, save failure and missing outputs.
+Repeat export after each retention policy is checked, including the skip-only case
+where an assignment already references its own exact exported destination. A source
+changed after review cannot be hidden by a newly appearing identical destination.
+Existing folder-draft, failed-save and assignment regression tests remain in the suite.
+
+## Owner walkthrough
+
+```powershell
+uv sync --locked --extra desktop --extra imaging
+uv run isc examples/bg2-enhanced/lyra_portraits.json
+```
+
+1. Save a personal copy in a dedicated folder before browser import. Keep its output
+   root in that folder; cross-folder Save As of managed originals is not supported.
+2. Open Set settings and set optional Medium/Small Active slot counts to zero for a
+   one-image trial, or fill those slots too. Naming uses `portrait_stem`, independent
+   of the set's display name. Drop one image from the browser onto Large; Browse a
+   local file to compare path references with durable browser storage.
+3. Check preview format/dimensions, advisory feedback and actual destination suffix.
+   A PNG stays PNG. BGII's documented BMP requirements are not enforced or converted;
+   this trial does not produce a verified game-ready portrait pack.
+4. Choose Project settings → web-original retention (new projects default to keep).
+   Try archive for `<set folder>/_originals`, or discard to reuse the verified named
+   copy. Sets can override or inherit. Save before exporting.
+5. Use File → Export selected set / Export project. Read sources, destinations,
+   warnings, omissions and archive paths. Explicitly enable partial export if any
+   active slot is unfilled. Resolve differing outputs with skip or explicit replace;
+   duplicate claims require one writer. The application preference controls future
+   reviews; current row actions remain explicit.
+6. Inspect the result, then export again to verify identical skipping. Using a
+   disposable output, replace its bytes externally and repeat to try conflict review.
+   Reopen the project after removing a disposable exported/archive source: its
+   assignment and metadata survive and the preview reports missing source.
+
+## Guarantees and remaining limits
+
+- Export preserves complete encoded bytes, including multipage/animation containers;
+  it does not export the representative preview frame or perform conversion. This task
+  verified generated PNGs. Other codecs retain only their separately recorded Stage 3
+  evidence; no new packaged-codec or target-game support claim is made.
+- Local-file export tests verify identical bytes and preserved modification timestamps;
+  `shutil.copy2` also attempts platform-supported mode/metadata copying. ACLs, ownership,
+  alternate data streams, resource forks and network/cloud filesystem semantics are
+  not guaranteed or tested here.
+- Sibling temporaries, exclusive new-file publication, explicit replacement and immediate
+  state/containment/link/alias rechecks protect against the tested copy failures and
+  concurrent changes. They are not a filesystem-global transaction against malicious
+  namespace replacement after the last check. No local original is deleted or renamed.
+- Retention applies per successful assignment, including identical output. Rebinding is
+  saved before managed removal; shared/retained references protect originals and failed
+  saves keep them. Archive failure reports its own outcome and preserves the working
+  original. There is no general orphan purge or project-close cleanup dependency.
+- Imports cap encoded payloads at 64 MiB with five-second network connect/read timeouts.
+  Cancellation is checked between chunks/files and before publication; an in-progress OS
+  copy/decoder/read may finish first. URLs are provenance, not guaranteed recovery. No
+  automatic redownload, browser cookies, credentials or session integration is added.
+- Cancellation/stale completion after managed publication can conservatively leave
+  unassigned verified bytes. Assignments are not applied stale; automatic cleanup of
+  potentially shared storage is deliberately deferred.
+- Unused editable-variable definitions remain visible/stored without becoming filename
+  requirements. Used missing/unusable substitutions, unsafe paths and collisions remain
+  operational concerns; representable constraint violations remain advisory.

@@ -559,7 +559,7 @@ def test_gui_create_save_reopen_uses_scoped_headers_and_keeps_domain_fields(wind
     window.field_controls["name"].setText("asset-name")
     assert window.save()
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["project_schema_version"] == 5
+    assert data["project_schema_version"] == 6
     assert data["project_name"] == "Manually named collection"
     template = data["templates"][0]["template"]
     assert template["template_schema_version"] == 4
@@ -939,3 +939,172 @@ def test_image_type_description_is_shared_copyable_and_informational(window, tmp
     assert window.open_path(window.document.path)
     assert window.type_descriptions["ranged"].text() == description.text()
     assert window.slot_cards[slot].manual_control.text() == "12345"
+
+
+def wait_for_background(window):
+    deadline = time.monotonic() + 20
+    while window._background_jobs and time.monotonic() < deadline:
+        QTest.qWait(20)
+    assert not window._background_jobs
+    wait_for_images(window)
+
+
+def test_browser_mime_precedence_and_ambiguity(application, tmp_path):
+    from isc.desktop.drops import interpret_drop
+    from isc.services.web_import import WebInput
+
+    mime = QMimeData()
+    mime.setUrls([QUrl("https://example.invalid/page")])
+    mime.setHtml(
+        '<a href="https://example.invalid/page"><img src="https://example.invalid/original.png"></a>'
+    )
+    assert interpret_drop(mime) == WebInput(url="https://example.invalid/original.png")
+    path = image(tmp_path / "own.png")
+    payload = path.read_bytes()
+    mime.setData("image/png", payload)
+    assert interpret_drop(mime).payload == payload
+    mime.setUrls([QUrl.fromLocalFile(str(path))])
+    assert interpret_drop(mime) == path
+    mime = QMimeData()
+    mime.setUrls([QUrl("https://example.invalid/one"), QUrl("https://example.invalid/two")])
+    with pytest.raises(ValueError, match="multiple"):
+        interpret_drop(mime)
+
+
+def test_browser_byte_drop_background_assignment_and_provenance_reuse(window, tmp_path):
+    from isc.services.web_import import WebInput
+
+    identity = new_set(window, tmp_path / "browser.json")
+    payload = image(tmp_path / "original.png").read_bytes()
+    slot = SlotId(identity, "portrait", 1)
+    window._import_web(
+        slot,
+        WebInput(payload=payload, original_name="image.png", url="https://example.invalid/one"),
+    )
+    assert window._assignment(slot) is None
+    wait_for_background(window)
+    assigned = window._assignment(slot)
+    asset = next(a for a in window.document.project.assets if a.id == assigned.asset_id)
+    assert asset.reference.kind == "managed" and asset.web_original
+    from isc.services.persistence import reference_path
+
+    assert reference_path(asset.reference, window.document.path).read_bytes() == payload
+    other = SlotId(identity, "expression", 1)
+    window._import_web(
+        other,
+        WebInput(payload=payload, original_name="other.png", url="https://example.invalid/two"),
+    )
+    wait_for_background(window)
+    assert window._assignment(other).asset_id == assigned.asset_id
+    asset = next(a for a in window.document.project.assets if a.id == assigned.asset_id)
+    assert {o["original_name"] for o in asset.web_origins} == {"image.png", "other.png"}
+    assert window.save()
+    assert window.open_path(window.document.path)
+    assert window._assignment(slot) == assigned
+
+
+def test_browser_failed_cancelled_and_stale_results_keep_current_assignment(
+    window, tmp_path, monkeypatch
+):
+    import threading
+
+    import isc.desktop.window as desktop
+    from isc.services.web_import import Cancelled, WebInput, prepare_web_import
+
+    identity = new_set(window, tmp_path / "stale-import.json")
+    slot = SlotId(identity, "portrait", 1)
+    payload = image(tmp_path / "bytes.png").read_bytes()
+    ready, release = threading.Event(), threading.Event()
+
+    def delayed(project, path, source, cancel, progress):
+        ready.set()
+        while not release.wait(0.01):
+            if cancel.is_set():
+                raise Cancelled("cancelled")
+        return prepare_web_import(project, path, source, cancel, progress)
+
+    monkeypatch.setattr(desktop, "prepare_web_import", delayed)
+    window._import_web(slot, WebInput(payload=payload))
+    deadline = time.monotonic() + 5
+    while not ready.is_set() and time.monotonic() < deadline:
+        QTest.qWait(10)
+    # A local assignment while acquisition is running invalidates the result.
+    window._assign_path(slot, image(tmp_path / "local.png", "PNG", "green"))
+    current = window._assignment(slot)
+    release.set()
+    wait_for_background(window)
+    assert window._assignment(slot) == current
+    assert not next(
+        a for a in window.document.project.assets if a.id == current.asset_id
+    ).web_original
+    ready.clear()
+    release.clear()
+    monkeypatch.setattr(window, "_confirm_slot", lambda *args: True)
+    window._import_web(slot, WebInput(payload=payload))
+    for task, _dialog in list(window._background_jobs.values()):
+        task.cancel.set()
+    wait_for_background(window)
+    assert window._assignment(slot) == current
+
+
+def test_gui_review_export_partial_reexport_conflict_and_retention(window, tmp_path, monkeypatch):
+    import isc.desktop.window as desktop
+    from isc.services.web_import import WebInput
+
+    identity = new_set(window, tmp_path / "export.json")
+    window.document.project.web_original_retention = "archive"
+    window.retention.setCurrentIndex(window.retention.findData("archive"))
+    window._import_web(
+        SlotId(identity, "portrait", 1),
+        WebInput(payload=image(tmp_path / "src.png").read_bytes(), original_name="source.png"),
+    )
+    wait_for_background(window)
+    reviews = []
+
+    def approve(dialog):
+        reviews.append(dialog.review)
+        for item in dialog.review.items:
+            if not item.blockers:
+                dialog.actions[item.key].setCurrentIndex(
+                    dialog.actions[item.key].findData(
+                        "replace" if item.existing == "different" else "copy"
+                    )
+                )
+        dialog.partial.setChecked(True)
+        return QDialog.DialogCode.Accepted
+
+    from PySide6.QtWidgets import QDialog
+
+    monkeypatch.setattr(desktop.ExportReviewDialog, "exec", approve)
+    window.export_dialog(selected=True)
+    wait_for_background(window)
+    assert window._export_result.outcomes
+    assert any(o.status == "written" for o in window._export_result.outcomes)
+    assert any("_originals" in o.destination for o in window._export_result.outcomes)
+    assert not window._export_result.complete  # Unfilled active expression slots are reported.
+    window.export_dialog(selected=False)
+    wait_for_background(window)
+    assert any(o.status == "identical" for o in window._export_result.outcomes)
+    target = next(item.destination for item in reviews[-1].items if item.destination)
+    target.write_bytes(b"different existing file")
+    window.export_dialog(selected=True)
+    wait_for_background(window)
+    assert any(item.existing == "different" for item in reviews[-1].items)
+    assert any(o.status == "written" for o in window._export_result.outcomes)
+
+
+def test_native_browser_file_promise_never_becomes_missing_local_reference(application, tmp_path):
+    from isc.desktop.drops import interpret_drop
+
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "not-materialised/image.png"))])
+    mime.setHtml('<a href="http://127.0.0.1/landing"><img src="http://127.0.0.1/image.png"></a>')
+    descriptor = (1).to_bytes(4, "little") + b"\x00" * 72 + "image.png\x00".encode("utf-16-le")
+    mime.setData('application/x-qt-windows-mime;value="FileGroupDescriptorW"', descriptor)
+    mime.setData("application/x-moz-file-promise-url", b"http://127.0.0.1/image.png")
+    parsed = interpret_drop(mime)
+    assert parsed.url == "http://127.0.0.1/image.png" and parsed.original_name == "image.png"
+    assert parsed.payload is None
+    payload = image(tmp_path / "encoded.png").read_bytes()
+    mime.setData('application/x-qt-windows-mime;value="FileContents"', payload)
+    assert interpret_drop(mime).payload == payload

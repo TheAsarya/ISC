@@ -211,26 +211,20 @@ def test_field_feedback_names_constraint_and_value(definition, value, fragments)
     assert all(fragment in messages for fragment in fragments)
 
 
-@pytest.mark.parametrize("problem", ["missing", "unused"])
-def test_variable_definition_errors_are_single_contextual_issues(problem):
+def test_missing_variable_definition_is_a_single_contextual_issue():
     from isc.core.validation import validate_project
 
     data = load_document(EXAMPLES / "example_project_01.json")
     image_type = data["templates"][0]["template"]["image_types"][0]
     image_type["cardinality"].update(maximum=4, default_count=4)
-    if problem == "missing":
-        image_type["filename_pattern"] = "{index}_{type_variable}.{ext}"
-    else:
-        image_type["type_variable"] = {"kind": "text", "label": "Code"}
+    image_type["filename_pattern"] = "{index}_{type_variable}.{ext}"
     project = parse_project(data)
     definitions = validate_template(project.templates[0].template)
     assert len(definitions) == 1
     error = definitions[0]
     assert error.code == "invalid_type_variable" and error.location.image_type_id == "portrait"
     assert "Portrait" in error.message and "portrait" in error.message
-    assert (
-        "add a type_variable definition" if problem == "missing" else "remove its unused definition"
-    ) in error.message
+    assert "add a type_variable definition" in error.message
     assert len([i for i in validate_project(project) if i.code == "invalid_type_variable"]) == 1
     plan = build_plan(project)
     assert len([i for i in plan.issues if i.code == "invalid_type_variable"]) == 1
@@ -303,3 +297,28 @@ def test_advisory_constraints_never_disable_unsafe_path_guards(value):
     )
     assert not entry.lexically_ready
     assert any(i.code in {"invalid_destination", "invalid_naming_pattern"} for i in entry.issues)
+
+
+def test_unused_variable_definition_preserves_controls_values_without_naming_requirement():
+    from isc.core.validation import validate_project
+
+    project = manual_project()
+    entry = project.templates[0]
+    types = tuple(
+        replace(t, filename_pattern="frame-{index}.{ext}") if t.id == "expression" else t
+        for t in entry.template.image_types
+    )
+    project.templates[0] = replace(entry, template=replace(entry.template, image_types=types))
+    assert not validate_template(project.templates[0].template)
+    assert not [
+        i
+        for i in validate_project(project)
+        if i.code in {"invalid_type_variable", "invalid_manual_value"}
+    ]
+    before = deepcopy(project.sets[0].assignments)
+    update_manual_value(project, SlotId("alpha", "expression", 1), "007")
+    assert project.sets[0].assignments == before
+    assert next(
+        e for e in build_plan(project).entries if e.slot == SlotId("alpha", "expression", 1)
+    ).destination_preview.endswith("frame-01.{ext}")
+    assert project_data(parse_project(project_data(project))) == project_data(project)

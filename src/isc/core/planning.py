@@ -75,6 +75,7 @@ class PlanEntry:
     relative_destination: str | None
     destination_preview: str | None
     issues: list[Issue] = field(default_factory=list)
+    set_folder: str | None = None
 
     @property
     def lexically_ready(self) -> bool:
@@ -182,7 +183,7 @@ def build_plan(
                     ):
                         continue  # Retain the single template error; do not cascade per slot.
                     check_filename_pattern(image_type.filename_pattern, field_ids)
-                    if image_type.type_variable is not None:
+                    if "type_variable" in placeholders(image_type.filename_pattern):
                         manual = [
                             v.value
                             for v in instance.manual_values or ()
@@ -224,6 +225,7 @@ def build_plan(
                         folder = render(folder_policy.pattern, folder_values)
                     elif folder_policy.mode != "root":
                         raise PatternError("Unsupported effective folder mode")
+                    entry.set_folder = folder
                     entry.destination_preview = join_relative(
                         folder, image_type.relative_output_path, filename
                     )

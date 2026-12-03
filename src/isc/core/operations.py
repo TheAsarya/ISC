@@ -62,7 +62,7 @@ def _reject(
 
 def create_project(project_id: str, project_name: str, output_root: PathReference) -> Project:
     return Project(
-        5,
+        6,
         project_id,
         project_name,
         [],

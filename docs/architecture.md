@@ -1,15 +1,15 @@
 # Architecture and implemented core boundary
 
 The canonical behaviour is in [requirements](requirements.md); this document records
-the implemented core, Stage 3 services and first desktop workflow. Export execution,
-downloads and the complete/refined desktop workflow remain future work.
+the implemented core, Stage 3 services and first desktop workflow. The single-image browser/export scope is now implemented below; the complete/refined
+Stage 4 desktop workflow remains pending.
 
 ## Boundaries
 
 | Package | Responsibility | Implemented contents (Stages 1–3) |
 | --- | --- | --- |
 | `isc.core` | Project/template models, stable slots, naming, requirements validation, export planning | Typed dataclasses, data codec, semantic issues, editing operations, slots, naming and lexical destination planning |
-| `isc.services` | External I/O and imaging adapters | Schema boundary, atomic project persistence/rebasing, local/managed references, Pillow inspection, bounded thumbnail cache, sample generator and lexical preview CLI; no downloads/export execution |
+| `isc.services` | External I/O and imaging adapters | Schema boundary, atomic project persistence/rebasing, local/managed references, Pillow inspection, bounded thumbnail cache, sample generator and lexical preview CLI; bounded web acquisition and reviewed byte-preserving export/retention |
 | `isc.desktop` | Qt Widgets presentation and user interaction | Project/set navigator, dynamic forms/counts/folders, local file slots, previews, validation, save/open and a two-worker Qt adapter |
 | `isc.schemas` | Packaged structural contracts | Draft 2020-12 JSON Schemas |
 
@@ -42,9 +42,8 @@ data and reject malformed alternatives; they do not simulate future image servic
 ## Data flow and remaining execution boundary
 
 Project persistence retains embedded templates and unresolved references. Core models derive
-slots and a reviewable lexical plan. Services inspect images; executing a validated
-copy plan remains Stage 6. The desktop shows previews, readiness/integrity errors and
-missing sources; export omissions/conflict review remain later. Background
+slots and a reviewable lexical plan. Services inspect images; services execute reviewed byte-preserving copy plans under the Stage 6 amendment. The desktop shows previews, readiness/integrity errors and
+missing sources; export review/omissions/conflicts are described below. Background
 work and bounded thumbnail cache keep the UI responsive. Managed assets are durable
 project data, separate from disposable previews. Shared references and Undo constrain
 cleanup. Export/finalisation must not invalidate an ongoing collection.
@@ -135,7 +134,7 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 
 ## Stage 3 service and desktop APIs
 
-`Project` uses `project_schema_version = 5`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
+`Project` uses `project_schema_version = 6`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
 redundant wrapper; every lookup uses `entry.template.template_id`, and version is read from the
 embedded template too. `TemplateProvenance(source=None, version=None)` is optional
 informational data with no version-match or game-verification semantics. Codec output
@@ -186,10 +185,9 @@ can be refreshed explicitly. Identical-stat changes are not cryptographically de
 export will need fresh verification. Large-set virtualisation and scheduling refinements
 are explicitly Stage 4 work, not claimed by this first grid.
 
-The slot widget accepts exactly one local file URL; multiple local files are rejected
-with an explanation and no assignment. Occupied replace/clear requires confirmation
-until Undo arrives. All assignments use existing core operations and stable IDs.
-Browsers, HTTP downloads, Q-Dir and FastStone have not been integrated or verified.
+Single-image slot drops now use the MIME interpretation and background acquisition path
+below. Bulk assignment and broader Q-Dir/FastStone compatibility remain outside the delivered
+subset. Replacement still confirms until Stage 4 Undo is implemented.
 
 Pending set-folder input lives in a small desktop-only dictionary keyed by stable set
 ID, retaining raw mode/path values across form rebuilds. Existing core path checks and
@@ -244,7 +242,7 @@ with native overwrite prompts suppressed and explicit Overwrite/Rename/Cancel. P
 still owns atomic publication and rebasing; the active document changes only on success.
 Folder drafts and stale-worker protection retain their existing mechanisms.
 
-Project schema 5 and template content contract 4 replace the prior contracts in place, without
+Project schema 6 and template content contract 4 replace the prior contracts in place, without
 migrations or aliases. Application TOML stays schema 2; dialog folders are QSettings data.
 `{set_name}` is an explicit folder built-in and the new-project default; it validates
 as one component before substitution. Filename semantics do not gain that placeholder.
@@ -280,5 +278,46 @@ initialisation is added. Count-reduction guards/collision planning remain unchan
 
 Stage 6 must treat manual constraint warnings as advisory: entered 15 outside recommended
 1–12 still resolves `frame-15.{ext}` and cannot alone prevent export. Unsafe components,
-traversal and destination collisions remain blockers. This is a future acceptance requirement;
-constraint checks/default-definition checks remain in place; export is still unimplemented.
+traversal and destination collisions remain blockers. The reviewed export service now honours
+this requirement; constraint checks/default-definition checks remain in place.
+
+## Browser import and reviewed byte-preserving export
+
+Stage 3 is accepted. `desktop.drops` interprets actual Qt MIME transports, including Windows
+browser file promises that also masquerade as temporary local URLs. It distinguishes durable
+local references from browser content/source URLs. `services.web_import` performs bounded
+HTTP(S)/data acquisition, content inspection and existing managed-service publication on
+worker threads. It returns detached metadata; the GUI commits only when generation/request/
+assignment still matches. Original assignments survive all failures. `web_origins` records
+multiple supplied names/URLs when identical contents share storage/identity. No browser session
+or credentials are accessed. A rare cancellation/switch after publication may leave verified
+unassigned managed bytes; they are conservatively retained, not blindly deleted.
+
+`core.planning` remains pure lexical naming and now retains `set_folder` for archive placement.
+Unused type_variable definitions no longer impose naming requirements. `services.exporting`
+clones a saved document, freshly inspects sources, derives extension resolutions, hashes byte
+states and prepares scope review including cross-project destination claims. GUI progress/
+review runs around background service calls. The GUI is locked during export; project switches/
+close must wait/cancel rather than abandon an operation. Accepted edits/folder drafts are saved
+before preparation. Initial review itself creates no output files/directories.
+
+Services recheck identity/content state and containment/alias protection, copy2 into sibling
+temporary files and publish new files exclusively or replace differing files explicitly.
+Completed outcomes and archive outcomes are retained across cancellation. Metadata guarantees
+are copy2's practical mode/timestamp behaviour, not ACL/ownership/ADS/resource-fork guarantees.
+The implementation rejects destination links/reparse components and source/project/hardlink
+aliases; it does not claim transactions against malicious cross-process namespace replacement
+between the last checks and OS publication. Network/cloud filesystems require separate testing.
+
+Retention clones/rebinds successful assignments to verified exported/archive references,
+splits shared asset references where policies differ, persists the candidate atomically,
+then removes only specific verified managed sources no longer referenced. Explicitly retained
+asset/original references and skipped/failed/shared assignments protect bytes. Project-save
+failure retains sources and reports incomplete retention. No general orphan-cleanup service
+or processing pipeline is introduced. Existing `original_reference` is reserved for distinct
+original/output lifetimes and is preserved; processing remains inactive.
+
+`desktop.export_dialog` reviews rows/actions/partial scope; the application collision preference
+is persisted in QSettings. New/Save/Close guards, folder drafts and worker freshness remain.
+Stage 4 stays whole/pending; this is the authorised Stage 5 subset alongside Stage 6, pending
+owner review rather than full Stage 5 compatibility acceptance.

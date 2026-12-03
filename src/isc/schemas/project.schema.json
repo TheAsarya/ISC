@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/project.schema.json",
-  "title": "ISC project v5",
+  "title": "ISC project v6",
   "type": "object",
   "properties": {
     "project_schema_version": {
-      "const": 5
+      "const": 6
     },
     "project_id": {
       "type": "string",
@@ -670,6 +670,107 @@
           "provenance_url": {
             "type": "string",
             "format": "uri"
+          },
+          "web_original": {
+            "type": "boolean"
+          },
+          "original_reference": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "local"
+                  },
+                  "base": {
+                    "enum": [
+                      "project",
+                      "absolute"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "base",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "managed"
+                  },
+                  "base": {
+                    "const": "project"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "base",
+                  "path",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "exported"
+                  },
+                  "base": {
+                    "enum": [
+                      "project",
+                      "absolute"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "base",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "web_origins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "original_name": {
+                  "type": "string"
+                },
+                "source_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "required": [
+                "original_name"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -850,6 +951,14 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "web_original_retention": {
+                "enum": [
+                  "inherit",
+                  "keep",
+                  "archive",
+                  "discard"
+                ]
               }
             },
             "required": [],
@@ -900,6 +1009,13 @@
         ],
         "additionalProperties": false
       }
+    },
+    "web_original_retention": {
+      "enum": [
+        "keep",
+        "archive",
+        "discard"
+      ]
     }
   },
   "required": [
@@ -909,7 +1025,8 @@
     "templates",
     "output",
     "assets",
-    "sets"
+    "sets",
+    "web_original_retention"
   ],
   "additionalProperties": false
 }

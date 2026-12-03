@@ -1,5 +1,5 @@
 {
-  "project_schema_version": 5,
+  "project_schema_version": 6,
   "project_id": "bg2ee-lyra",
   "project_name": "BGII Enhanced Edition - Lyra portrait study",
   "templates": [
@@ -146,5 +146,6 @@
       "overrides": {},
       "display_name": "Lyra EE portraits"
     }
-  ]
+  ],
+  "web_original_retention": "keep"
 }

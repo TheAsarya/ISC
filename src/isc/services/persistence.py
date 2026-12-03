@@ -53,7 +53,12 @@ def rebased_project(project: Project, old_file: Path, new_file: Path) -> Project
     clone = deepcopy(project)
     if old_file.absolute().parent == new_file.absolute().parent:
         return clone
-    if any(asset.reference.kind == "managed" for asset in clone.assets):
+    if any(
+        ref.kind == "managed"
+        for asset in clone.assets
+        for ref in (asset.reference, asset.original_reference)
+        if ref
+    ):
         raise PersistenceError(
             "Save As to another folder is not supported while managed assets are referenced. "
             "Save in the current folder; portable managed-asset relocation is not implemented."
@@ -63,6 +68,13 @@ def rebased_project(project: Project, old_file: Path, new_file: Path) -> Project
             ref = path_reference(reference_path(asset.reference, old_file), new_file)
             clone.assets[index] = replace(
                 asset, reference=replace(asset.reference, base=ref.base, path=ref.path)
+            )
+    for index, asset in enumerate(clone.assets):
+        if asset.original_reference is not None and asset.original_reference.base == "project":
+            ref = path_reference(reference_path(asset.original_reference, old_file), new_file)
+            clone.assets[index] = replace(
+                asset,
+                original_reference=replace(asset.original_reference, base=ref.base, path=ref.path),
             )
     if clone.output.root.base == "project":
         root = path_reference(reference_path(clone.output.root, old_file), new_file)

@@ -1,5 +1,5 @@
 {
-  "project_schema_version": 5,
+  "project_schema_version": 6,
   "project_id": "sillytavern-elara",
   "project_name": "SillyTavern - Elara expressions",
   "templates": [
@@ -220,5 +220,6 @@
       "overrides": {},
       "display_name": "Elara expressions"
     }
-  ]
+  ],
+  "web_original_retention": "keep"
 }

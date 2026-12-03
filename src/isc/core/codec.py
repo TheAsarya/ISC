@@ -94,7 +94,11 @@ def project_from_data(data: dict) -> Project:
     assets = []
     for item in data.pop("assets"):
         item["reference"] = AssetReference(**item["reference"])
+        if "original_reference" in item:
+            item["original_reference"] = AssetReference(**item["original_reference"])
         item["known_metadata"] = KnownMetadata(**item["known_metadata"])
+        if "web_origins" in item:
+            item["web_origins"] = tuple(item["web_origins"])
         assets.append(Asset(**item))
     sets = []
     for item in data.pop("sets"):

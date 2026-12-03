@@ -2,7 +2,7 @@
 
 These are selected Stage 1/2 representations of [agreed requirements](requirements.md).
 They cover structure, pure domain semantics and Stage 3 persistence/image references.
-There is no export execution. Author application and
+Core plans are separate from the reviewed copy-execution service. Author application and
 template files as TOML; parse to JSON-compatible data before applying the packaged
 [schemas](../src/isc/schemas/). Projects are JSON. Objects are closed to unknown
 properties to expose mistakes. Structural/core validation never probes sources;
@@ -12,7 +12,7 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Projects require `project_schema_version = 5` and application settings require
+Projects require `project_schema_version = 6` and application settings require
 `application_schema_version = 2`. Templates are validated by their actual contents,
 not an exact schema-version declaration. Optional `template_schema_version` is a
 positive integer retained as informational authoring metadata; omission remains omitted.
@@ -26,7 +26,7 @@ This changes the prior strict template-number gate only; project/settings gates 
 
 | Scope | Replacement | Current meaning |
 | --- | --- | --- |
-| Project root | `schema_version` → `project_schema_version` | Current project contract: 5 |
+| Project root | `schema_version` → `project_schema_version` | Current project contract: 6 |
 | Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
 | Standalone template / embedded definition | `schema_version` → `template_schema_version` | Optional informational authoring revision; examples declare 4 |
 | Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
@@ -133,7 +133,7 @@ templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
 examples declare informational `template_schema_version = 4`; projects require
-`project_schema_version = 5`. Optional properties, including the template annotation, retain
+`project_schema_version = 6`. Optional properties, including the template annotation, retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -259,8 +259,8 @@ slots. Source names never become identity or generated output names. Reference k
   `assets/sha256/<digest>`; digest identity avoids source-name collisions and enables
   project-local byte deduplication. Stage 3 imports verify existing bytes before reuse;
   structural validation alone still validates only digest shape. Managed files are not thumbnails/cache.
-- `exported`: reserved for explicit future finalisation rebinding to verified outputs,
-  with project or absolute base. Stage 1 performs no rebinding or deletion.
+- `exported`: used by explicit successful export retention rebinding to verified outputs,
+  with project or absolute base. Current per-export retention is described below.
 
 Core editing APIs require explicit stable IDs; desktop/service-created records use UUIDs.
 Digest verification is a Stage 3 managed-storage service responsibility.
@@ -287,7 +287,7 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-The Stage 3 architecture refinement adopts project schema 5 with required display
+The Stage 3 architecture refinement adopts project schema 6 with required display
 names and embedded template entries. Current embedded templates, source paths, IDs,
 optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
@@ -347,7 +347,7 @@ conversion or output-format activation is introduced.
 
 ## Final Stage 3 identifier and description contract
 
-Project schema 5 and the current template content contract replace previous property
+Project schema 6 and the current template content contract replace previous property
 representations directly; application settings TOML remains schema 2. Template schema
 revision 4 is an informational authoring annotation, optional and never an admission gate.
 Only current property names/definitions are supported; no aliases or legacy readers exist.
@@ -356,9 +356,9 @@ Only current property names/definitions are supported; no aliases or legacy read
 an optional `[image_types.type_variable]` definition. That definition adds an editable
 per-slot identifier substituted by `{type_variable}`. Both placeholders may coexist,
 for example `frame-{index}-{type_variable}.{ext}`. There is no exclusive selector.
-A placeholder without its definition, or a definition unused by its own filename pattern,
-is one contextual template-definition error: add/remove the definition or use/remove the
-placeholder as indicated. The planner retains that error without per-slot cascades.
+A placeholder without its definition is one contextual template-definition error.
+Unused definitions are allowed: their values/controls/defaults remain, but planning needs
+a usable value only when the placeholder is used. The planner retains that error without per-slot cascades.
 The ordinary field IDs and `{ext}` remain usable in filenames. `set_name` is a folder
 built-in only; variable/index substitutions are filename-only. Reserved IDs avoid ambiguity.
 
@@ -464,7 +464,7 @@ by incrementing, renaming or appending counters. The synthetic optional Badge de
 `default = "01"`; the Wesnoth frame recipe intentionally omits defaults to require distinct
 researched 1/2/3 values rather than accidentally initialise all frames alike.
 
-This extends the current content contract in place. Project schema remains 4; application
+This extends the current content contract in place. Project schema is 6; application
 settings remain 2. Template schema revision 4 remains optional informational metadata, not
 an acceptance gate. Both standalone and embedded definitions share the updated schema/model.
 No alternate representations, migrations or aliases exist.
@@ -478,10 +478,10 @@ unsafe-path and destination-collision safeguards, and must not conflate advisory
 feedback with those blockers. This requirement concerns entered values; template default
 definitions must still pass their existing checks.
 
-Export is not implemented here. Current planning preserves representable substitutions
+Current planning and reviewed export preserve representable substitutions
 with advisory `manual_constraint` warnings and does not treat them alone as lexical blockers.
 Missing/unusable substitutions, unsafe destinations and collisions remain separate concerns.
-Stage 6 must retain this distinction; defaults still pass strict definition checks.
+Stage 6 retains this distinction; defaults still pass strict definition checks.
 
 ## Image-type descriptions
 
@@ -493,3 +493,67 @@ wrapped, multiline, keyboard-accessible, selectable/copyable presentation. Text 
 while assigning/inspecting images. Omitted descriptions add no empty box. Naming/variable
 help remains on the existing per-card buttons beside Browse/Clear; it is separate from the
 shared type description. Declaration order and stable internal slot indices are unchanged.
+
+## Project 6: web originals and export
+
+Project root requires `web_original_retention = "keep" | "archive" | "discard"` (JSON string).
+New projects use keep. `sets[].overrides.web_original_retention` optionally accepts those
+values or `"inherit"`; omission also inherits. No retention preference belongs in templates.
+No project-close cleanup policy is introduced. Project schema is 6, application schema stays 2,
+and template annotations remain optional/informational. All current examples are replaced.
+
+An imported managed web asset has `web_original: true`, its existing original_name/reference/
+known_metadata/provenance_url, and optional `web_origins` array. Each origin has original_name
+and optional source_url (informational URI). Deduplication shares `assets/sha256/<digest>`
+bytes while retaining available source names/URLs. `original_reference` optionally uses the
+same AssetReference shape, reserving a distinct original/output link for future processing;
+no processing or automatic URL recovery is implemented. Local originals do not gain web
+retention behaviour. Plain managed API imports are not automatically treated as web originals.
+
+After successful export, keep leaves managed references unchanged. Archive copies encoded
+bytes under `<set folder>/_originals/<sha256>.<actual extension>`; shared-root sets use
+`<output root>/_originals`. Same verified content/path is reused; an occupied different archive
+name gets a collision-safe UUID variant included in review. Game-required output filenames
+are never adjusted. Discard rebinds each successful assignment to its verified normal output,
+which serves as its retained original for this byte-preserving stage, avoiding a second copy.
+Archive rebinds to its verified archive. New asset IDs split references if other assignments
+need different retention. Preserve original names, provenance and known metadata.
+
+Only after replacement verification and successful atomic project save may the specifically
+superseded managed source be removed. Remaining assignments or retained asset/original_reference
+records protect it; every set's policy is honoured. Save failure leaves managed bytes and old
+project references intact. Failure/cancellation/omission/choice-skips keep working originals.
+Verified identical outputs count as success. Missing exported/archive sources remain valid
+saved references with assignments/metadata; inspection derives missing state on reopen.
+There is no general orphan purge. Cross-folder Save As remains unsupported with managed
+references (including original_reference), until relocation is implemented.
+
+Export review uses current filename/folder rules, fresh decoding and full-byte states rather
+than preview caches. Recommendations (dimensions/transparency, representable constraints) are
+warnings without override requirements. Only unavailable sources, unresolved used substitutions,
+unsafe destinations/aliases, unresolved claims and write failures block affected entries.
+Unused fields/definitions and unrelated sets do not blanket-block selected export. Choose one
+writer and skip other duplicate claims explicitly. Review/skip/replace is an application
+preference in QSettings `export/collision_policy`; its review combo sets the preference for
+future reviews, while this review's row actions are explicit. Authored application TOML keeps
+its collision-policy contract; automatic preference-file discovery is not added here.
+
+Explicit partial export reports every written, identical, skipped, omitted, failed or cancelled
+entry, plus archive and retention results. It is complete only when all reviewed entries succeed
+and retention has no failure. Cancellation is checked between files, during transfer chunks and
+before publication; a running OS copy/read may finish before cancellation is observed.
+HTTP connect/read timeout is 5 seconds and browser imports are capped at 64 MiB. No session,
+cookie or credential integration; unsupported/ambiguous/page/inaccessible drops explain failure.
+Native Windows browser file promises must not be stored as temporary local references.
+If only decoded pixels exist and no encoded source is available, retain a PNG working original
+with an explicit unavailable-original-encoding note; never imply recovery of unknown bytes.
+
+Destination execution rejects traversal, Windows-invalid components, destination links/reparse
+points, managed-storage destinations and source/project aliases including hardlinks. Temporary
+copies and immediate state rechecks protect existing files from copy failures/concurrent changes
+observed before publication. This is not a filesystem-wide transaction or an adversarial race
+proof. Tested local filesystem guarantees/limitations are in the verification record.
+
+A slot rebound to its own exact exported destination can verify and skip that identical file
+on re-export. This authorises no write to a source: changed state aborts, and local-source,
+project, hardlink and other protected-reference alias checks remain in force.

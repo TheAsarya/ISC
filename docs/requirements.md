@@ -51,10 +51,10 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Projects require `project_schema_version = 5` and settings require
+**REQ-CFG-08** Projects require `project_schema_version = 6` and settings require
 `application_schema_version = 2`. Templates are validated by contents, not by an exact
 `template_schema_version` match. This optional positive-integer annotation is preserved,
-including omission; examples conventionally declare 3. It never selects a reader or
+including omission; examples conventionally declare 4. It never selects a reader or
 bypasses structural/semantic checks, for standalone or embedded definitions.
 Project template entries contain `template` plus optional provenance only. Derive ID
 and rule revision from the embedded `template_id`/`template_version`; optional provenance
@@ -124,7 +124,7 @@ cache must not be the only dependable storage for saved browser assignments.
 **REQ-ASSET-04** Cleanup never deletes external user files. Managed cleanup must
 account for shared references and Undo. Optional per-set finalisation can rebind to
 verified exported copies and remove redundant managed sources; ongoing use must not
-depend on finalisation or on project closure. Cleanup/finalisation are deferred.
+depend on finalisation or on project closure. General cleanup/finalisation beyond the current per-export web-retention workflow remains deferred.
 
 ## Export and conflicts
 
@@ -193,9 +193,9 @@ large collections and preserve assignment identities across view changes.
 template registration, add/switch sets, naming/count/folder controls, graphical slots,
 single local file browse/drop, background previews/validation, save/reopen and missing
 source placeholders. Confirm occupied replacement/clear until Stage 4 Undo exists.
-Reject multiple-file drops without ambiguous assignment. Keep export explicitly
-unavailable. Stage 4 completes/refines editing; Stage 5 integrates downloads and verifies
-external source compatibility. This amendment changes scope, not stage numbering.
+Reject multiple-file drops without ambiguous assignment. Browser import and export are now
+delivered by REQ-UI-08 and the execution-order amendment below. Stage 4 completes/refines
+editing; broader Stage 5 verifies external source compatibility. Stage numbering is unchanged.
 
 **REQ-UI-05** The Stage 3 architecture refinement prioritises image previews: collapsed
 project/set settings, compact toolbar/navigation, no large in-window application heading,
@@ -251,7 +251,7 @@ schema revision annotation remains optional/informational.
 
 **REQ-CORE-05** `{index}` retains sequential numbering independently of an optional
 labelled text/integer `type_variable` definition. Both placeholders may occur in one
-filename; a definition must be used by that type, and its placeholder requires a definition.
+filename; its placeholder requires a definition, while unused definitions are allowed.
 Apply existing field constraints. Store values by stable slot identity separately from assignments;
 never fabricate sequential values. Optional literal defaults apply independently to initial
 and newly added slots only; omitted defaults leave slots unfilled. Never refill existing,
@@ -305,11 +305,60 @@ Windows component/traversal and collision safeguards. This task records the requ
 no export implementation or changes to advisory validation/current preview behaviour.
 
 **REQ-CFG-14** `{index}` and optional defined `{type_variable}` are independent filename
-placeholders and may coexist. Definitions are required exactly when referenced. Missing/
-unused definitions produce one contextual error naming the type and correction; do not
-cascade unknown-placeholder or per-slot missing-value errors for that same definition.
+placeholders and may coexist. A referenced placeholder requires its definition; an unused
+definition is allowed and keeps its controls/values/defaults. A usable value is needed only
+when referenced. Missing definitions produce one contextual error naming type/correction,
+without cascades.
 
 **REQ-UI-07** Image types accept optional informational `description`. Display a shared
 expandable wrapped multiline selectable/copyable information box near the type's preview
 group, available during assignment/inspection. Avoid repeating long text for each slot;
 omission produces no empty box. Description content never affects validation/readiness.
+
+## Accepted browser-import / export scope amendment
+
+**REQ-DESIGN-01** Require configuration/blocking checks only for correct interpretation or
+safe operation; prefer inferred behaviour over redundant settings. Support manual authoring,
+incomplete work and unconventional values. Use advisory feedback where operation remains
+possible and document the concrete reason for restrictions that block it.
+
+**REQ-UI-08** Accept one browser image via supplied encoded content, Windows file promise,
+image data or remote source URL. Prefer its image source/content to a surrounding webpage.
+Reject ambiguous multiple items. Local paths remain references. Acquire/inspect in background
+with progress/cancellation, preserve old assignments on failure and discard stale results.
+No credential/session integration. Record actual browser/version/payload evidence separately.
+
+**REQ-EXP-06** Review selected-set or project scope with fresh source inspection/byte states,
+showing every source/destination, warnings, conflicts and omissions before writes. Do not
+blanket-block on unrelated sets or unused fields/variables. Dimension/transparency and
+representable identifier constraints are advisory. Missing/unreadable sources, unresolved
+needed substitutions, unsafe paths/aliases, unresolved claims and write failures block only
+affected operations. Explicitly review partial exports and report written/identical/skipped/
+omitted/failed/cancelled entries; never call partial results complete.
+
+**REQ-EXP-07** Copy complete encoded files without conversion/renaming sources. Recheck source
+and destination state before safe temporary-file publication. Skip identical bytes; differing
+existing outputs use application review/skip/explicit replacement preferences. Duplicate
+claims need one explicitly chosen writer even for identical sources. Verify actual containment
+and protect local sources, project files and managed storage, including aliases/links. Cancel
+between files, preserving accurate completed work and prior destinations on copy failure.
+
+**REQ-ASSET-05** Project web-original retention is keep/archive/discard; per-set override
+may also inherit. Default keep. Apply only to managed web originals, per successful assignment
+(including verified identical outputs), not project completion. Archive under the set's
+`_originals`, or output-root `_originals` for root policy, with collision-safe names. In this
+byte-preserving stage an exported copy can serve as the retained original; avoid unnecessary
+duplicate archive copies for shared content. Preserve room for distinct originals/processed
+outputs without implementing processing.
+
+**REQ-ASSET-06** Before managed removal, verify the exported/archive replacement, persist
+new references successfully, and ensure no assignment/retained asset reference or affected
+set policy still needs the source. Save failure retains working originals and reports
+incomplete retention. Failed/skipped/omitted/cancelled assignments retain sources. Never
+remove local user files; no general orphan cleanup. Missing exports/archives preserve
+references, assignments/metadata and appear missing on reopen.
+
+This amendment accepts Stage 3 at `0f8b49c`, brings the single-image browser part of Stage 5
+forward with Stage 6, leaves Stage 4 whole/pending, and does not complete broader Stage 5.
+It supersedes the earlier deferral of per-export retention and unused-definition rejection;
+Undo/general orphan cleanup/processing and broader external-app/bulk work remain deferred.

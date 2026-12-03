@@ -1,5 +1,5 @@
 {
-  "project_schema_version": 5,
+  "project_schema_version": 6,
   "project_id": "wesnoth-spearman-study",
   "project_name": "Wesnoth - Spearman javelin study",
   "templates": [
@@ -177,5 +177,6 @@
         }
       ]
     }
-  ]
+  ],
+  "web_original_retention": "keep"
 }

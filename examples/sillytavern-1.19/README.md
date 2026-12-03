@@ -66,7 +66,7 @@ Save a personal copy outside `examples/`. All initial assets/assignments are emp
 format is preserve and processing is inactive. Metadata stays
 `illustrative-unverified` because source review is not an end-to-end target-app test.
 
-Projects use `project_schema_version = 5`: display names are separate from template fields, and template
+Projects use `project_schema_version = 6`: display names are separate from template fields, and template
 entries contain embedded templates plus optional informational provenance. Expand **Set settings**
 for filename fields/counts, use the small Browse/Clear icons on each slot, and use
 **View → Set details** for IDs. Project settings also start collapsed.
@@ -79,3 +79,10 @@ See the [final ISC naming map](../../docs/configuration.md#final-naming-map) for
 not a loading requirement. Omit it or use another positive integer without changing
 content validation. Standalone and saved embedded definitions preserve that value/omission;
 actual invalid definitions still fail. Project/application schema gates are unchanged.
+
+The current browser-import/export scope can prepare a fresh-source review from File →
+Export selected set / Export project. Save a personal copy first. Outputs preserve actual
+encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply conversion.
+Review omissions/conflicts explicitly. Project/set web-original retention is described in
+[the configuration contract](../../docs/configuration.md); original files are never renamed. See the
+[inspection walkthrough](../../docs/verification/browser-export.md) for actual evidence and limits.

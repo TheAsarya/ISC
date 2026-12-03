@@ -12,6 +12,7 @@ class SlotCard(QFrame):
     browse_requested = Signal(object)
     clear_requested = Signal(object)
     file_dropped = Signal(object, object)
+    web_dropped = Signal(object, object)
     drop_rejected = Signal(str)
 
     def __init__(self, slot: SlotId, label: str, context: str, parent=None, *, description=None):
@@ -102,19 +103,30 @@ class SlotCard(QFrame):
 
     def dragEnterEvent(self, event):
         mime = event.mimeData()
-        if mime.hasUrls() and all(url.isLocalFile() for url in mime.urls()):
+        if (
+            mime.hasUrls()
+            or mime.hasImage()
+            or mime.hasHtml()
+            or mime.hasText()
+            or any(fmt.startswith("image/") for fmt in mime.formats())
+        ):
             event.acceptProposedAction()
         else:
             event.ignore()
 
     def dropEvent(self, event):
-        urls = event.mimeData().urls()
-        if len(urls) != 1 or not urls[0].isLocalFile():
-            self.drop_rejected.emit(
-                "Drop exactly one local file onto a slot. "
-                "Bulk and browser drops are not implemented."
-            )
+        from isc.desktop.drops import interpret_drop
+        from isc.services.assets import AssetError
+
+        self.last_drop_formats = tuple(event.mimeData().formats())
+        try:
+            source = interpret_drop(event.mimeData())
+        except (AssetError, ValueError) as error:
+            self.drop_rejected.emit(str(error))
             event.ignore()
             return
-        self.file_dropped.emit(self.slot, Path(urls[0].toLocalFile()))
+        if isinstance(source, Path):
+            self.file_dropped.emit(self.slot, source)
+        else:
+            self.web_dropped.emit(self.slot, source)
         event.acceptProposedAction()

@@ -213,3 +213,44 @@ per active type avoids repeating long text on every frame. Reuse plain wrapped s
 copyable help; no empty boxes or readiness effects. Existing per-card naming/variable
 information buttons remain. Wesnoth 2.1.0 demonstrates the shared practical description.
 Stage 3 remains pending owner inspection; Stage 4 is not started.
+
+## Browser-import → named-export execution-order amendment
+
+**DEC-032 — agreed/selected, 2026-12-03:** Owner accepts Stage 3 at `0f8b49c`. Bring Stage 5's
+single-image browser-import subset forward alongside Stage 6 while retaining numbering and
+leaving Stage 4 whole/pending. Broader Stage 5 compatibility/bulk work is not complete.
+Delivered scope remains pending owner review after checks; no processing/conversion/Undo.
+Supersede DEC-031's unused-definition rejection: optional unused variables retain controls,
+values/defaults but impose a usable-value requirement only where their placeholder is used.
+Adopt REQ-DESIGN-01 in canonical guidance: only necessary interpretation/safety restrictions
+block; prefer inference and support authored/incomplete/unconventional work with advice.
+
+Use existing managed SHA-256 storage for inspected browser bytes/downloads. Native Windows
+file promises can also present temporary local URLs; interpret their supplied content/source
+as managed imports rather than permanent path references. Preserve local file reference-only
+behaviour, exact encoded bytes, available names/URLs in informational web_origins, and old
+assignments until a fresh background result commits. HTTP(S)/data acquisition is bounded
+and cancellable, with no browser session/authentication integration.
+
+Project schema 6 requires web_original_retention (keep/archive/discard; new default keep),
+with per-set overrides also allowing inherit. Template content annotations remain optional
+and informational at example revision 4; application settings contract remains 2. Assets
+optionally identify managed web origin, origin-name/URL records and distinct original_reference
+for future processing. No aliases, old formats or migrations. Current fixtures replaced.
+
+Fresh-service export review covers selected scope while retaining cross-project claims.
+Advisory dimensions/transparency/manual constraints do not block usable filenames. Identical
+bytes skip without rewriting; differing destinations obey review/skip/explicit replacement.
+Duplicate claims need one writer. Explicit partial reports every entry and archive action.
+Copy2 sibling temporaries, exclusive new-file publication or explicit replace, immediate
+source/target/link/containment/alias rechecks protect against tested failures. Practical
+mode/timestamp preservation is recorded, not ACL/ADS/network-volume guarantees. No global
+transaction against malicious last-instant namespace races is claimed.
+
+Retain originals per successful assignment, including identical output. Keep preserves managed
+storage; archive uses set-folder _originals/hash.extension with collision-safe review names;
+discard rebinds to the verified normal byte copy. Save references atomically before specific
+managed removal; shared/retained references and each set policy protect needed bytes. Save
+failure keeps originals. Missing outputs/archives retain metadata/assignments on reopen.
+No local source deletion or general orphan cleanup. A rare stale/cancelled import after
+publication may conservatively leave unassigned managed bytes rather than risk shared data.

@@ -1,6 +1,7 @@
 """First usable desktop workflow; domain rules stay in core and I/O in services."""
 
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPalette, QPixm
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QDialog,
     QFileDialog,
     QFormLayout,
     QGridLayout,
@@ -22,6 +24,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -49,15 +52,18 @@ from isc.core.operations import (
 from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
 from isc.core.slots import effective_count, generate_slots
+from isc.desktop.export_dialog import ExportReviewDialog
 from isc.desktop.preferences import DialogDirectories
 from isc.desktop.slots import SlotCard
-from isc.desktop.workers import InspectionTask
+from isc.desktop.workers import BackgroundTask, InspectionTask
 from isc.services.assets import assign_local_image
 from isc.services.contracts import describe_validation_error, load_document
+from isc.services.exporting import execute_export, prepare_export
 from isc.services.imaging import Inspection, image_issues, source_signature
 from isc.services.persistence import ProjectDocument, load_project, reference_path, save_project
 from isc.services.projects import parse_template
 from isc.services.thumbnails import PreviewCache
+from isc.services.web_import import prepare_web_import
 
 STYLE = """
 QWidget { color: #17243b; }
@@ -111,6 +117,9 @@ class MainWindow(QMainWindow):
         self._request_serial = 0
         self._requests = {}
         self._jobs = {}
+        self._background_jobs = {}
+        self._exclusive_operation = False
+        self._web_requests = {}
         self.inspections: dict[str, Inspection] = {}
         self.cache = PreviewCache()
         self.thread_pool = QThreadPool(self)
@@ -222,6 +231,15 @@ class MainWindow(QMainWindow):
         self.folder_pattern = QLineEdit()
         self.folder_pattern.textChanged.connect(self._default_folder_changed)
         self.project_form.addRow("Folder pattern", self.folder_pattern)
+        self.retention = QComboBox()
+        for label, value in [
+            ("Keep web originals in project", "keep"),
+            ("Archive web originals with exports", "archive"),
+            ("Discard working web originals after successful export", "discard"),
+        ]:
+            self.retention.addItem(label, value)
+        self.retention.currentIndexChanged.connect(self._retention_changed)
+        self.project_form.addRow("Web-original retention", self.retention)
         settings_row = QHBoxLayout()
         self.project_toggle = QToolButton()
         self.project_toggle.setText("Project settings")
@@ -286,6 +304,8 @@ class MainWindow(QMainWindow):
             ("Load template…", self.template_dialog, None),
             ("Add set…", self.add_set_dialog, None),
             ("Refresh sources", self.refresh_sources, None),
+            ("Export selected set…", lambda: self.export_dialog(selected=True), None),
+            ("Export project…", lambda: self.export_dialog(selected=False), None),
         ]
         self.actions_by_name = {}
         for text, callback, shortcut in definitions:
@@ -324,8 +344,7 @@ class MainWindow(QMainWindow):
         name = self.document.project.project_name if self.document else "Welcome"
         self.setWindowTitle(f"{'* ' if self.dirty else ''}{name} — Image Set Creator")
         self.statusBar().showMessage(
-            f"{'Unsaved changes' if self.dirty else 'Saved'} · Export unavailable · "
-            f"{self.document.path}"
+            f"{'Unsaved changes' if self.dirty else 'Saved'} · {self.document.path}"
             if self.document
             else "Create or open a project to begin"
         )
@@ -340,6 +359,12 @@ class MainWindow(QMainWindow):
         self.update_feedback()
 
     def _maybe_save(self) -> bool:
+        if self._exclusive_operation:
+            self._message(
+                "An export operation is running. Cancel it or wait for its result "
+                "before switching/closing."
+            )
+            return False
         if not self.dirty:
             return True
         answer = QMessageBox.question(
@@ -357,6 +382,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         if self._maybe_save():
             self.source_timer.stop()
+            for task, _ in list(self._background_jobs.values()):
+                task.cancel.set()
             self._generation += 1
             self.thread_pool.clear()
             self.thread_pool.waitForDone()
@@ -456,6 +483,9 @@ class MainWindow(QMainWindow):
             return False
 
     def set_document(self, document: ProjectDocument):
+        for task, _ in list(self._background_jobs.values()):
+            task.cancel.set()
+        self._web_requests.clear()
         self._generation += 1
         self._requests.clear()
         self.inspections.clear()
@@ -467,6 +497,9 @@ class MainWindow(QMainWindow):
         self.set_toggle.setChecked(False)
         self._building = True
         self.project_name.setText(document.project.project_name)
+        self.retention.setCurrentIndex(
+            self.retention.findData(document.project.web_original_retention)
+        )
         self.output_root.setText(document.project.output.root.path)
         policy = document.project.output.default_set_folder
         self.default_folder.setCurrentIndex(self.default_folder.findData(policy.mode))
@@ -488,6 +521,8 @@ class MainWindow(QMainWindow):
         return self.save_to(Path(path)) if path else False
 
     def save_to(self, path: Path) -> bool:
+        if self._exclusive_operation:
+            return False
         if not self.document:
             return False
         try:
@@ -777,6 +812,21 @@ class MainWindow(QMainWindow):
             folder.currentIndexChanged.connect(self._set_folder_changed)
             self.set_folder_path.textChanged.connect(self._remember_folder_draft)
             self.set_folder_path.editingFinished.connect(self._set_folder_changed)
+            retention = QComboBox()
+            for label, value in [
+                ("Inherit project policy", "inherit"),
+                ("Keep in project", "keep"),
+                ("Archive with exports", "archive"),
+                ("Discard after successful export", "discard"),
+            ]:
+                retention.addItem(label, value)
+            retention.setCurrentIndex(
+                retention.findData(instance.overrides.get("web_original_retention", "inherit"))
+            )
+            retention.currentIndexChanged.connect(
+                lambda _: self._set_retention_changed(retention.currentData())
+            )
+            self.set_form.addRow("Web-original retention", retention)
             self.set_form.addRow("Set output folder", folder)
             self.set_form.addRow("Custom subfolder", self.set_folder_path)
             self.set_folder_feedback = QLabel(self._folder_draft_problem(instance.id, draft) or "")
@@ -871,6 +921,7 @@ class MainWindow(QMainWindow):
                     card.browse_requested.connect(self._browse_slot)
                     card.clear_requested.connect(self._clear_slot)
                     card.file_dropped.connect(self._assign_path)
+                    card.web_dropped.connect(self._import_web)
                     card.drop_rejected.connect(self._message)
                     self.grid.addWidget(card, row, column)
                     column += 1
@@ -1047,6 +1098,176 @@ class MainWindow(QMainWindow):
             )
             self._changed()
 
+    def _retention_changed(self):
+        if self.document and not self._building:
+            self.document.project.web_original_retention = self.retention.currentData()
+            self._changed()
+
+    def _set_retention_changed(self, value):
+        instance, _ = self._selected()
+        if instance and not self._building:
+            instance.overrides["web_original_retention"] = value
+            self._changed()
+
+    def _run_service(self, title, operation, done):
+        task = BackgroundTask(operation)
+        token = uuid.uuid4().hex
+        dialog = QProgressDialog(title, "Cancel", 0, 100, self)
+        dialog.setWindowTitle(title)
+        dialog.setMinimumDuration(0)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        dialog.canceled.connect(task.cancel.set)
+        task.signals.progress.connect(dialog.setValue)
+        task.signals.progress.connect(lambda _, message: dialog.setLabelText(message))
+        self._background_jobs[token] = (task, dialog)
+
+        def completed(value, error):
+            self._background_jobs.pop(token, None)
+            dialog.close()
+            done(value, error)
+
+        task.signals.completed.connect(completed)
+        self.thread_pool.start(task)
+        return task
+
+    def _import_web(self, slot, source):
+        if (
+            not self.document
+            or self._exclusive_operation
+            or not self._confirm_slot(slot, "Replace")
+        ):
+            return
+        generation = self._generation
+        original = self._assignment(slot)
+        request = uuid.uuid4().hex
+        self._web_requests[slot] = request
+        project, path = deepcopy(self.document.project), self.document.path
+
+        def complete(result, error):
+            if (
+                self._generation != generation
+                or self._web_requests.get(slot) != request
+                or self._assignment(slot) != original
+            ):
+                return
+            self._web_requests.pop(slot, None)
+            if error is not None:
+                self._message(str(error))
+                return
+            candidate = deepcopy(self.document.project)
+            asset = next(
+                (a for a in candidate.assets if a.reference == result.asset.reference), result.asset
+            )
+            if not any(a.id == asset.id for a in candidate.assets):
+                candidate.assets.append(asset)
+            else:
+                origins = list(asset.web_origins or ())
+                for origin in result.asset.web_origins or ():
+                    if origin not in origins:
+                        origins.append(origin)
+                updated = replace(
+                    asset,
+                    web_original=True,
+                    web_origins=tuple(origins),
+                    known_metadata=result.asset.known_metadata,
+                )
+                candidate.assets[candidate.assets.index(asset)] = updated
+                asset = updated
+            accepted = assign_asset(candidate, slot, asset.id)
+            if not accepted.accepted:
+                self._message("Import finished but slot changed; previous assignment retained")
+                return
+            self.document.project = candidate
+            self._changed()
+            self.refresh_sources()
+            if result.note:
+                self._message(result.note)
+
+        self._run_service(
+            "Import browser image",
+            lambda cancel, progress: prepare_web_import(project, path, source, cancel, progress),
+            complete,
+        )
+
+    def export_dialog(self, *, selected=False):
+        if not self.document or self._exclusive_operation:
+            return
+        if self._background_jobs:
+            self._message("Wait for or cancel outstanding imports before export review")
+            return
+        # All folder drafts must be accepted and the current project durable before export.
+        if not self.save():
+            return
+        scope = {self.selected_set_id} if selected and self.selected_set_id else None
+        if selected and scope is None:
+            self._message("Select a set first")
+            return
+        self._exclusive_operation = True
+        self.source_timer.stop()
+        self._generation += 1
+        self._requests.clear()
+        self.centralWidget().setEnabled(False)
+        for action in self.actions_by_name.values():
+            action.setEnabled(False)
+        snapshot = ProjectDocument(deepcopy(self.document.project), self.document.path)
+
+        def finish():
+            self._exclusive_operation = False
+            self.centralWidget().setEnabled(True)
+            self._update_title()
+            self.source_timer.start()
+
+        def reviewed(review, error):
+            if error is not None:
+                finish()
+                self._message(str(error))
+                return
+            settings = self.dialog_directories.settings
+            policy = settings.value("export/collision_policy", "review")
+            dialog = ExportReviewDialog(review, policy, self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                finish()
+                return
+            settings.setValue("export/collision_policy", dialog.policy.currentData())
+
+            def exported(result, error):
+                finish()
+                if error is not None:
+                    self._message(str(error))
+                    return
+                self.set_document(result.document)
+                self._export_result = result
+                report = (
+                    result.summary()
+                    + "\n"
+                    + "\n".join(
+                        f"{o.key}: {o.status} — {o.destination} {o.message}"
+                        for o in result.outcomes
+                    )
+                )
+                report += "\n" + "\n".join(result.retention_errors)
+                self._message(report)
+
+            decisions, partial = dialog.decisions(), dialog.partial.isChecked()
+            self._run_service(
+                "Export original bytes",
+                lambda cancel, progress: execute_export(
+                    review,
+                    decisions,
+                    partial=partial,
+                    cancel=cancel,
+                    progress=progress,
+                ),
+                exported,
+            )
+
+        self._run_service(
+            "Prepare export review",
+            lambda cancel, progress: prepare_export(snapshot, scope, cancel, progress),
+            reviewed,
+        )
+
     def _assignment(self, slot):
         instance = next((s for s in self.document.project.sets if s.id == slot.set_id), None)
         return (
@@ -1093,6 +1314,7 @@ class MainWindow(QMainWindow):
             return
         try:
             assign_local_image(self.document.project, self.document.path, slot, Path(path))
+            self._web_requests.pop(slot, None)
             self._changed()
             self.refresh_sources()
         except (OSError, ValueError) as error:
@@ -1102,6 +1324,7 @@ class MainWindow(QMainWindow):
         if self._confirm_slot(slot, "Clear"):
             result = assign_asset(self.document.project, slot, None)
             if result.accepted:
+                self._web_requests.pop(slot, None)
                 self._changed()
 
     def refresh_sources(self):

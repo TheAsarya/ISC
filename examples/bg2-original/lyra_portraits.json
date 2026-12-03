@@ -1,5 +1,5 @@
 {
-  "project_schema_version": 5,
+  "project_schema_version": 6,
   "project_id": "bg2-lyra",
   "project_name": "BGII original - Lyra portrait study",
   "templates": [
@@ -125,5 +125,6 @@
       "overrides": {},
       "display_name": "Lyra original portraits"
     }
-  ]
+  ],
+  "web_original_retention": "keep"
 }

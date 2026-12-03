@@ -169,6 +169,9 @@ class Asset:
     reference: AssetReference
     known_metadata: KnownMetadata
     provenance_url: str | None = None
+    web_original: bool | None = None
+    web_origins: tuple[dict, ...] | None = None
+    original_reference: AssetReference | None = None
 
 
 @dataclass(frozen=True, order=True)
@@ -241,3 +244,4 @@ class Project:
     output: OutputSettings
     assets: list[Asset]
     sets: list[SetInstance]
+    web_original_retention: Literal["keep", "archive", "discard"] = "keep"

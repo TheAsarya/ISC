@@ -1,5 +1,5 @@
 {
-  "project_schema_version": 5,
+  "project_schema_version": 6,
   "project_id": "demo-project",
   "project_name": "Synthetic ongoing collection",
   "templates": [
@@ -266,5 +266,6 @@
       "overrides": {},
       "display_name": "Beta study"
     }
-  ]
+  ],
+  "web_original_retention": "keep"
 }

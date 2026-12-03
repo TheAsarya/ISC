@@ -62,7 +62,7 @@ boolean. No examples are downloaded, decoded, exported, or cleaned up in Stage 1
 
 ## Current project and preview workflow
 
-Projects use **project_schema_version 5 only**. All committed projects have required set display names
+Projects use **project_schema_version 6 only**. All committed projects have required set display names
 independent of filename fields; templates are embedded as embedded templates with optional
 informational provenance. Earlier project formats are rejected; there is no migration.
 
@@ -107,3 +107,10 @@ identifier must be cleared (and any assigned image removed) before reducing coun
 Text/integer defaults initialise only new slots; multiple new slots receive the same literal,
 with no incrementing or collision fixes. The existing Wesnoth manual frames deliberately
 omit defaults so the researched sequence is not populated with identical filenames.
+
+The current browser-import/export scope can prepare a fresh-source review from File →
+Export selected set / Export project. Save a personal copy first. Outputs preserve actual
+encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply conversion.
+Review omissions/conflicts explicitly. Project/set web-original retention is described in
+[the configuration contract](../docs/configuration.md); original files are never renamed. See the
+[inspection walkthrough](../docs/verification/browser-export.md) for actual evidence and limits.

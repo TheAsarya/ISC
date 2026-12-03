@@ -202,7 +202,8 @@ Inspect the complete result report for every omission/skip.
 
 Project settings select web-original retention: **keep**, **archive**, or **discard after
 successful export**; sets inherit unless overridden. New projects default to **archive**;
-opening a project preserves its saved policy. Archive
+opening a project preserves its saved policy. An omitted preference uses archive, which
+is written explicitly on the next save. Archive
 uses a separate `_originals` folder; discard rebinds successful assignments to verified
 exported bytes. References are saved before unneeded managed bytes are removed. Failed,
 skipped, omitted or cancelled assignments keep their working sources. Local originals

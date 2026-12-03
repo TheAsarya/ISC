@@ -297,3 +297,27 @@ Final full command: `python -m pytest -q -o faulthandler_timeout=55
 4 warnings in 97.41 seconds**. The skip is unavailable Windows symlink privilege; warnings
 are the existing Qt drag-event deprecations. Ruff lint/format, all 11 example validations
 and diff checks passed. This completed run covers all four export-stage refinements together.
+
+## Default an omitted retention preference
+
+DEC-036 removes web_original_retention from the current schema's required properties.
+The existing archive model default now applies when it is omitted, with no legacy loader,
+version branch or migration. The next save records archive explicitly. Explicit policies
+remain authoritative; invalid supplied values still produce a concise field-specific
+project-open error using the existing structural-error formatter. Failed opens retain the
+current project. No export or managed cleanup happens simply because a project opens.
+
+Focused verification: `python -m pytest -q tests/test_export_review.py tests/test_contracts.py
+tests/test_web_workflow.py tests/test_preview.py --basetemp=.tools/retention-omission
+--maxfail=3`, with runtime extras required and Qt offscreen: **99 passed in 6.99 seconds**.
+The new GUI test opens a project annotated 3 with retention omitted, checks inherited archive,
+saves/reopens and compares all data (only the effective preference is added). A malformed
+explicit policy reports its property/value without a schema dump and preserves the active
+document. Existing explicit-policy, shared-source, save-failure and export-safety cases pass.
+Ruff lint/format passed. Stage 6 remains pending owner review.
+
+Final full run: `python -m pytest -q -o faulthandler_timeout=55
+--basetemp=.tools/retention-omission-full --junitxml=.tools/retention-omission-full.xml
+--maxfail=3`: **408 passed, 1 skipped, 4 warnings in 65.24 seconds**. The skip is the
+unavailable Windows symlink privilege; warnings are existing Qt deprecations. All 11
+current example validations and diff checks passed.

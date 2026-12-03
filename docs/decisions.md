@@ -281,3 +281,11 @@ New projects conventionally annotate 6. Every document uses the same current str
 contract regardless of annotation (including 3/6/999); concrete invalid contents still fail.
 No legacy readers, aliases, alternative schema branches or migrations. Application settings
 remain gated at 2. This changes acceptance of annotations, not supported document shapes.
+
+**DEC-036 — defaultable preference correction, 2026-12-03:** Supersede the required
+web_original_retention property in DEC-032. Omission uses the existing archive model default
+and records it on save; explicit keep/archive/discard remains unchanged. Explicit invalid
+values still receive contextual errors. The same current schema/model handles all documents;
+no version dispatch, migration, alias or old-format branch. Use concise structural error
+formatting for failed project opens and retain the current document. Retention execution
+safeguards and pending owner-review status remain unchanged.

@@ -260,3 +260,9 @@ Combined final checks for all four refinements: 406 passed, one Windows privileg
 four existing Qt deprecation warnings; Ruff, all 11 examples and diff checks passed.
 Project annotation-focused checks passed 73 tests, including Qt open/save and malformed
 current-content errors. Stage 6 remains pending owner review.
+
+DEC-036 corrects an unnecessarily required preference in the same pass: missing retention
+uses archive and saves the effective policy. Existing explicit policies remain unchanged;
+invalid structures show concise property-specific errors. No stage scope/status change.
+Verification: 99 focused tests and full suite 408 passed / one privilege skip / four Qt
+warnings; Ruff, all 11 examples and diff checks passed. See the export verification record.

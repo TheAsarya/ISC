@@ -349,7 +349,9 @@ between files, preserving accurate completed work and prior destinations on copy
 
 **REQ-ASSET-05** Project web-original retention is keep/archive/discard; per-set override
 may also inherit. New projects default to archive; new sets inherit unless overridden.
-Opening existing projects preserves their saved policies. Apply only to managed web originals, per successful assignment
+Opening existing projects preserves their saved policies; an omitted preference uses archive
+and is materialised on save. An explicit invalid value receives concrete feedback.
+Apply only to managed web originals, per successful assignment
 (including verified identical outputs), not project completion. Archive under the set's
 `_originals`, or output-root `_originals` for root policy, with collision-safe names. In this
 byte-preserving stage an exported copy can serve as the retained original; avoid unnecessary

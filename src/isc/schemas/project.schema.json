@@ -1012,6 +1012,7 @@
       }
     },
     "web_original_retention": {
+      "default": "archive",
       "enum": [
         "keep",
         "archive",
@@ -1025,8 +1026,7 @@
     "templates",
     "output",
     "assets",
-    "sets",
-    "web_original_retention"
+    "sets"
   ],
   "additionalProperties": false
 }

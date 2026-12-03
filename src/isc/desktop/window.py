@@ -478,6 +478,9 @@ class MainWindow(QMainWindow):
         try:
             self.set_document(load_project(path))
             return True
+        except ValidationError as error:
+            self._message(f"Could not open project: {describe_validation_error(error)}")
+            return False
         except Exception as error:
             self._message(f"Could not open project: {error}")
             return False

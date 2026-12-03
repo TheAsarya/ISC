@@ -497,8 +497,11 @@ shared type description. Declaration order and stable internal slot indices are 
 
 ## Project 6: web originals and export
 
-Project root requires `web_original_retention = "keep" | "archive" | "discard"` (JSON string).
-New projects use archive. Existing saved values are preserved on load.
+Project root optionally supplies `web_original_retention = "keep" | "archive" | "discard"`
+(JSON string). Omission uses archive, like new projects; the effective value is written on
+the next save. Existing explicit saved values are preserved on load. Invalid supplied values
+are reported rather than silently replaced. This is a default in the current contract,
+not an old-format reader or migration.
 `sets[].overrides.web_original_retention` optionally accepts those
 values or `"inherit"`; omission also inherits. No retention preference belongs in templates.
 No project-close cleanup policy is introduced. Project examples annotate 6, application schema stays 2,

@@ -337,3 +337,7 @@ export enabled; conflict/duplicate-claim/explicit-replacement gates remain indep
 New Project models default to archive; add_set leaves the retention override absent so
 the effective policy inherits. Codecs retain every explicit saved policy; no schema or
 compatibility branch is introduced. Existing save-before-removal safeguards are unchanged.
+The retention preference is optional in the current structural contract; ordinary model
+construction supplies archive when absent, and serialization records the effective value.
+Project-open structural errors use the existing concise property/error formatter, preserving
+the active project on failure instead of displaying the schema-engine dump.

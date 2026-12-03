@@ -1,5 +1,6 @@
 """Review details, real clipboard interaction and new-versus-saved policy defaults."""
 
+import json
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -204,6 +205,59 @@ def test_gui_open_save_preserves_project_annotation(application, document, annot
         assert window.document.project.project_schema_version == annotation
         assert window.save()
         assert project_data(load_project(saved.path).project) == before
+    finally:
+        window.dirty = False
+        window.close()
+
+
+def test_gui_defaults_omitted_retention_without_losing_project_data(application, document):
+    from isc.services.projects import project_data
+
+    data = project_data(document.project)
+    data.pop("web_original_retention")
+    data["project_schema_version"] = 3
+    document.path.write_text(json.dumps(data), encoding="utf-8")
+    window = MainWindow(
+        settings=QSettings(str(document.path.parent / "defaults.ini"), QSettings.Format.IniFormat)
+    )
+    try:
+        assert window.open_path(document.path)
+        assert window.retention.currentData() == "archive"
+        assert all(
+            retention_policy(window.document.project, instance) == "archive"
+            for instance in window.document.project.sets
+        )
+        assert window.save()
+        assert project_data(load_project(document.path).project) == {
+            **data,
+            "web_original_retention": "archive",
+        }
+    finally:
+        window.dirty = False
+        window.close()
+
+
+def test_gui_invalid_preference_reports_property_without_schema_dump(
+    application, document, monkeypatch
+):
+    from isc.services.projects import project_data
+
+    data = project_data(document.project)
+    data["web_original_retention"] = "archvie"
+    broken = document.path.parent / "invalid.json"
+    broken.write_text(json.dumps(data), encoding="utf-8")
+    window = MainWindow(
+        settings=QSettings(str(document.path.parent / "errors.ini"), QSettings.Format.IniFormat)
+    )
+    messages = []
+    monkeypatch.setattr(window, "_message", messages.append)
+    try:
+        assert window.open_path(document.path)
+        current = window.document
+        assert not window.open_path(broken)
+        assert window.document is current
+        assert "web_original_retention" in messages[-1] and "archvie" in messages[-1]
+        assert "Failed validating" not in messages[-1] and "schema[" not in messages[-1]
     finally:
         window.dirty = False
         window.close()

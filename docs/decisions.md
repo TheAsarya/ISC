@@ -273,3 +273,11 @@ and add selected-entry complete copyable absolute path details with wrapping/scr
 including an archive when applicable. Unresolved entries explain the reviewed blocker.
 No schema/format change, migrations, processing or new stage scope. Stage 6 remains
 implemented / pending owner review; Stage 4 and broader Stage 5 scope are unchanged.
+
+**DEC-035 — fourth refinement in DEC-034's pass, 2026-12-03:** Supersede project
+exact-schema-number gating. Like template_schema_version, project_schema_version is an
+optional positive-integer informational annotation, retained unchanged or left omitted.
+New projects conventionally annotate 6. Every document uses the same current structural
+contract regardless of annotation (including 3/6/999); concrete invalid contents still fail.
+No legacy readers, aliases, alternative schema branches or migrations. Application settings
+remain gated at 2. This changes acceptance of annotations, not supported document shapes.

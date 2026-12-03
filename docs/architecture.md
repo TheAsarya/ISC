@@ -134,7 +134,9 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 
 ## Stage 3 service and desktop APIs
 
-`Project` uses `project_schema_version = 6`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
+`Project` uses optional informational `project_schema_version`, `project_id` and `project_name`.
+Creation conventionally annotates 6; decoding retains supplied annotations or omission.
+`TemplateEntry(template, provenance=None)` replaces the former
 redundant wrapper; every lookup uses `entry.template.template_id`, and version is read from the
 embedded template too. `TemplateProvenance(source=None, version=None)` is optional
 informational data with no version-match or game-verification semantics. Codec output
@@ -242,7 +244,7 @@ with native overwrite prompts suppressed and explicit Overwrite/Rename/Cancel. P
 still owns atomic publication and rebasing; the active document changes only on success.
 Folder drafts and stale-worker protection retain their existing mechanisms.
 
-Project schema 6 and template content contract 4 replace the prior contracts in place, without
+The current project/template content contracts replace prior property representations, without
 migrations or aliases. Application TOML stays schema 2; dialog folders are QSettings data.
 `{set_name}` is an explicit folder built-in and the new-project default; it validates
 as one component before substitution. Filename semantics do not gain that placeholder.
@@ -256,8 +258,10 @@ integer in the dataclass and codec, retained without selecting a schema or norma
 to the examples' conventional 4. The same schema is embedded in the project contract;
 loading/saving a project preserves the annotation or its omission. Core template/domain
 validation remains unchanged and independent of that number. This is not a legacy reader
-or alternate-model branch: superseded keys remain unsupported. Project/application version
-gates remain unchanged. `services.contracts.describe_validation_error` presents schema-engine
+or alternate-model branch: superseded keys remain unsupported. Project validation now uses
+the same content-based rule: its optional positive-integer annotation is modelled as None
+when omitted and retained verbatim otherwise. No schema dispatch occurs. Only the application
+settings exact-number gate remains. `services.contracts.describe_validation_error` presents schema-engine
 errors as document locations/problems in template registration and the validation CLI,
 without adding structural validation logic or displaying the internal schema dump.
 

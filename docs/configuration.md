@@ -12,21 +12,22 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Projects require `project_schema_version = 6` and application settings require
-`application_schema_version = 2`. Templates are validated by their actual contents,
-not an exact schema-version declaration. Optional `template_schema_version` is a
-positive integer retained as informational authoring metadata; omission remains omitted.
+Projects and templates are validated by their actual current contents, not exact version
+declarations. Optional `project_schema_version` and `template_schema_version` are positive
+integers retained as informational annotations; omission remains omitted. New projects and
+current project examples conventionally declare 6; this is not an acceptance gate.
+Application settings still require `application_schema_version = 2`.
 Repository examples conventionally declare `4`. A supplied value such as `2` or `999`
 never selects a reader, bypasses validation or triggers rewriting/migration.
 Standalone and embedded templates use the same content rules and preserve annotations.
 There are no aliases, migrations or readers for superseded property representations.
-This changes the prior strict template-number gate only; project/settings gates remain.
+This supersedes both prior project/template exact-number gates; the settings gate remains.
 
 ### Final naming map
 
 | Scope | Replacement | Current meaning |
 | --- | --- | --- |
-| Project root | `schema_version` → `project_schema_version` | Current project contract: 6 |
+| Project root | `schema_version` → `project_schema_version` | Optional informational positive integer; new projects/examples annotate 6 |
 | Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
 | Standalone template / embedded definition | `schema_version` → `template_schema_version` | Optional informational authoring revision; examples declare 4 |
 | Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
@@ -132,8 +133,8 @@ is introduced. BMP/PNG/WebP target-workflow requirements are documented in the g
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
-examples declare informational `template_schema_version = 4`; projects require
-`project_schema_version = 6`. Optional properties, including the template annotation, retain
+examples declare informational `template_schema_version = 4`; project examples annotate
+`project_schema_version = 6`. Optional properties, including both schema annotations, retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -287,7 +288,7 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-The Stage 3 architecture refinement adopts project schema 6 with required display
+The current project content contract includes required display
 names and embedded template entries. Current embedded templates, source paths, IDs,
 optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
@@ -347,7 +348,7 @@ conversion or output-format activation is introduced.
 
 ## Final Stage 3 identifier and description contract
 
-Project schema 6 and the current template content contract replace previous property
+The current project and template content contracts replace previous property
 representations directly; application settings TOML remains schema 2. Template schema
 revision 4 is an informational authoring annotation, optional and never an admission gate.
 Only current property names/definitions are supported; no aliases or legacy readers exist.
@@ -464,7 +465,7 @@ by incrementing, renaming or appending counters. The synthetic optional Badge de
 `default = "01"`; the Wesnoth frame recipe intentionally omits defaults to require distinct
 researched 1/2/3 values rather than accidentally initialise all frames alike.
 
-This extends the current content contract in place. Project schema is 6; application
+This extends the current content contract in place. Project examples annotate 6; application
 settings remain 2. Template schema revision 4 remains optional informational metadata, not
 an acceptance gate. Both standalone and embedded definitions share the updated schema/model.
 No alternate representations, migrations or aliases exist.
@@ -500,7 +501,7 @@ Project root requires `web_original_retention = "keep" | "archive" | "discard"` 
 New projects use archive. Existing saved values are preserved on load.
 `sets[].overrides.web_original_retention` optionally accepts those
 values or `"inherit"`; omission also inherits. No retention preference belongs in templates.
-No project-close cleanup policy is introduced. Project schema is 6, application schema stays 2,
+No project-close cleanup policy is introduced. Project examples annotate 6, application schema stays 2,
 and template annotations remain optional/informational. All current examples are replaced.
 
 An imported managed web asset has `web_original: true`, its existing original_name/reference/
@@ -570,6 +571,6 @@ Review details show full absolute filesystem paths from the prepared review, not
 rendering of naming rules. Read-only text areas wrap/scroll and support normal selection and
 copy shortcuts. Selection changes refresh source, destination, optional archive and status.
 An unresolved destination displays its review blocker rather than a guessed output prefix.
-The representation is unchanged (project schema 6); defaults are creation/UI behaviour,
+The property representation is unchanged; defaults are creation/UI behaviour,
 not migrations or rewriting of stored keep/archive/discard values. Examples demonstrate
 archive with inherited per-set policies.

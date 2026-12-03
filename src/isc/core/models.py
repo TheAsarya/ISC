@@ -237,7 +237,7 @@ class SetInstance:
 
 @dataclass
 class Project:
-    project_schema_version: int
+    project_schema_version: int | None = field(default=None, kw_only=True)
     project_id: str
     project_name: str
     templates: list[TemplateEntry]

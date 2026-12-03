@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/project.schema.json",
-  "title": "ISC project v6",
+  "title": "ISC project current content contract",
   "type": "object",
   "properties": {
     "project_schema_version": {
-      "const": 6
+      "type": "integer",
+      "minimum": 1
     },
     "project_id": {
       "type": "string",
@@ -1019,7 +1020,6 @@
     }
   },
   "required": [
-    "project_schema_version",
     "project_id",
     "project_name",
     "templates",

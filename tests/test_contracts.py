@@ -89,7 +89,7 @@ def test_ambiguous_or_nonrelative_set_folders_rejected(project, folder):
 @pytest.mark.parametrize(
     "mutation",
     [
-        lambda p: p.update(project_schema_version=999),
+        lambda p: p.update(project_schema_version="six"),
         lambda p: p["sets"][0].pop("display_name"),
         lambda p: p["sets"][0].update(display_name=""),
         lambda p: p.update(unknown_setting=True),
@@ -219,3 +219,38 @@ def test_declared_template_annotation_still_has_a_structural_type(annotation):
     data["template_schema_version"] = annotation
     with pytest.raises(ValidationError):
         validate("template", data)
+
+
+@pytest.mark.parametrize("annotation", [None, 1, 3, 6, 999])
+def test_project_annotation_preserves_current_content_and_reports_real_errors(
+    project, tmp_path, annotation
+):
+    from isc.services.contracts import describe_validation_error
+    from isc.services.persistence import load_project, save_project
+    from isc.services.projects import parse_project, project_data
+
+    if annotation is None:
+        project.pop("project_schema_version")
+    else:
+        project["project_schema_version"] = annotation
+    model = parse_project(project)
+    assert model.project_schema_version == annotation
+    assert project_data(model) == project
+    path = tmp_path / "roundtrip.json"
+    saved = save_project(model, path)
+    assert project_data(load_project(saved.path).project) == project
+    # Existing missing references/assignments remain untouched by the annotation.
+    assert load_document(path) == project
+    project["sets"][0].pop("display_name")
+    with pytest.raises(ValidationError) as caught:
+        parse_project(project)
+    message = describe_validation_error(caught.value)
+    assert "sets[0]" in message and "display_name" in message and "required" in message
+    assert "schema_version" not in message
+
+
+@pytest.mark.parametrize("annotation", ["3", 0, -1, True, None])
+def test_project_annotation_has_same_positive_integer_shape_as_template(project, annotation):
+    project["project_schema_version"] = annotation
+    with pytest.raises(ValidationError):
+        validate("project", project)

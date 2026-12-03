@@ -187,3 +187,23 @@ def test_new_project_archive_and_saved_policy_preservation(application, document
     finally:
         window.dirty = False
         window.close()
+
+
+@pytest.mark.parametrize("annotation", [None, 3, 6, 999])
+def test_gui_open_save_preserves_project_annotation(application, document, annotation):
+    from isc.services.projects import project_data
+
+    document.project.project_schema_version = annotation
+    saved = save_project(document.project, document.path)
+    before = project_data(saved.project)
+    window = MainWindow(
+        settings=QSettings(str(document.path.parent / "annotation.ini"), QSettings.Format.IniFormat)
+    )
+    try:
+        assert window.open_path(saved.path)
+        assert window.document.project.project_schema_version == annotation
+        assert window.save()
+        assert project_data(load_project(saved.path).project) == before
+    finally:
+        window.dirty = False
+        window.close()

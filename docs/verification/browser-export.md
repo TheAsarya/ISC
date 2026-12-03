@@ -273,3 +273,27 @@ tests/test_web_workflow.py --basetemp=.tools/export-review-focused-final
 and Qt offscreen: **31 passed in 97.41 seconds**. This includes the final panel sizing,
 clipboard/default/persistence checks and all existing service export/retention safeguards.
 Final Ruff lint/format, all 11 example validations and `git diff --check` passed.
+
+## Fourth refinement: informational project annotations
+
+DEC-035 belongs to the same export-refinement pass. Project annotations now follow the
+template rule: optional positive integers, with supplied values and omissions preserved.
+All projects are validated against the single current content contract. The packaged schema
+no longer uses `const: 6`; no runtime version dispatch, legacy reader, migration or alternate
+property representation was introduced. New projects still conventionally annotate 6.
+Examples remain current-format documents, not alternative schema-version fixtures.
+
+Focused command: `python -m pytest -q tests/test_contracts.py tests/test_preview.py
+tests/test_export_review.py --basetemp=.tools/project-annotations-focused --maxfail=3`:
+**73 passed in 33.58 seconds**. Tests use the same document with annotations omitted,
+1/3/6/999, retain unresolved references and all saved data, and verify persistence round trips.
+Actual Qt open/save tests cover omitted/3/6/999. Invalid annotation types, malformed required
+properties and preview CLI failures still reject with concrete property/context errors.
+No new codec or external-application claim; the stage remains pending owner review.
+
+Final full command: `python -m pytest -q -o faulthandler_timeout=55
+--basetemp=.tools/project-annotation-full --junitxml=.tools/project-annotation-full.xml
+--maxfail=3` with runtime extras required and Qt offscreen: **406 passed, 1 skipped,
+4 warnings in 97.41 seconds**. The skip is unavailable Windows symlink privilege; warnings
+are the existing Qt drag-event deprecations. Ruff lint/format, all 11 example validations
+and diff checks passed. This completed run covers all four export-stage refinements together.

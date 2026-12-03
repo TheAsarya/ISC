@@ -250,3 +250,13 @@ focused review plus retention/export service checks 31 passed. Ruff, all 11 exam
 diff checks passed. Native complete-path copying, row/archival/unresolved details and
 checkbox toggling were exercised with generated images. Later full repeats hit the known
 intermittent Qt worker verification issue; exact evidence/limitations are in the linked record.
+
+The same export-refinement pass includes DEC-035: project schema annotations are informational
+like template annotations, with current-content validation and unchanged annotation/omission
+round trips. No old structures/readers/migrations or other stage work. Stage 6 remains
+implemented / pending owner review; this supersedes earlier exact-project-version statements
+in historical checkpoints, without reinterpreting their recorded test results.
+Combined final checks for all four refinements: 406 passed, one Windows privilege skip,
+four existing Qt deprecation warnings; Ruff, all 11 examples and diff checks passed.
+Project annotation-focused checks passed 73 tests, including Qt open/save and malformed
+current-content errors. Stage 6 remains pending owner review.

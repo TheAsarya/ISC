@@ -51,11 +51,12 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Projects require `project_schema_version = 6` and settings require
-`application_schema_version = 2`. Templates are validated by contents, not by an exact
-`template_schema_version` match. This optional positive-integer annotation is preserved,
-including omission; examples conventionally declare 4. It never selects a reader or
-bypasses structural/semantic checks, for standalone or embedded definitions.
+**REQ-CFG-08** Projects and templates are validated by current contents, not by exact
+`project_schema_version` or `template_schema_version` matches. Both annotations are optional
+positive integers preserved unchanged, including omission. New projects/examples
+conventionally annotate 6; template examples annotate 4. An annotation never selects a
+reader or bypasses structural/semantic checks. Concrete malformed properties must still
+produce contextual errors. Application settings require `application_schema_version = 2`.
 Project template entries contain `template` plus optional provenance only. Derive ID
 and rule revision from the embedded `template_id`/`template_version`; optional provenance
 `source`/`version` is informational and may be absent or differ. Keep it separate from
@@ -289,7 +290,8 @@ or damages existing files; existing folder-draft/unsaved-change guards remain in
 revision differs or is omitted. Validate actual properties/types and domain rules, retaining
 unsupported-property and invalid-definition errors. Present malformed-template feedback
 with the document property location and problem, without dumping JSON Schema internals.
-Project/application version gates are unchanged by this focused Stage 3 correction.
+The application settings gate remains unchanged; project annotations now follow the same
+content-based policy as templates (REQ-CFG-08, DEC-035).
 
 **REQ-CFG-13** Both supported manual variable kinds (text/integer) accept optional literal
 `default`, with ordinary field default type/definition checks. Apply independently on new

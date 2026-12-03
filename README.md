@@ -35,10 +35,11 @@ Refresh sources. Project output settings are under the collapsed **Project setti
 counts, per-set folders and retention overrides are under **Set settings**. Use **File →
 Export selected set / Export project** to prepare a fresh-source review before copying.
 
-Projects require **project_schema_version 6** and application settings require version **2**.
-Template validity is determined by its actual structure and rules. Optional
-`template_schema_version` is informational: a template declaring `2`, `3`, another positive
-integer, or no declaration is checked identically, without rewriting its annotation.
+Project and template validity is determined by actual structure and rules. Optional
+`project_schema_version` and `template_schema_version` are informational positive integers:
+declaring `3`, `6`, another positive integer, or no annotation uses the same current
+structural contract, preserving the declaration or omission on save. New projects
+conventionally annotate `6`. Application settings still require version **2**.
 Repository examples conventionally declare `4`; no version-number match is required. Set **Rename** edits only an independent
 display name (duplicates allowed); new sets use the first unused `Set N`. New-project folders
 use `{set_name}`; renaming changes folders only under that explicit pattern. Filename fields

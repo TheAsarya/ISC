@@ -17,7 +17,7 @@ def test_preview_validation_layers(tmp_path, monkeypatch, capsys, mode, exit_cod
     elif mode == "integrity":
         data["sets"][0]["assignments"][0]["asset_id"] = "unknown"
     else:
-        data["project_schema_version"] = 999
+        data["sets"][0].pop("display_name")
     path = tmp_path / "input.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setattr("sys.argv", ["isc-preview", str(path)])
@@ -30,6 +30,7 @@ def test_preview_validation_layers(tmp_path, monkeypatch, capsys, mode, exit_cod
     captured = capsys.readouterr()
     if mode == "structure":
         assert "Structural validation: FAILED" in captured.err
+        assert "display_name" in captured.err
     else:
         assert "Structural validation: passed" in captured.out
         assert "source" in captured.out.lower()

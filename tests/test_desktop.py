@@ -90,6 +90,10 @@ def enter_text(control, text):
 def drop_files(card, paths):
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+    return drop_mime(card, mime)
+
+
+def drop_mime(card, mime):
     enter = QDragEnterEvent(
         QPoint(20, 20),
         Qt.DropAction.CopyAction,
@@ -1093,7 +1097,10 @@ def test_gui_review_export_partial_reexport_conflict_and_retention(window, tmp_p
     assert any(o.status == "written" for o in window._export_result.outcomes)
 
 
-def test_native_browser_file_promise_never_becomes_missing_local_reference(application, tmp_path):
+@pytest.mark.parametrize("mozilla", [False, True])
+def test_native_browser_file_promise_never_becomes_missing_local_reference(
+    application, tmp_path, mozilla
+):
     from isc.desktop.drops import interpret_drop
 
     mime = QMimeData()
@@ -1101,10 +1108,61 @@ def test_native_browser_file_promise_never_becomes_missing_local_reference(appli
     mime.setHtml('<a href="http://127.0.0.1/landing"><img src="http://127.0.0.1/image.png"></a>')
     descriptor = (1).to_bytes(4, "little") + b"\x00" * 72 + "image.png\x00".encode("utf-16-le")
     mime.setData('application/x-qt-windows-mime;value="FileGroupDescriptorW"', descriptor)
-    mime.setData("application/x-moz-file-promise-url", b"http://127.0.0.1/image.png")
+    if mozilla:
+        mime.setData("application/x-moz-file-promise-url", b"http://127.0.0.1/image.png")
     parsed = interpret_drop(mime)
     assert parsed.url == "http://127.0.0.1/image.png" and parsed.original_name == "image.png"
     assert parsed.payload is None
     payload = image(tmp_path / "encoded.png").read_bytes()
     mime.setData('application/x-qt-windows-mime;value="FileContents"', payload)
     assert interpret_drop(mime).payload == payload
+
+
+@pytest.mark.parametrize("wide", [False, True])
+def test_shell_file_descriptor_does_not_turn_local_url_into_browser_import(
+    application, tmp_path, wide
+):
+    from isc.desktop.drops import interpret_drop
+
+    path = image(tmp_path / "local image.png")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path))])
+    filename = "local image.png\x00".encode("utf-16-le" if wide else "ascii")
+    descriptor = (1).to_bytes(4, "little") + b"\x00" * 72 + filename
+    name = "FileGroupDescriptorW" if wide else "FileGroupDescriptor"
+    mime.setData(f'application/x-qt-windows-mime;value="{name}"', descriptor)
+    assert interpret_drop(mime) == path
+
+
+def test_qdir_payload_assigns_local_reference_without_managed_import(window, tmp_path):
+    from isc.services.persistence import reference_path
+
+    identity = new_set(window, tmp_path / "qdir.json")
+    path = image(tmp_path / "local image.png")
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(path))])
+    # Observed Q-Dir 7.83 transport, with synthetic file paths and image data.
+    for name in (
+        "Shell IDList Array",
+        "UsingDefaultDragImage",
+        "DragImageBits",
+        "DragContext",
+        "InShellDragLoop",
+        "FileName",
+        "FileContents",
+        "FileNameW",
+        "ZoneIdentifier",
+    ):
+        mime.setData(f'application/x-qt-windows-mime;value="{name}"', b"")
+    descriptor = (1).to_bytes(4, "little") + b"\x00" * 72
+    descriptor += "local image.png\x00".encode("utf-16-le")
+    mime.setData('application/x-qt-windows-mime;value="FileGroupDescriptorW"', descriptor)
+    slot = SlotId(identity, "portrait", 1)
+    assert drop_mime(window.slot_cards[slot], mime).isAccepted()
+    wait_for_images(window)
+    assigned = window._assignment(slot)
+    asset = next(a for a in window.document.project.assets if a.id == assigned.asset_id)
+    assert asset.reference.kind == "local"
+    assert reference_path(asset.reference, window.document.path) == path
+    assert not (tmp_path / "assets").exists()
+    assert not window._background_jobs and not window.messages

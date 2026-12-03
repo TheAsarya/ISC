@@ -545,6 +545,10 @@ before publication; a running OS copy/read may finish before cancellation is obs
 HTTP connect/read timeout is 5 seconds and browser imports are capped at 64 MiB. No session,
 cookie or credential integration; unsupported/ambiguous/page/inaccessible drops explain failure.
 Native Windows browser file promises must not be stored as temporary local references.
+Generic Windows file descriptors alone do not imply browser origin; Q-Dir can supply
+them with a real local file URL and an empty FileContents entry. That local URL remains
+a reference, without a managed copy. Explicit browser promise/source evidence retains
+the managed-import behaviour described above.
 If only decoded pixels exist and no encoded source is available, retain a PNG working original
 with an explicit unavailable-original-encoding note; never imply recovery of unknown bytes.
 

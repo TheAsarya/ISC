@@ -158,3 +158,44 @@ uv run isc examples/bg2-enhanced/lyra_portraits.json
 - Unused editable-variable definitions remain visible/stored without becoming filename
   requirements. Used missing/unusable substitutions, unsafe paths and collisions remain
   operational concerns; representable constraint violations remain advisory.
+
+## Q-Dir local-drop regression correction
+
+On 2026-12-03 the owner reported local-drop rejection from Q-Dir. An actual owner-performed
+drop from **Q-Dir 7.83** into an isolated native Qt diagnostic window reproduced the failure.
+The payload contained one `file:///` URL, Windows `FileGroupDescriptorW` (596 bytes),
+empty `FileContents`, `FileName`, `FileNameW`, `Shell IDList Array`, `UsingDefaultDragImage`,
+`DragImageBits`, `DragContext`, `InShellDragLoop` and `ZoneIdentifier`.
+Only transport metadata was captured; the diagnostic did not assign or copy the owner's
+image, alter its bytes or modify the current project. Private source paths/content are
+not repository fixtures. The agent's cross-window drag was rejected by the input guard;
+the recorded native drop was performed by the owner.
+
+The classifier incorrectly inferred browser origin from any FileGroupDescriptor, ignoring
+the supplied local URL. It now distinguishes generic descriptors from browser promise/web
+source evidence. Q-Dir's transport retains a local reference; browser promises retain
+managed bytes/source handling. The regression was reproduced before the fix with both
+ANSI/Unicode descriptors. Tests also cover a generated-image replay of Q-Dir's format set
+through the real Qt slot/assignment path (local reference, no managed directory), and
+browser promises with/without Mozilla-specific markers. Plain local/multiple-drop and
+browser/export regressions remain covered.
+
+The corrected Q-Dir flow is exercised by Qt payload replay; a post-fix owner drop in the
+normal running project window has not yet been observed. That existing Python process
+must be restarted to load the updated handler. This narrow regression correction does not
+complete broader Q-Dir/FastStone or Stage 5 compatibility acceptance. Stage 4 is unchanged.
+
+Focused check: `python -m pytest -q tests/test_desktop.py -k "qdir_payload or
+shell_file_descriptor or native_browser or browser_mime"`: **6 passed**, with one existing
+Qt drag-constructor deprecation warning. Ruff lint/format, all 11 current example validations
+and an offline source/wheel build passed. A full-suite attempt stalled in the existing Qt
+export regression while rebuilding the form after export; a diagnostic stack identified
+`QFormLayout.removeRow`, outside the local-drop parser. This intermittent verification issue
+also affected the preceding workflow work; it is recorded separately from the demonstrated
+Q-Dir regression and does not justify broadening this focused correction.
+
+The full-suite retry passed: **385 passed, 1 skipped, 4 warnings in 116.51 seconds**
+(`python -m pytest -q -o faulthandler_timeout=55 --basetemp=.tools/qdir-full-retry
+--junitxml=.tools/qdir-full-retry.xml --maxfail=3`, with the same runtime environment above).
+Skip: unavailable directory-symlink privilege; warnings: Qt drag-constructor deprecations.
+The intermittent earlier stall remains a recorded limitation, not a local-drop failure.

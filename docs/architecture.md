@@ -285,7 +285,10 @@ this requirement; constraint checks/default-definition checks remain in place.
 
 Stage 3 is accepted. `desktop.drops` interprets actual Qt MIME transports, including Windows
 browser file promises that also masquerade as temporary local URLs. It distinguishes durable
-local references from browser content/source URLs. `services.web_import` performs bounded
+local references from browser content/source URLs. A generic Windows FileGroupDescriptor
+is also used by file managers and does not alone identify a browser import: local URLs
+remain references unless browser-promise/source evidence identifies the web transport.
+`services.web_import` performs bounded
 HTTP(S)/data acquisition, content inspection and existing managed-service publication on
 worker threads. It returns detached metadata; the GUI commits only when generation/request/
 assignment still matches. Original assignments survive all failures. `web_origins` records

@@ -1,4 +1,4 @@
-"""Graphical local-file slot interaction. Browser payload handling is deliberately absent."""
+"""Graphical slot interaction; local and browser transport interpretation is shared."""
 
 from pathlib import Path
 

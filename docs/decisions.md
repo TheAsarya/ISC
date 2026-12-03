@@ -254,3 +254,12 @@ managed removal; shared/retained references and each set policy protect needed b
 failure keeps originals. Missing outputs/archives retain metadata/assignments on reopen.
 No local source deletion or general orphan cleanup. A rare stale/cancelled import after
 publication may conservatively leave unassigned managed bytes rather than risk shared data.
+
+**DEC-033 — correction, 2026-12-03:** FileGroupDescriptor is a shared Windows shell
+transport, not sufficient evidence of browser origin. A captured Q-Dir 7.83 local drag
+combined a local URL with FileGroupDescriptorW and empty FileContents, and was rejected
+by DEC-032's overly broad classifier. Preserve local URL priority in that case; browser
+promise markers or descriptors with web source evidence still select managed imports.
+No schema, retention, export or stage-scope change. Native payload capture and generated
+Qt assignment regressions are distinguished in the browser/export verification record;
+broader Q-Dir/FastStone compatibility remains incomplete.

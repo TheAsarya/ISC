@@ -230,3 +230,11 @@ GUI import/export/create/save/reopen passed. Native Floorp drop/preview observed
 confirmed export and re-export; output/archive bytes and saved retention references were
 independently checked. Native conflict review remains unobserved; offscreen Qt conflict
 replacement is covered. See the linked record for exact evidence and limitations.
+
+Focused Q-Dir correction, 2026-12-03: captured Q-Dir 7.83 local payload exposed a generic
+Windows descriptor/browser-origin misclassification. Local URLs now remain references;
+browser promise handling is retained. Six focused Qt tests passed; the full-suite retry
+passed 385 tests with one privilege skip and four Qt deprecation warnings. An earlier
+intermittent export-test form-rebuild stall is documented in the verification record.
+Ruff, all 11 examples and offline build passed. No stage status/scope change; normal-window
+post-restart owner confirmation and broader external-source verification remain outstanding.

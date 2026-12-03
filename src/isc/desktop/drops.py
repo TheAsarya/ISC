@@ -34,7 +34,19 @@ def interpret_drop(mime):
     formats = mime.formats()
     urls = mime.urls() if mime.hasUrls() else []
     promises = any("FileGroupDescriptor" in fmt for fmt in formats)
-    browser = promises or any("moz-file-promise" in fmt for fmt in formats)
+    parser = ImageSources()
+    if mime.hasHtml():
+        parser.feed(mime.html())
+    sources = list(dict.fromkeys(parser.sources))
+    # Shell/file managers also advertise descriptors. A descriptor alone does not
+    # make a supplied local URL a browser's temporary file promise.
+    browser = any("moz-file-promise" in fmt for fmt in formats) or (
+        promises
+        and (
+            any(url.scheme().lower() in {"http", "https", "data"} for url in urls)
+            or any(urlsplit(url).scheme in {"http", "https", "data"} for url in sources)
+        )
+    )
     name = None
     for fmt in formats:
         if "FileGroupDescriptor" in fmt:
@@ -55,10 +67,6 @@ def interpret_drop(mime):
         if len(urls) != 1:
             raise AssetError("Drop exactly one image; multiple or mixed local files are ambiguous")
         return Path(locals_[0].toLocalFile())
-    parser = ImageSources()
-    if mime.hasHtml():
-        parser.feed(mime.html())
-    sources = list(dict.fromkeys(parser.sources))
     if len(sources) > 1:
         raise AssetError("Drop contains multiple image sources; drop one image")
     provenance = next((url for url in sources if urlsplit(url).scheme in {"http", "https"}), None)

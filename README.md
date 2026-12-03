@@ -7,7 +7,7 @@ game or mod; it may hold one character or many sets using different templates.
 Stages 1 and 2 are accepted following architecture review of `5f5ec92` and `db70b6d`.
 Revised Stage 3 adds the first usable Qt desktop: create/open projects, register templates,
 edit sets and naming fields, assign local images, inspect previews/requirements and
-save/reopen, including missing sources. Browser import and copy-only named export are now
+save/reopen, including missing sources. Browser import and reviewed named export are now
 implemented under the execution-order amendment recorded below. Review status and
 evidence are in [the stage register](docs/stages.md).
 
@@ -208,10 +208,24 @@ uses a separate `_originals` folder; discard rebinds successful assignments to v
 exported bytes. References are saved before unneeded managed bytes are removed. Failed,
 skipped, omitted or cancelled assignments keep their working sources. Local originals
 are never removed. Saving failure retains managed originals and reports incomplete retention.
-No conversion, resizing/cropping or source renaming is performed. Target game BMP requirements
-remain separate from ISC's byte-preserving PNG/JPEG/etc. output.
+Conversion, fit/crop/pad resizing and interactive per-slot cropping are now available in
+Processing… on each card or the settings areas. Original/output comparison stays in that
+compact editor. Untouched files still copy byte-for-byte; source renaming is not implemented.
+See [processing settings and limits](docs/processing.md), [optional local background removal](docs/background-removal.md)
+and the [refinement register](docs/refinements.md). New pixel processing remains pending owner inspection.
 
 The owner accepted Stage 3 and brought this single-image browser portion of Stage 5 forward
 alongside Stage 6. Stage 4 remains whole/pending, and broader Stage 5 compatibility/bulk work
 is not marked complete. See the [verification and inspection walkthrough](docs/verification/browser-export.md)
 for actual Windows browser payloads, filesystem guarantees and remaining limitations.
+
+Optional automatic background removal is off per slot by default. Ordinary conversion/resize
+does not require its packages. Install explicitly with:
+
+```text
+uv sync --locked --extra desktop --extra imaging --extra background-removal
+```
+
+The editor discloses a roughly 4.7 MB U²-NetP download and application-level storage before
+offering Prepare model. Preview/export do not automatically download. Missing dependencies
+or model block only requested removal; disable it to continue. No image upload/cloud backend.

@@ -61,7 +61,7 @@ actual invalid definitions still fail. Project/application schema gates are unch
 
 The current browser-import/export scope can prepare a fresh-source review from File →
 Export selected set / Export project. Save a personal copy first. Outputs preserve actual
-encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply conversion.
+bytes when untouched; explicit effective PNG/JPEG/WebP/BMP formats now use actual encoders.
 Review omissions/conflicts explicitly. Project/set web-original retention is described in
 [the configuration contract](../../docs/configuration.md); original files are never renamed. See the
 [inspection walkthrough](../../docs/verification/browser-export.md) for actual evidence and limits.
@@ -70,3 +70,14 @@ Sample projects now demonstrate the new-project archive policy for managed web o
 sets inherit unless explicitly overridden. Existing personal projects preserve their saved
 policy. Each export review starts with Export available entries enabled. Select a row to
 copy full paths from its details panel; unresolved conflicts still need an explicit choice.
+
+Current processing support and metadata/retention limits are defined in
+[processing.md](../../docs/processing.md). Template outputs are default recommendations for ISC encoding,
+not evidence of successful game integration. Original and processed references remain distinct.
+
+The current sample chooses BMP output per image type and crop-to-fill at the researched
+dimensions, without upscaling. This processing recipe is an author choice, not a game rule.
+Generated BMP is RGB/24-bit; source DPI is carried where practical, not set to a new value.
+Original-edition small portraits require researched 8-bit BMP: prepare indexed BMP externally
+and disable pixel processing to retain its bytes/palette. No bit-depth/DPI control or in-game
+acceptance is claimed. Enhanced Edition remains a separate profile.

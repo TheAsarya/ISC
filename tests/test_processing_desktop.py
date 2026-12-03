@@ -1,0 +1,252 @@
+"""Qt crop interaction, recipe persistence and stale processing-preview protection."""
+
+import os
+import time
+from dataclasses import replace
+from pathlib import Path
+from threading import Event
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.environ.get("ISC_REQUIRE_RUNTIME_TESTS") != "1":
+    pytest.importorskip("PySide6")
+    pytest.importorskip("PIL")
+from PIL import Image
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from isc.core.models import CropRect, PathReference, SlotId
+from isc.core.operations import add_set, create_project, register_template
+from isc.core.processing import effective_recipe, largest_crop
+from isc.desktop.crop import CropCanvas
+from isc.desktop.processing_dialog import ProcessingDialog
+from isc.services.assets import assign_local_image
+from isc.services.contracts import load_document
+from isc.services.persistence import load_project, save_project
+from isc.services.projects import parse_template, project_data
+
+
+@pytest.fixture(scope="session")
+def application():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def optional_removal_is_mocked(monkeypatch):
+    from types import SimpleNamespace
+
+    import isc.services.processing as processing
+
+    def unavailable(*args, **kwargs):
+        raise ValueError("Controlled optional remover unavailable; disable removal")
+
+    monkeypatch.setattr(processing, "REMOVER", SimpleNamespace(remove=unavailable))
+
+
+def wait_until(predicate):
+    deadline = time.monotonic() + 25
+    while not predicate() and time.monotonic() < deadline:
+        QTest.qWait(20)
+    assert predicate()
+
+
+@pytest.fixture
+def document(tmp_path):
+    template = parse_template(
+        load_document(Path(__file__).resolve().parents[1] / "examples/synthetic_pack.toml")
+    )
+    project = create_project("gui-processing", "GUI processing", PathReference("project", "output"))
+    register_template(project, template)
+    add_set(project, "one", template.template_id)
+    source = tmp_path / "original.png"
+    Image.new("RGBA", (200, 100), (240, 0, 0, 128)).save(source)
+    path = tmp_path / "project.json"
+    assign_local_image(project, path, SlotId("one", "portrait", 1), source)
+    return save_project(project, path), source
+
+
+def test_crop_drag_resize_aspect_reset_and_preview_scale(application):
+    canvas = CropCanvas()
+    canvas.resize(420, 320)
+    canvas.set_image(QImage(200, 100, QImage.Format.Format_RGBA8888), (200, 100))
+    canvas.ratio = 1
+    canvas.reset_crop()
+    canvas.show()
+    application.processEvents()
+    try:
+        assert canvas.crop == CropRect(0.25, 0, 0.5, 1)
+        rect = canvas.crop_rect()
+        start = rect.center().toPoint()
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(canvas, start + QPoint(40, 0))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=start + QPoint(40, 0))
+        assert canvas.crop.x > 0.25 and canvas.crop.x + canvas.crop.width <= 1
+        rect = canvas.crop_rect()
+        start = rect.bottomRight().toPoint()
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(canvas, start - QPoint(40, 40))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=start - QPoint(40, 40))
+        assert canvas.crop.width < 0.5
+        assert canvas.crop.width * 200 / (canvas.crop.height * 100) == pytest.approx(1)
+        previous = canvas.crop
+        canvas.resize(620, 380)
+        application.processEvents()
+        assert canvas.crop == previous
+        canvas.reset_crop()
+        assert canvas.crop == largest_crop(200, 100, 1)
+        canvas.ratio = None
+        canvas.reset_crop()
+        assert canvas.crop == CropRect(0, 0, 1, 1)
+    finally:
+        canvas.close()
+
+
+def test_processing_controls_crop_persistence_and_template_inheritance(application, document):
+    doc, source = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
+    dialog.show()
+    try:
+        wait_until(lambda: dialog.progress.value() == 100)
+        assert not dialog.remove_background.isChecked()
+        assert not dialog.project.output.output_format.active
+        dialog.format.setCurrentText("png")
+        dialog.resize_mode.setCurrentText("pad")
+        dialog.width.setValue(72)
+        dialog.height.setValue(72)
+        dialog.canvas.crop = CropRect(0.25, 0, 0.5, 1)
+        dialog.use_crop.setChecked(True)
+        dialog.remove_background.setChecked(True)
+        recipe = dialog.recipe()
+        assert recipe.format == "png" and recipe.resize == "pad" and recipe.remove_background
+        assert recipe.crop == CropRect(0.25, 0, 0.5, 1)
+        saved = save_project(dialog.project, doc.path)
+        assert project_data(load_project(saved.path).project) == project_data(dialog.project)
+        dialog.remove_background.setChecked(False)
+        dialog._inherit()
+        assert dialog.recipe().format == "preserve"
+        assert dialog.recipe().crop is not None  # Scope inheritance does not erase per-slot crop.
+    finally:
+        dialog.reject()
+
+
+def test_stale_preview_and_source_changes_never_replace_current_output(
+    application, document, monkeypatch
+):
+    import isc.desktop.processing_dialog as desktop
+
+    doc, source = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
+    dialog.show()
+    release = Event()
+    started = Event()
+    try:
+        wait_until(lambda: dialog.progress.value() == 100)
+        real = desktop.preview_output
+
+        def delayed(*args, **kwargs):
+            started.set()
+            release.wait(10)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(desktop, "preview_output", delayed)
+        dialog.request_preview()
+        wait_until(started.is_set)
+        old_serial = dialog.serial
+        dialog.remove_background.setChecked(True)
+        assert dialog.serial > old_serial
+        dialog.timer.stop()
+        dialog.output_info.setText("new selection")
+        release.set()
+        wait_until(lambda: all(task.finished for task in dialog.tasks))
+        application.processEvents()
+        assert dialog.output_info.text() == "new selection"
+        signature = desktop.source_signature(source)
+        source.write_bytes(source.read_bytes() + b"changed")
+        result = real(source, replace(dialog.recipe(), remove_background=False))
+        dialog._finished(dialog.serial, False, result, None, signature)
+        assert "Source changed" in dialog.status.text()
+    finally:
+        release.set()
+        dialog.reject()
+
+
+def test_missing_source_preserves_editable_processing_and_omitted_backend(application, document):
+    doc, source = document
+    source.unlink()
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
+    dialog.show()
+    try:
+        wait_until(lambda: any(t.finished for t in dialog.tasks))
+        application.processEvents()
+        dialog.remove_background.setChecked(True)
+        dialog.timer.stop()
+        dialog._accept()
+        saved = save_project(dialog.project, doc.path)
+        restored = load_project(saved.path).project
+        template = restored.templates[0].template.image_types[0]
+        assert effective_recipe(restored, restored.sets[0], template, 1).remove_background
+    finally:
+        dialog.reject()
+
+
+def test_open_target_folder_uses_existing_ancestor_without_creating_output(tmp_path, monkeypatch):
+    from PySide6.QtGui import QDesktopServices
+
+    from isc.desktop.folders import open_existing_folder
+
+    opened = []
+    monkeypatch.setattr(
+        QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()) or True
+    )
+    requested = tmp_path / "not-created" / "set" / "output.png"
+    assert open_existing_folder(requested)
+    assert [Path(path) for path in opened] == [tmp_path] and not requested.parent.exists()
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_main_window_applies_processing_only_to_same_project_assignment(
+    application, document, monkeypatch, stale
+):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QDialog
+
+    from isc.core.models import SlotProcessing
+    from isc.core.processing import set_slot_processing
+    from isc.desktop.window import MainWindow
+
+    doc, source = document
+    window = MainWindow(
+        settings=QSettings(str(doc.path.parent / "host.ini"), QSettings.Format.IniFormat)
+    )
+    messages = []
+    monkeypatch.setattr(window, "_message", messages.append)
+    window.set_document(doc)
+    before = project_data(window.document.project)
+
+    def approve(dialog):
+        set_slot_processing(
+            dialog.instance, SlotProcessing("portrait", 1, CropRect(0.25, 0, 0.5, 1))
+        )
+        if stale:
+            window._generation += 1
+        dialog.done(QDialog.DialogCode.Accepted)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ProcessingDialog, "exec", approve)
+    try:
+        window._edit_processing(SlotId("one", "portrait", 1))
+        if stale:
+            assert project_data(window.document.project) == before
+            assert any("changed" in message for message in messages)
+        else:
+            assert window.document.project.sets[0].slot_processing[0].crop == CropRect(
+                0.25, 0, 0.5, 1
+            )
+        assert source.exists()
+    finally:
+        window.dirty = False
+        window.close()
+        application.processEvents()

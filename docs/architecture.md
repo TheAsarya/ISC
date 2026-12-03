@@ -6,10 +6,10 @@ Stage 4 desktop workflow remains pending.
 
 ## Boundaries
 
-| Package | Responsibility | Implemented contents (Stages 1–3) |
+| Package | Responsibility | Implemented contents |
 | --- | --- | --- |
-| `isc.core` | Project/template models, stable slots, naming, requirements validation, export planning | Typed dataclasses, data codec, semantic issues, editing operations, slots, naming and lexical destination planning |
-| `isc.services` | External I/O and imaging adapters | Schema boundary, atomic project persistence/rebasing, local/managed references, Pillow inspection, bounded thumbnail cache, sample generator and lexical preview CLI; bounded web acquisition and reviewed byte-preserving export/retention |
+| `isc.core` | Project/template models, stable slots, naming, requirements validation, export planning | Typed dataclasses, codec, semantic issues, editing operations, slots, naming, recipe resolution, crop geometry and lexical plans |
+| `isc.services` | External I/O and imaging adapters | Schema boundary, atomic project persistence/rebasing, local/managed references, Pillow inspection, bounded thumbnail cache, sample generator and lexical preview CLI; bounded web acquisition, reviewed export/retention, Pillow processing and optional local removal |
 | `isc.desktop` | Qt Widgets presentation and user interaction | Project/set navigator, dynamic forms/counts/folders, local file slots, previews, validation, save/open and a two-worker Qt adapter |
 | `isc.schemas` | Packaged structural contracts | Draft 2020-12 JSON Schemas |
 
@@ -322,7 +322,7 @@ then removes only specific verified managed sources no longer referenced. Explic
 asset/original references and skipped/failed/shared assignments protect bytes. Project-save
 failure retains sources and reports incomplete retention. No general orphan-cleanup service
 or processing pipeline is introduced. Existing `original_reference` is reserved for distinct
-original/output lifetimes and is preserved; processing remains inactive.
+original/output lifetimes and is preserved; current processing uses those distinct references.
 
 `desktop.export_dialog` reviews rows/actions/partial scope; the application collision preference
 is persisted in QSettings. New/Save/Close guards, folder drafts and worker freshness remain.
@@ -341,3 +341,31 @@ The retention preference is optional in the current structural contract; ordinar
 construction supplies archive when absent, and serialization records the effective value.
 Project-open structural errors use the existing concise property/error formatter, preserving
 the active project on failure instead of displaying the schema-engine dump.
+
+## Processing extension
+
+`core.processing` resolves pure effective recipes and normalized crop geometry. Image types
+declare optional formats. Core planning accepts slot-specific output resolutions so shared
+originals can have different encodings without identity changes. Structural schemas remain
+the sole shape validator; crop sum/bounds and duplicate records are semantic integrity checks.
+
+`services.processing` is Qt-independent and shared by preview/review/execution. It orients
+once, removes background optionally, crops, resizes/pads and encodes/verifies. Review retains
+output digest/recipe rather than unbounded generated buffers; execution regenerates into
+sibling temporaries and checks the reviewed digest before publication. Derived results and
+removal results have bounded compressed caches; optional inference retains one CPU session.
+`services.background` never downloads from inference: its explicit preparation service
+downloads/checks/atomically publishes the selected model outside projects.
+
+`desktop.processing_dialog` owns a detached draft, selected-slot comparison and progress.
+`CropCanvas` displays a thumbnail with normalized geometry referenced to oriented source
+dimensions. Generation/cancellation/signature checks reject stale previews. Slot/model
+initialisation never reapplies crop edits or removal defaults on refresh. MainWindow applies
+accepted drafts only to the same project/assignment generation, preserving fresh metadata.
+
+Retention binds derivatives separately from original references. Managed archive moves
+dependency to verified untouched archives; keep retains working bytes, discard omits the
+original only after output verification and project save. Shared retained references still
+protect managed content. An original-discarded derivative is identified and cannot be fed
+back through processing implicitly. No generic plugin system, backend server, Undo framework,
+mask editor or cloud integration is introduced. Exact current data/limits: processing.md.

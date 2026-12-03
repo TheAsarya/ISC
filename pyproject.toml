@@ -13,6 +13,7 @@ dependencies = ["jsonschema>=4.23,<5", "rfc3986-validator>=0.1.1,<0.2"]
 [project.optional-dependencies]
 desktop = ["PySide6-Essentials>=6.8,<7"]
 imaging = ["Pillow>=11,<13"]
+background-removal = ["rembg[cpu]==2.0.88"]
 
 [project.scripts]
 isc = "isc.__main__:main"

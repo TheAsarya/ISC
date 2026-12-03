@@ -13,6 +13,7 @@ class SlotCard(QFrame):
     clear_requested = Signal(object)
     file_dropped = Signal(object, object)
     web_dropped = Signal(object, object)
+    processing_requested = Signal(object)
     drop_rejected = Signal(str)
 
     def __init__(self, slot: SlotId, label: str, context: str, parent=None, *, description=None):
@@ -29,6 +30,13 @@ class SlotCard(QFrame):
         self.heading.setWordWrap(True)
         heading_row = QHBoxLayout()
         heading_row.addWidget(self.heading, 1)
+        self.processing_button = QToolButton()
+        self.processing_button.setText("Processing…")
+        self.processing_button.setToolTip(
+            "Output format, resize, crop and optional background removal"
+        )
+        self.processing_button.setAccessibleName(f"Edit output processing: {label} {slot.index}")
+        self.processing_button.clicked.connect(lambda: self.processing_requested.emit(self.slot))
         self.browse_button = QToolButton()
         self.browse_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon))
         self.browse_button.setAccessibleName(f"Browse image: {label} {slot.index}")
@@ -60,6 +68,7 @@ class SlotCard(QFrame):
             self.description_button.setToolTip("Show or hide description")
             self.description_button.setAccessibleName(f"Show description: {label} {slot.index}")
             heading_row.addWidget(self.description_button)
+        heading_row.addWidget(self.processing_button)
         layout.addLayout(heading_row)
         self.context = QLabel(context)
         self.context.setWordWrap(True)

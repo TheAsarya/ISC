@@ -152,7 +152,8 @@ def inspect_image(path: Path, *, preview_edge: int = 240) -> ImagePreview:
                     suffix_warning = (
                         f"Source suffix {path.suffix or '(none)'} "
                         f"does not identify {actual_format}; "
-                        f"destination uses .{extension.resolved()}. Bytes are not converted."
+                        f"Preserve-source naming uses .{extension.resolved()}. "
+                        "Bytes are not converted during original inspection."
                     )
                 after = source_signature(path)
                 if before != after:

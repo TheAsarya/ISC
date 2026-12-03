@@ -28,20 +28,22 @@ Copy is the initial mode; source renaming is deferred.
 version, text/choice/ranged naming fields, stable image-type IDs, filename patterns,
 numbering/padding, explicit cardinality for required/optional/repeated types, repeat
 ranges/index origin, groups/subgroups, optional dimensions/transparency, and relative
-output paths. Templates use `{ext}` and must not hardcode output formats or carry
-copy/rename/preserve-originals flags. No separate game-level file is initially needed.
+output paths. Templates use `{ext}`; image types may specify optional output_format
+(preserve/PNG/JPEG/WebP/BMP), implemented through real encoding, not an extension-only rename.
+Templates must not carry copy/rename/preserve-originals flags. No separate game-level file is initially needed.
 
 **REQ-CFG-03** Projects contain ID/name/schema version, template references and
 embedded definitions, set instances, asset references, shared output root, default
-per-set folder policy, future output-format/processing settings and explicit
+per-set folder policy, output-format/processing settings and explicit
 overrides. Sets have stable ID, required independent display name, template reference,
 entered fields/options, stable
 slot assignments, optional folder override and applicable project-setting overrides.
 
 **REQ-CFG-04** Resolve destinations as project output root → optional set subfolder
 → template-relative image path. Distinguish inherit, shared root directly, and custom
-relative subfolder. Output-format preferences belong to projects, including future
-per-set/per-image-type overrides. Default is preserve; conversion is deferred.
+relative subfolder. Image-type format defaults are overridden by active project, set,
+then image-type-in-set settings. Omitted template format means preserve; untouched project
+defaults inherit template format. Processing is implemented by REQ-PROC-01–08.
 
 **REQ-CFG-05** Store identities separately from labels and view order. Repeated slots
 retain identity across sorting, filtering, and count changes; never silently reassign
@@ -161,8 +163,9 @@ to preview/dimension interpretation. Detect animated, multipage, multiresolution
 inputs, and identify the representative image used for preview. Copy complete files;
 never silently flatten animation or select an export frame/page.
 
-**REQ-IMG-03** Deferred: SVG, HEIC/HEIF, DDS; conversion, resizing, cropping, layer
-compositing, frame extraction and sprite-sheet assembly. Future sheet export must
+**REQ-IMG-03** Deferred: SVG, HEIC/HEIF, DDS; layer compositing, dedicated frame
+extraction/animation editing and sprite-sheet assembly. Conversion/resize/crop are now
+implemented under the authorized export extension. Future sheet export must
 allow multiple slots to feed one output image without building sheet machinery now.
 
 **REQ-IMG-04** Stage 3 explicitly validates only a representative: oriented static
@@ -340,7 +343,8 @@ disable it. This never resolves conflicts or authorises overwriting by itself.
 Explicitly review partial exports and report written/identical/skipped/
 omitted/failed/cancelled entries; never call partial results complete.
 
-**REQ-EXP-07** Copy complete encoded files without conversion/renaming sources. Recheck source
+**REQ-EXP-07** Untouched operations copy complete encoded files; requested processing
+generates and verifies actual encoding before safe publication. Never rename sources. Recheck source
 and destination state before safe temporary-file publication. Skip identical bytes; differing
 existing outputs use application review/skip/explicit replacement preferences. Duplicate
 claims need one explicitly chosen writer even for identical sources. Verify actual containment
@@ -353,10 +357,9 @@ Opening existing projects preserves their saved policies; an omitted preference 
 and is materialised on save. An explicit invalid value receives concrete feedback.
 Apply only to managed web originals, per successful assignment
 (including verified identical outputs), not project completion. Archive under the set's
-`_originals`, or output-root `_originals` for root policy, with collision-safe names. In this
-byte-preserving stage an exported copy can serve as the retained original; avoid unnecessary
-duplicate archive copies for shared content. Preserve room for distinct originals/processed
-outputs without implementing processing.
+`_originals`, or output-root `_originals` for root policy, with collision-safe names. An unchanged exported copy may serve as the retained original; avoid unnecessary duplicate
+archive copies. Processed derivatives must retain a distinct original reference unless
+explicit managed-web discard is selected. Never represent a derivative as untouched original.
 
 **REQ-ASSET-06** Before managed removal, verify the exported/archive replacement, persist
 new references successfully, and ensure no assignment/retained asset reference or affected
@@ -368,7 +371,8 @@ references, assignments/metadata and appear missing on reopen.
 This amendment accepts Stage 3 at `0f8b49c`, brings the single-image browser part of Stage 5
 forward with Stage 6, leaves Stage 4 whole/pending, and does not complete broader Stage 5.
 It supersedes the earlier deferral of per-export retention and unused-definition rejection;
-Undo/general orphan cleanup/processing and broader external-app/bulk work remain deferred.
+Undo/general orphan cleanup and broader external-app/bulk work remain deferred. The
+processing extension below explicitly supersedes the earlier processing deferral.
 
 **REQ-EXP-08** Retain compact review columns and provide selected-entry details with full
 absolute source/destination paths from the reviewed plan, including output root, optional
@@ -376,3 +380,42 @@ set folder and filename. Allow text selection/copying and wrap/scroll long paths
 details synchronised with selection and actions. Explain unresolved destinations instead
 of guessing a path. Clearly distinguish will-export, identical, choice-skipped, conflict
 review and blocked/omitted entries. Archive paths are also available when applicable.
+
+## Accepted export processing extension (DEC-037–038)
+
+The owner accepts the browser/import/export baseline for this extension. Stage numbers
+remain fixed and Stage 4 whole/pending. Verification is separate from owner acceptance.
+
+**REQ-PROC-01** Resolve format and processing defaults through template, project, set and
+image-type-in-set scope. Show effective format/origin and inheritance restoration. Preserve
+optional current-format annotations, saved choices and missing-source work; no migrations.
+**REQ-PROC-02** Support none/fit/crop-to-fill/pad with target recommendations or explicit
+dimensions, no implicit stretching, optional upscaling, actual output sizes, LANCZOS and
+RGB/RGBA background. PNG/JPEG/WebP/BMP encode through actual runtime capabilities.
+**REQ-PROC-03** Per-slot normalized oriented-original crop: centred largest initial rect,
+target aspect lock, free resize otherwise, inside/edge/corner interaction, reset/bounds.
+Preview scaling never alters coordinates; different assignments reset only that slot crop.
+**REQ-PROC-04** Original/output comparison in compact selected-slot editor; same recipe and
+geometry for preview/export. Expensive work off-thread, bounded caches, cancellation and
+generation/recipe/source-signature protection. No unnecessary full-resolution grid buffers.
+**REQ-PROC-05** Process from untouched originals; keep byte copying for no-op operations.
+Verify generated encoding/dimensions/digest, canonical converted suffix and resulting claims.
+Keep original protection, collision/overwrite review, partial results and failure safety.
+Recommendation violations stay advisory; genuine blockers affect only their operations.
+**REQ-PROC-06** Multi-frame/page/resolution containers copy completely when unchanged. Pixel
+processing needs explicit representative consent and identifies the static result; match
+inspection's first displayed frame/page or largest ICO, including APNG default-poster handling.
+**REQ-PROC-07** Retain straightforward metadata, including PNG prompt text, supported EXIF,
+XMP and compatible ICC where practical; remove stale orientation/dimensions. Document actual
+limits; no custom prompt mappings, sidecars or metadata UI. Keep complete original bytes.
+**REQ-PROC-08** Distinct derivative/original references and visible retention actions. Archive
+untouched managed originals by default; honor keep/discard, shared references and save-before-
+removal per successful assignment. Local originals are never removed. Open target folder
+opens an existing directory/ancestor without creating it. Update practical BMP/transparent
+PNG examples, with researched requirements separate from author choices and untested game use.
+**REQ-BG-01** Optional local automatic removal, unchecked per slot by default, before crop/
+resize/pad/encoding; preserve originals and source alpha. Persist choice; compare output to
+original. Disclose model terms/download/size/application storage before downloading. Reuse
+session and bound cached results; inference off-thread with cooperative cancellation and
+stale-result rejection. Missing dependency/model or failed inference must not substitute
+untreated output silently. No cloud API, mask editor or replacement-background feature.

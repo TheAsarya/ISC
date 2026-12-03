@@ -130,7 +130,8 @@ and `verification_notes` record documentary research, date, target edition/versi
 unenforced requirements, rather than implying an in-game test. Their guides separate
 actual ISC checks from documentary evidence. No new metadata status or schema field
 is introduced. BMP/PNG/WebP target-workflow requirements are documented in the guides;
-templates retain `{ext}`, and sample projects select inactive preserve format.
+templates retain `{ext}`. Current BGII/Wesnoth samples now demonstrate explicit image-type
+BMP/PNG formats and author-selected processing, detailed in their guides.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
 examples declare informational `template_schema_version = 4`; project examples annotate
@@ -218,17 +219,15 @@ permissions and metadata preservation remain Stage 6 execution responsibilities.
 passing lexical plan is not permission to write or a promise of source availability.
 Case folding is a conservative lexical comparison, not a filesystem query.
 
-Project `output.output_format` defaults by convention to
-`{"active":false,"format":"preserve"}` and is required explicitly. Other future
-choices may be recorded but `active` must remain false. All exports remain preserve
-until conversion is implemented. Future set `overrides.output_format` and
-`overrides.image_types.<image_type_id>.output_format` follow the same inactive shape;
-future precedence is image type → set → project. `output.processing.active` must also
-be false. These fields reserve preferences only; extension changes are not conversion.
+Project `output.output_format` defaults to inactive preserve, meaning inherit from the
+image type rather than forcing preserve over an explicit template format. Active overrides
+and processing now execute; see [the current processing contract](processing.md) for exact
+precedence, defaults, normalized per-slot data and original/derivative references. Earlier
+inactive-only restrictions are superseded in place; no old readers or migrations exist.
 
 ### Extension resolution and preview plans
 
-`build_plan` accepts a mapping from asset ID to explicit service-supplied
+`build_plan` accepts asset-ID or per-slot-ID mappings to explicit service-supplied
 `ExtensionResolution(format, extension=None)`. The caller must provide trustworthy
 content-format information; core never infers it from original names, reference suffixes,
 or potentially stale known metadata. Without it, `unresolved_extension` is reported
@@ -241,7 +240,8 @@ or converted. Mismatching/unknown format-extension pairs remain unresolved. With
 existing suffix, an explicit known format selects its canonical suffix (JPEG → jpg,
 TIFF → tif, otherwise the documented format's usual lowercase suffix). The alias table
 is a naming policy, not evidence that any decoder or codec was tested. Inactive project,
-set and image-type conversion preferences never change this preserve-only behaviour.
+set and image-type preferences still inherit; active effective formats now name planned
+encoded outputs. Services verify actual encoding, not this lexical plan alone.
 
 Plans retain the based root separately from each relative destination, slot/asset ID,
 source reference, preview, completion and issues. Invalid lexical paths can be shown
@@ -344,7 +344,7 @@ process continuously replacing directories. Export-path checks remain separate S
 
 Clearing/replacing an assignment retains its asset record and never deletes an original
 or managed file. No cleanup, finalisation, automatic redownload, project-close deletion,
-conversion or output-format activation is introduced.
+conversion was added only by the later authorized processing extension.
 
 ## Final Stage 3 identifier and description contract
 
@@ -512,7 +512,7 @@ known_metadata/provenance_url, and optional `web_origins` array. Each origin has
 and optional source_url (informational URI). Deduplication shares `assets/sha256/<digest>`
 bytes while retaining available source names/URLs. `original_reference` optionally uses the
 same AssetReference shape, reserving a distinct original/output link for future processing;
-no processing or automatic URL recovery is implemented. Local originals do not gain web
+processing uses that reference when present; no automatic URL recovery is implemented. Local originals do not gain web
 retention behaviour. Plain managed API imports are not automatically treated as web originals.
 
 After successful export, keep leaves managed references unchanged. Archive copies encoded
@@ -577,3 +577,11 @@ An unresolved destination displays its review blocker rather than a guessed outp
 The property representation is unchanged; defaults are creation/UI behaviour,
 not migrations or rewriting of stored keep/archive/discard values. Examples demonstrate
 archive with inherited per-set policies.
+
+## Current processing contract
+
+[processing.md](processing.md) is the authoritative current supplement: optional image-type
+formats, existing preference activation/precedence, encoder options, RGBA background, per-slot
+crop/removal records, output/original references and safe retention. It supersedes earlier
+preserve-only/future-processing descriptions. Both schema annotations remain informational;
+current shape validation, not version dispatch, determines acceptance.

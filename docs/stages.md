@@ -14,7 +14,7 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Accepted by owner at `0f8b49c` |
 | **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Pending — not started |
 | **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Single-image browser subset delivered / pending owner review; broader compatibility and bulk assignment remain incomplete |
-| **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions; advisory manual-identifier constraints (REQ-EXP-05). Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Implemented / pending owner review |
+| **6 — Export and Collision Handling** | Full plan before writes, copy plus the authorized conversion/resize/crop/removal extension, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions; advisory manual-identifier constraints (REQ-EXP-05). Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Implemented / pending owner review |
 | **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. Limited template authoring delivered early; remaining acceptance below. | Not complete; template-authoring subset delivered early, broader compatibility/scale not started |
 | **8 — Packaging and Release Verification** | Build distributable desktop app, verify clean-machine startup, persistence/import/export, packaged codecs and tested drag sources. Document exact support/environment, licensing decisions and remaining limitations before release. | Not started |
 
@@ -154,8 +154,7 @@ pending owner review**. Stage 4 is **not started**; later stage scope is unchang
 
 ## Deferred features (no new numbered stages)
 
-Source renaming; conversion, resizing/cropping/compositing/frame extraction/sheet
-assembly; SVG/HEIC/HEIF/DDS; managed cleanup and optional per-set finalisation;
+Source renaming; layer compositing, dedicated animation/frame editing and sheet assembly; SVG/HEIC/HEIF/DDS; managed cleanup and optional per-set finalisation;
 explicit template migration workflow; browser interface/backend. Future sheet export
 must permit multiple slots contributing to one image. Schedule these through explicit
 scope decisions without renumbering the canonical register.
@@ -266,3 +265,22 @@ uses archive and saves the effective policy. Existing explicit policies remain u
 invalid structures show concise property-specific errors. No stage scope/status change.
 Verification: 99 focused tests and full suite 408 passed / one privilege skip / four Qt
 warnings; Ruff, all 11 examples and diff checks passed. See the export verification record.
+
+## Authorized processing extension (current)
+
+Owner acceptance of the browser-import/export baseline precedes this extension. Stage 6
+adds conversion, resizing, normalized interactive cropping, practical metadata preservation,
+original/derivative references and optional automatic background removal. Stage 4 remains
+whole/pending; broader Stage 5, Stage 7 scale and Stage 8 packaging acceptance are unchanged.
+No stages are renumbered. The consolidated [refinement register](refinements.md) distinguishes
+implementation, verification and owner acceptance. Current [processing verification](verification/processing.md)
+records actual encoders, GUI/core/service tests, optional real inference and remaining limits.
+No screenshots or inspection walkthroughs are produced for this increment, as requested.
+
+Implemented / pending owner inspection after delivery checks: **447 passed, 2 skipped,
+4 existing Qt warnings**, plus separate real-inference smoke and clean installed-package
+checks. The skips are unavailable Windows directory-symlink privilege and the deliberate
+normal-suite real-model opt-in. Ruff, all 11 example contracts/semantic/parity/round trips,
+source/wheel builds and installed encoders/GUI processing without rembg passed. Actual local
+CPU removal produced transparent PNG and flattened JPEG while preserving original bytes;
+this is not game/photographic quality or packaged-release certification.

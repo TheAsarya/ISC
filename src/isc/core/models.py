@@ -104,6 +104,7 @@ class ImageType:
     requirements: ImageRequirements | None = None
     type_variable: TypeVariable | None = None
     description: str | None = None
+    output_format: str | None = None
 
 
 @dataclass(frozen=True)
@@ -172,6 +173,7 @@ class Asset:
     web_original: bool | None = None
     web_origins: tuple[dict, ...] | None = None
     original_reference: AssetReference | None = None
+    is_derivative: bool | None = None
 
 
 @dataclass(frozen=True, order=True)
@@ -186,6 +188,22 @@ class Assignment:
     image_type_id: str
     index: int
     asset_id: str
+
+
+@dataclass(frozen=True)
+class CropRect:
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class SlotProcessing:
+    image_type_id: str
+    index: int
+    crop: CropRect | None = None
+    remove_background: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,13 +222,22 @@ class FolderPolicy:
 
 @dataclass(frozen=True)
 class FormatPreference:
-    active: bool
-    format: Literal["preserve", "png", "jpeg", "webp"]
+    active: bool = False
+    format: Literal["preserve", "png", "jpeg", "webp", "bmp"] = "preserve"
 
 
 @dataclass(frozen=True)
 class ProcessingPreferences:
-    active: bool
+    active: bool = False
+    resize: str | None = None
+    width: int | None = None
+    height: int | None = None
+    allow_upscale: bool | None = None
+    background: str | None = None
+    jpeg_quality: int | None = None
+    webp_quality: int | None = None
+    webp_lossless: bool | None = None
+    representative: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -230,9 +257,10 @@ class SetInstance:
     repeat_counts: dict[str, int]
     assignments: list[Assignment]
     output_folder: FolderPolicy
-    # Inactive preferences are retained verbatim; no processing is performed.
+    # Inactive preferences inherit; active recipes execute only in the imaging service.
     overrides: dict = field(default_factory=dict)
     manual_values: list[SlotValue] | None = None
+    slot_processing: list[SlotProcessing] | None = None
 
 
 @dataclass

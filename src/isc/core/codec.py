@@ -9,6 +9,7 @@ from isc.core.models import (
     Assignment,
     Cardinality,
     Choice,
+    CropRect,
     FolderPolicy,
     FormatPreference,
     Group,
@@ -22,6 +23,7 @@ from isc.core.models import (
     ProcessingPreferences,
     Project,
     SetInstance,
+    SlotProcessing,
     SlotValue,
     Template,
     TemplateEntry,
@@ -106,5 +108,12 @@ def project_from_data(data: dict) -> Project:
         item["output_folder"] = FolderPolicy(**item["output_folder"])
         if "manual_values" in item:
             item["manual_values"] = [SlotValue(**v) for v in item["manual_values"]]
+        if "slot_processing" in item:
+            item["slot_processing"] = [
+                SlotProcessing(**{**v, "crop": CropRect(**v["crop"])})
+                if "crop" in v
+                else SlotProcessing(**v)
+                for v in item["slot_processing"]
+            ]
         sets.append(SetInstance(**item))
     return Project(**data, templates=templates, output=output, assets=assets, sets=sets)

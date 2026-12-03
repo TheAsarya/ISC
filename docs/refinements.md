@@ -1,0 +1,15 @@
+# Consolidated refinement register
+
+Stage numbers remain fixed. Implementation/testing and owner acceptance are separate.
+Historical checkpoint evidence stays in stages.md; current contracts are requirements.md,
+configuration.md and processing.md.
+
+| Refinement | Implementation | Owner acceptance |
+| --- | --- | --- |
+| Stage 3 baseline / independent placeholders and image-type descriptions | Implemented, baseline `0f8b49c` | Accepted before browser/export work |
+| Single-image browser imports, reviewed export and web-original retention | Implemented through `53e3bdd` | Browser/export workflow accepted as baseline for this processing extension; broader Stage 5 compatibility is incomplete |
+| Full review paths, partial default, archive default, informational project annotations and omitted retention default (DEC-034–036) | Implemented, prior verification recorded | No separate per-item acceptance claimed beyond the workflow-baseline statement |
+| Conversion, resize, interactive per-slot cropping, metadata, original/derivative references, target-folder convenience (DEC-037) | Implemented; verification in verification/processing.md | Pending owner inspection |
+| Optional automatic local background removal (DEC-038) | Implemented; mocked integration and separate real-inference evidence | Pending owner inspection |
+| Stage 4 complete desktop editing, broader drag-source/bulk verification, scale/packaging acceptance | Pending within existing stages | Not accepted as implemented |
+| Mask editor, cloud removal, background-image replacement, animation editing, layers and sheets | Deferred, no new numbered stage | Not authorized by this increment |

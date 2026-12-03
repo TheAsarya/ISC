@@ -1,7 +1,7 @@
 # Modest artwork subset, not a complete Spearman replacement or generated WML.
 template_schema_version = 4
 template_id = "wesnoth-spearman-javelin"
-template_version = "2.1.0"
+template_version = "3.0.0"
 label = "Wesnoth 1.18 - Spearman javelin artwork subset"
 
 [metadata]
@@ -42,6 +42,7 @@ label = "Base map sprite"
 group_id = "unit"
 filename_pattern = "{name}.{ext}"
 relative_output_path = "units/human-loyalists"
+output_format = "png"
 cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 72, height = 72, transparency = "required"}
@@ -50,10 +51,11 @@ requirements = {width = 72, height = 72, transparency = "required"}
 id = "ranged"
 label = "Javelin frames 1-3"
 description = """Prepare the three distinct ranged sprite files referenced by the Wesnoth 1.18.0 Spearman WML. Frame 2 is reused by its animation timing.
-The sample identifiers 1, 2 and 3 match that source. Other identifiers need corresponding WML edits; ISC does not generate WML or convert image formats."""
+The sample identifiers 1, 2 and 3 match that source. Other identifiers need corresponding WML edits; ISC does not generate WML. PNG output is now explicit."""
 group_id = "javelin"
 filename_pattern = "{name}-attack-ranged{type_variable}.{ext}"
 relative_output_path = "units/human-loyalists"
+output_format = "png"
 cardinality = {minimum = 3, maximum = 3, default_count = 3, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 72, height = 72, transparency = "required"}
@@ -73,6 +75,7 @@ label = "Dialogue portrait"
 group_id = "unit"
 filename_pattern = "{name}.{ext}"
 relative_output_path = "portraits/humans"
+output_format = "png"
 cardinality = {minimum = 0, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {transparency = "any"}

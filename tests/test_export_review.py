@@ -78,7 +78,7 @@ def test_complete_paths_clipboard_long_paths_and_selection(application, document
         assert item.source.is_absolute() and item.destination.is_absolute()
         assert dialog.source_path.toPlainText() == str(item.source)
         assert dialog.destination_path.toPlainText() == str(
-            document.path.parent / "export root/Lyra portraits/LYRAL.png"
+            document.path.parent / "export root/Lyra portraits/LYRAL.bmp"
         )
         assert copy_all(dialog.source_path) == str(item.source)
         assert copy_all(dialog.destination_path) == str(item.destination)

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QPlainTextEdit,
+    QPushButton,
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
@@ -22,13 +23,13 @@ from PySide6.QtWidgets import (
 class ExportReviewDialog(QDialog):
     def __init__(self, review, collision_policy="review", parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Review named export — original bytes")
+        self.setWindowTitle("Review named export — outputs and originals")
         self.resize(1120, 780)
         self.review = review
         layout = QVBoxLayout(self)
         layout.addWidget(
             QLabel(
-                "Review all destinations, warnings and omissions. No conversion. "
+                "Review output encoding/processing, destinations, originals and omissions. "
                 "Select one writer for duplicate claims."
             )
         )
@@ -63,7 +64,7 @@ class ExportReviewDialog(QDialog):
                 + ("\nOriginal archive: " + str(item.archive) if item.archive else "")
                 + "\nRetention: "
                 + item.retention,
-                "\n".join(item.warnings),
+                item.output_description + "\n" + "\n".join(item.warnings),
                 "\n".join(item.blockers) or item.existing,
             ]
             for column, text in enumerate(texts):
@@ -110,6 +111,9 @@ class ExportReviewDialog(QDialog):
         )
         self.partial.setChecked(True)
         layout.addWidget(self.partial)
+        open_folder = QPushButton("Open target folder")
+        open_folder.clicked.connect(self._open_target)
+        layout.addWidget(open_folder)
         self.feedback = QLabel("")
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
@@ -156,6 +160,8 @@ class ExportReviewDialog(QDialog):
         return "Will export — " + (
             "replace differing file explicitly"
             if item.existing == "different"
+            else "generate processed output"
+            if item.processed
             else "copy original bytes"
         )
 
@@ -190,6 +196,13 @@ class ExportReviewDialog(QDialog):
 
     def decisions(self):
         return {key: control.currentData() for key, control in self.actions.items()}
+
+    def _open_target(self):
+        from isc.desktop.folders import open_existing_folder
+
+        row = self.table.currentRow()
+        path = self.review.items[row].destination if row >= 0 else self.review.root
+        open_existing_folder(path or self.review.root)
 
     def _accept_review(self):
         decisions = self.decisions()

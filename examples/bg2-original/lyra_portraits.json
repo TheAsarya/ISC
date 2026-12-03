@@ -7,7 +7,7 @@
       "template": {
         "template_schema_version": 4,
         "template_id": "bg2-original-player-portraits",
-        "template_version": "1.0.0",
+        "template_version": "3.0.0",
         "label": "BGII original - player portraits (S/L)",
         "metadata": {
           "game": "Baldur's Gate II: Shadows of Amn",
@@ -18,7 +18,7 @@
             "https://www.dosdays.co.uk/media/games/baldur/BG2_Manual.pdf#page=12",
             "https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34"
           ],
-          "verification_notes": "Researched 2026-12-02: original BioWare/Black Isle manual p.11 (archival mirror), Appearance. Documentary evidence only; not tested in BGII. Small BMP must be 8-bit, large BMP 24-bit; ISC cannot enforce encoding/depth or convert. EE uses different sizes. See README.md."
+          "verification_notes": "Researched 2026-12-02: original BioWare/Black Isle manual p.11 (archival mirror), Appearance. Documentary evidence only; not tested in BGII. Small BMP must be 8-bit, large BMP 24-bit; ISC now encodes BMP, but generated RGB BMP is 24-bit; the small 8-bit requirement needs externally prepared indexed BMP and disabled pixel processing. EE uses different sizes. See README.md."
         },
         "fields": [
           {
@@ -44,6 +44,7 @@
             "group_id": "portraits",
             "filename_pattern": "{name}S.{ext}",
             "relative_output_path": ".",
+            "output_format": "bmp",
             "cardinality": {
               "minimum": 1,
               "maximum": 1,
@@ -65,6 +66,7 @@
             "group_id": "portraits",
             "filename_pattern": "{name}L.{ext}",
             "relative_output_path": ".",
+            "output_format": "bmp",
             "cardinality": {
               "minimum": 1,
               "maximum": 1,
@@ -84,7 +86,7 @@
       },
       "provenance": {
         "source": "bg2_original_player_portraits.toml",
-        "version": "1.0.0"
+        "version": "3.0.0"
       }
     }
   ],
@@ -102,7 +104,10 @@
       "format": "preserve"
     },
     "processing": {
-      "active": false
+      "active": true,
+      "resize": "crop",
+      "allow_upscale": false,
+      "background": "#ffffff"
     }
   },
   "assets": [],

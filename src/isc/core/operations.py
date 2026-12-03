@@ -229,6 +229,10 @@ def assign_asset(project: Project, slot: SlotId, asset_id: str | None) -> EditRe
             instance.assignments[position] = replacement
     elif replacement is not None:
         instance.assignments.append(replacement)
+    if not matches or matches[0].asset_id != asset_id:
+        from isc.core.processing import reset_crop
+
+        reset_crop(instance, slot.image_type_id, slot.index)
     return EditResult(True)
 
 
@@ -285,6 +289,21 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
             set_id=set_id,
             image_type_id=image_type_id,
             affected=affected,
+        )
+    processing_affected = [
+        s
+        for s in instance.slot_processing or ()
+        if s.image_type_id == image_type_id
+        and (s.crop is not None or s.remove_background)
+        and not card.index_origin <= s.index < card.index_origin + count
+    ]
+    if processing_affected:
+        return _reject(
+            project,
+            "occupied_count_reduction",
+            "Reset processing choices in removed slots before reducing count",
+            set_id=set_id,
+            image_type_id=image_type_id,
         )
     if instance.manual_values is not None:
         instance.manual_values[:] = [

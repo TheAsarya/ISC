@@ -93,7 +93,7 @@ def test_ambiguous_or_nonrelative_set_folders_rejected(project, folder):
         lambda p: p["sets"][0].pop("display_name"),
         lambda p: p["sets"][0].update(display_name=""),
         lambda p: p.update(unknown_setting=True),
-        lambda p: p["output"]["output_format"].update(active=True),
+        lambda p: p["output"]["output_format"].update(active=True, format="dds"),
         lambda p: p["sets"][0]["assignments"][0].update(index=-1),
         lambda p: p["sets"][0]["assignments"][0].pop("asset_id"),
         lambda p: p["assets"][1]["reference"].update(sha256="not-a-digest"),

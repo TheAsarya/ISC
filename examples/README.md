@@ -46,8 +46,8 @@ describe the same definition. TOML comments annotate authored settings; this sec
 `example_project_01.json` contains two sets using one embedded template. Alpha inherits the project's
 `{set_id}` subfolder policy; beta uses `characters/beta`. The alternative
 `{"mode":"root"}` uses the shared output root directly (covered by tests).
-Inactive output format settings reserve future conversion preferences; preserve is
-the default. No format setting performs conversion.
+Inactive project format settings inherit the template; active overrides and image-type
+formats now drive real conversion. Omitted template formats preserve inspected encoding.
 
 Both sets share assets. Two unrelated assets have the original name `image.png`.
 `local-a` references an external original relative to the project file's directory.
@@ -110,7 +110,7 @@ omit defaults so the researched sequence is not populated with identical filenam
 
 The current browser-import/export scope can prepare a fresh-source review from File →
 Export selected set / Export project. Save a personal copy first. Outputs preserve actual
-encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply conversion.
+bytes when untouched; explicit effective PNG/JPEG/WebP/BMP formats now use actual encoders.
 Review omissions/conflicts explicitly. Project/set web-original retention is described in
 [the configuration contract](../docs/configuration.md); original files are never renamed. See the
 [inspection walkthrough](../docs/verification/browser-export.md) for actual evidence and limits.
@@ -119,3 +119,7 @@ Sample projects now demonstrate the new-project archive policy for managed web o
 sets inherit unless explicitly overridden. Existing personal projects preserve their saved
 policy. Each export review starts with Export available entries enabled. Select a row to
 copy full paths from its details panel; unresolved conflicts still need an explicit choice.
+
+Current processing support and metadata/retention limits are defined in
+[processing.md](../docs/processing.md). Template outputs are default recommendations for ISC encoding,
+not evidence of successful game integration. Original and processed references remain distinct.

@@ -1,6 +1,6 @@
 """Fresh-source export review, conservative filesystem execution and web retention.
 
-Copy-only; core naming plans never authorise these writes. No source renaming/conversion.
+Copy or verified pixel processing; core naming plans never authorise filesystem writes.
 """
 
 import hashlib
@@ -17,10 +17,12 @@ from pathlib import Path
 from isc.core.issues import Location
 from isc.core.models import AssetReference
 from isc.core.paths import relative_problem
-from isc.core.planning import build_plan
+from isc.core.planning import ExtensionResolution, build_plan
+from isc.core.processing import effective_recipe
 from isc.services.imaging import image_issues, inspect_image
 from isc.services.managed import _check_node, _publish_exclusive, _verify_target
 from isc.services.persistence import ProjectDocument, path_reference, reference_path, save_project
+from isc.services.processing import RENDERS, needs_pixels
 from isc.services.web_import import Cancelled, check_cancel
 
 
@@ -85,7 +87,7 @@ def same_path(left, right):
         return False
 
 
-def checked_destination(root, relative, document, *, exported_source=None):
+def checked_destination(root, relative, document, *, exported_source=None, exported_output=None):
     if problem := relative_problem(relative, allow_dot=False):
         raise ValueError(problem)
     root = root.absolute()
@@ -104,6 +106,16 @@ def checked_destination(root, relative, document, *, exported_source=None):
             if ref is not None:
                 source = reference_path(ref, document.path)
                 if same_path(target, source):
+                    if (
+                        ref is asset.reference
+                        and ref.kind == "exported"
+                        and asset.original_reference is not None
+                        and exported_output is not None
+                        and str(target.absolute()).casefold()
+                        == str(exported_output.absolute()).casefold()
+                        == str(source.absolute()).casefold()
+                    ):
+                        continue  # Explicitly reviewed replacement of an owned derivative.
                     # A rebound exported original may already be its exact destination.
                     # This exception authorises verification/skip only, never a write.
                     if (
@@ -141,6 +153,10 @@ class ExportItem:
     archive: Path | None = None
     archive_relative: str | None = None
     archive_state: FileState | None = None
+    recipe: object | None = None
+    processed: bool = False
+    output_digest: str | None = None
+    output_description: str = "Untouched complete original"
 
     @property
     def key(self):
@@ -196,7 +212,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         check_cancel(cancel)
         progress(int(index * 70 / max(1, len(project.assets))), f"Inspecting {asset.original_name}")
         try:
-            source = reference_path(asset.reference, document.path)
+            source = reference_path(asset.original_reference or asset.reference, document.path)
             result = inspect_image(source).inspection
             if result.status != "ready" or result.extension is None:
                 raise ValueError(result.message or "Source cannot be inspected")
@@ -214,6 +230,73 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             )
         except (OSError, ValueError) as error:
             failures[asset.id] = str(error)
+    # Resolve each slot independently: shared originals can have different encodings/crops.
+    rendered_slots, render_failures, output_inspections, render_warnings = {}, {}, {}, {}
+    for instance in project.sets:
+        template = next(
+            (
+                e.template
+                for e in project.templates
+                if e.template.template_id == instance.template_id
+            ),
+            None,
+        )
+        if template is None:
+            continue
+        for assignment in instance.assignments:
+            from isc.core.models import SlotId
+
+            slot = SlotId(instance.id, assignment.image_type_id, assignment.index)
+            image_type = next(
+                (t for t in template.image_types if t.id == assignment.image_type_id), None
+            )
+            asset = assets.get(assignment.asset_id)
+            if not image_type or not asset or asset.id in failures:
+                continue
+            recipe = effective_recipe(project, instance, image_type, assignment.index)
+            try:
+                check_cancel(cancel)
+                if (
+                    asset.is_derivative
+                    and asset.original_reference is None
+                    and needs_pixels(recipe, inspections[asset.id].format)
+                ):
+                    raise ValueError(
+                        "Untouched original was discarded; "
+                        "assign an original before processing again"
+                    )
+                source = reference_path(asset.original_reference or asset.reference, document.path)
+                rendered = RENDERS.render(source, recipe, cancel, progress)
+                render_warnings[slot] = rendered.warnings
+                if rendered.processed:
+                    output_inspections[slot] = replace(
+                        inspections[asset.id],
+                        width=rendered.width,
+                        height=rendered.height,
+                        format=rendered.format,
+                        has_transparency=rendered.has_transparency,
+                    )
+                if file_state(source) != states[asset.id]:
+                    raise ValueError("Source changed during processing review")
+                resolutions[slot] = (
+                    ExtensionResolution(rendered.format)
+                    if rendered.processed
+                    else resolutions[asset.id]
+                )
+                rendered_slots[slot] = (
+                    recipe,
+                    rendered.processed,
+                    hashlib.sha256(rendered.payload).hexdigest()
+                    if rendered.payload
+                    else states[asset.id].digest,
+                    f"{rendered.format} {rendered.width}×{rendered.height}; "
+                    f"{rendered.representative}; format from {recipe.format_origin}; "
+                    f"resize {recipe.resize}; remove background {recipe.remove_background}",
+                )
+            except Cancelled:
+                raise
+            except Exception as error:
+                render_failures[slot] = str(error)
     plan = build_plan(project, resolutions)
     root = reference_path(project.output.root, document.path)
     instances = {s.id: s for s in project.sets}
@@ -239,6 +322,16 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             retention=retention_policy(project, instance),
         )
         items.append(item)
+        image_type = next(
+            t
+            for t in templates[instance.template_id].image_types
+            if t.id == entry.slot.image_type_id
+        )
+        item.recipe = effective_recipe(project, instance, image_type, entry.slot.index)
+        item.output_description = (
+            f"Requested format {item.recipe.format} ({item.recipe.format_origin}); "
+            f"resize {item.recipe.resize}; remove background {item.recipe.remove_background}"
+        )
         item.warnings = list(
             dict.fromkeys(
                 i.message
@@ -250,17 +343,42 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         if asset is None:
             item.blockers.append("No unambiguous source assignment")
             continue
+        original_ref = asset.original_reference or asset.reference
+        if asset.web_original and original_ref.kind == "managed":
+            if item.retention == "discard":
+                item.warnings.append(
+                    "Untouched managed original will be discarded only after verified output "
+                    "and saved references"
+                )
+        elif item.retention != "keep":
+            item.warnings.append(
+                "Original remains at its source; retention only removes managed web bytes"
+            )
         if (
             sum(a.id == asset.id for a in project.assets) != 1
             or sum(s.id == instance.id for s in project.sets) != 1
         ):
             item.blockers.append("Ambiguous stable source/set identity")
             continue
-        item.source = reference_path(asset.reference, document.path)
+        item.source = reference_path(asset.original_reference or asset.reference, document.path)
         if asset.id in failures:
             item.blockers.append(failures[asset.id])
             continue
         item.source_state = states[asset.id]
+        if entry.slot in render_failures:
+            item.blockers.append(render_failures[entry.slot])
+            continue
+        if entry.slot in rendered_slots:
+            item.warnings.extend(render_warnings.get(entry.slot, ()))
+            item.recipe, item.processed, item.output_digest, item.output_description = (
+                rendered_slots[entry.slot]
+            )
+        else:
+            item.output_digest = item.source_state.digest
+        if asset.is_derivative and asset.original_reference is None:
+            item.warnings.append(
+                "Untouched original discarded; copying existing derivative without reprocessing"
+            )
         image_type = next(
             t
             for t in templates[instance.template_id].image_types
@@ -269,7 +387,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         item.warnings.extend(
             i.message
             for i in image_issues(
-                inspections[asset.id],
+                output_inspections.get(entry.slot, inspections[asset.id]),
                 image_type.requirements,
                 Location(set_id=instance.id, image_type_id=image_type.id),
             )
@@ -287,6 +405,8 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
                 "invalid_naming_pattern",
                 "invalid_filename_pattern",
                 "invalid_type_variable",
+                "duplicate_slot_processing",
+                "invalid_crop",
             }
         ]
         if unsafe:
@@ -298,12 +418,15 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
                 entry.relative_destination,
                 document,
                 exported_source=item.source if asset.reference.kind == "exported" else None,
+                exported_output=reference_path(asset.reference, document.path)
+                if asset.is_derivative and asset.original_reference
+                else None,
             )
             item.destination_state = optional_state(item.destination)
             if item.destination_state:
                 item.existing = (
                     "identical"
-                    if item.destination_state.digest == item.source_state.digest
+                    if item.destination_state.digest == item.output_digest
                     else "different"
                 )
             item.duplicate_claim = claims[entry.relative_destination.casefold()] > 1
@@ -314,7 +437,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
                 )
             if (
                 asset.web_original
-                and asset.reference.kind == "managed"
+                and (asset.original_reference or asset.reference).kind == "managed"
                 and item.retention == "archive"
             ):
                 suffix = resolutions[asset.id].resolved()
@@ -344,9 +467,20 @@ def publish_copy(review, item, destination, relative, expected, *, replace_exist
     """Sibling temporary copy with source/target rechecks and exclusive new-file publication."""
     check_cancel(cancel)
     asset = next(a for a in review.document.project.assets if a.id == item.asset_id)
+    processed = item.processed and destination == item.destination
+    wanted = item.output_digest if processed else item.source_state.digest
+    exported_output = (
+        reference_path(asset.reference, review.document.path)
+        if asset.is_derivative and asset.original_reference
+        else None
+    )
     exported_source = item.source if asset.reference.kind == "exported" else None
     checked = checked_destination(
-        review.root, relative, review.document, exported_source=exported_source
+        review.root,
+        relative,
+        review.document,
+        exported_source=exported_source,
+        exported_output=exported_output,
     )
     if checked != destination:
         raise ValueError("Destination changed")
@@ -356,41 +490,47 @@ def publish_copy(review, item, destination, relative, expected, *, replace_exist
     if exported_source is not None and (
         str(destination.absolute()).casefold() == str(exported_source.absolute()).casefold()
     ):
-        if current == expected and current and current.digest == item.source_state.digest:
+        if current == expected and current and current.digest == wanted:
             return "identical"
         raise ValueError("Exported source changed since review; review again")
     if current != expected:
         # Sharing a single verified archive across successful assignments is intentional.
-        if current and current.digest == item.source_state.digest:
+        if current and current.digest == wanted:
             return "identical"
         raise ValueError("Destination changed since review; review again")
-    if current and current.digest == item.source_state.digest:
+    if current and current.digest == wanted:
         return "identical"
     if current is not None and not replace_existing:
         raise ValueError("Different existing content requires explicit replacement")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    checked_destination(review.root, relative, review.document)
+    checked_destination(review.root, relative, review.document, exported_output=exported_output)
     descriptor, temporary = tempfile.mkstemp(
         prefix=".isc-export-", suffix=".tmp", dir=destination.parent
     )
     os.close(descriptor)
     temporary = Path(temporary)
     try:
-        shutil.copy2(item.source, temporary)
+        if processed:
+            generated = RENDERS.render(item.source, item.recipe, cancel)
+            if not generated.payload or hashlib.sha256(generated.payload).hexdigest() != wanted:
+                raise ValueError("Generated output changed since review; review again")
+            with temporary.open("wb") as stream:
+                stream.write(generated.payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+        else:
+            shutil.copy2(item.source, temporary)
         check_cancel(cancel)
-        if (
-            file_state(temporary).digest != item.source_state.digest
-            or file_state(item.source) != item.source_state
-        ):
+        if file_state(temporary).digest != wanted or file_state(item.source) != item.source_state:
             raise ValueError("Source changed or copied bytes failed verification")
-        checked_destination(review.root, relative, review.document)
+        checked_destination(review.root, relative, review.document, exported_output=exported_output)
         if optional_state(destination) != expected:
             raise ValueError("Destination changed during copying")
         if expected is None:
             _publish_exclusive(temporary, destination)
         else:
             os.replace(temporary, destination)
-        if file_state(destination).digest != item.source_state.digest:
+        if file_state(destination).digest != wanted:
             raise ValueError("Published output failed verification")
         return "written"
     finally:
@@ -403,17 +543,41 @@ def apply_retention(review, successful, result):
     affected, paths = set(), {}
     for item in successful:
         asset = next(a for a in candidate.assets if a.id == item.asset_id)
-        if not asset.web_original or asset.reference.kind != "managed" or item.retention == "keep":
+        original = asset.original_reference or asset.reference
+        managed_web = bool(asset.web_original and original.kind == "managed")
+        if not item.processed and (not managed_web or item.retention == "keep"):
             continue
-        target = item.archive if item.retention == "archive" else item.destination
+        target = item.archive if managed_web and item.retention == "archive" else item.destination
         try:
-            if file_state(target).digest != item.source_state.digest:
-                raise ValueError("Replacement original is no longer verified")
-            ref = path_reference(target, review.document.path)
+            if item.processed and file_state(item.destination).digest != item.output_digest:
+                raise ValueError("Processed output changed before reference saving")
+            expected = item.source_state.digest if target == item.archive else item.output_digest
+            if file_state(target).digest != expected:
+                raise ValueError("Replacement original/output is no longer verified")
+            original_ref = None
+            if item.processed:
+                if not managed_web or item.retention == "keep":
+                    original_ref = original
+                elif item.retention == "archive":
+                    archived = path_reference(item.archive, review.document.path)
+                    original_ref = AssetReference("exported", archived.base, archived.path)
+                output = path_reference(item.destination, review.document.path)
+                ref = AssetReference("exported", output.base, output.path)
+            else:
+                output = path_reference(target, review.document.path)
+                ref = AssetReference("exported", output.base, output.path)
+            if (
+                ref == asset.reference
+                and original_ref == asset.original_reference
+                and bool(asset.is_derivative) == item.processed
+            ):
+                continue
             replacement = replace(
                 asset,
                 id="asset-" + uuid.uuid4().hex,
-                reference=AssetReference("exported", ref.base, ref.path),
+                reference=ref,
+                original_reference=original_ref,
+                is_derivative=item.processed or None,
             )
             candidate.assets.append(replacement)
             instance = next(s for s in candidate.sets if s.id == item.slot.set_id)
@@ -424,7 +588,8 @@ def apply_retention(review, successful, result):
                 for a in instance.assignments
             ]
             affected.add(asset.id)
-            paths[asset.id] = (item.source, asset.reference.sha256)
+            if managed_web and item.retention != "keep":
+                paths[asset.id] = (item.source, original.sha256)
         except (OSError, ValueError) as error:
             result.retention_errors.append(f"{item.key}: original retained: {error}")
     if not affected:

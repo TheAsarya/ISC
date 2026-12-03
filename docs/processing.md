@@ -1,0 +1,144 @@
+# Processing contract and limits
+
+This is the current processing supplement to configuration.md (DEC-037). It replaces
+the earlier preserve-only/inactive-processing restrictions. Stage 4 is still pending.
+
+## Settings and precedence
+
+Image types may declare `output_format = "preserve" | "png" | "jpeg" | "webp" | "bmp"`
+in TOML and embedded definitions. Omission means preserve. Filename patterns still use
+`{ext}`; no game-specific encoder branches exist.
+
+Effective format: template → active project `output.output_format` → active set
+`overrides.output_format` → active `overrides.image_types.<id>.output_format`.
+Each override uses `{ "active": true, "format": "png" }`. False means inherit;
+active preserve explicitly overrides an upstream conversion. New project defaults are
+inactive preserve, so they do not suppress template formats. The editor identifies the
+effective format and its origin; Restore inheritance clears the selected scope.
+
+Processing uses the existing `output.processing` object and matching set/image-type
+`processing` overrides. Active groups overlay their supplied fields in the same order;
+inactive groups inherit. Optional fields/defaults:
+
+| Field | Default / meaning |
+| --- | --- |
+| `active` | false, inherit/no project processing request |
+| `resize` | `none`, or `fit`, `crop`, `pad` |
+| `width`, `height` | inherit, then image-type recommendations; no implicit resize |
+| `allow_upscale` | false |
+| `background` | `#ffffff`; `#RRGGBB` or `#RRGGBBAA` |
+| `jpeg_quality` | 90, range 1–100 |
+| `webp_quality` | 90, range 1–100 |
+| `webp_lossless` | false |
+| `representative` | false; explicit consent to single-representative processing |
+
+The compact selected-slot editor can edit project/set/image-type-in-set scopes without
+filling the grid with encoder controls. Zero target controls mean inherit/template;
+editing another option does not bake the selected type's recommended dimensions into
+project defaults. A group edit stores the form's options; clear that group to inherit again.
+
+Per-slot choices are independent of shared assets and defaults:
+
+```json
+"slot_processing": [
+  {"image_type_id": "portrait", "index": 1,
+   "crop": {"x": 0.1, "y": 0.0, "width": 0.8, "height": 1.0},
+   "remove_background": false}
+]
+```
+
+Crop coordinates are normalized to the EXIF-oriented original. Width/height are positive;
+the complete rectangle must be inside [0,1]². Omitted crop means no manual crop. The
+canvas initially shows the largest centred rectangle matching the target aspect, or
+the full image without a target. Drag inside to move and edges/corners to resize;
+Reset uses the largest rectangle again. Canvas resizing never changes coordinates.
+An explicit target-aspect change shrinks an existing crop about its centre to fit the
+new ratio; reset can enlarge it. Changing/clearing an assignment resets its crop only,
+retaining inherited processing and the slot's removal choice. Configured removed slots
+must be reset before reducing counts; no reindexing or image reassignment occurs.
+
+## Geometry, previews and encoding
+
+One Qt-independent service pipeline is used for preview and export:
+orientation → optional automatic removal → manual crop → resize/padding → alpha flattening
+when required → encoding. No source pixels or files are modified. LANCZOS resampling
+preserves aspect; crop-to-fill uses fractional crop geometry rather than stretching.
+
+- none: no resize. A separate manual crop/removal/format change can still process pixels.
+- fit: contain within target width/height, without padding.
+- crop: fill target exactly when the source is large enough or upscaling is enabled.
+  With upscaling off, return the largest smaller result of that aspect (integer rounding).
+- pad: contain then centre on the exact target canvas. No upscaling still permits a larger
+  canvas. Padding can be transparent (`#00000000`); existing image alpha remains intact.
+
+Missing target dimensions block only an explicitly requested resize. Output canvases are
+limited to 64 megapixels, and Pillow source-size protections remain. The output preview
+states actual dimensions, encoding, representative and planned filename; the oriented
+original remains available for comparison. Missing sources retain recipes/crops on save.
+
+No-op recipes, including oversized fit without upscaling, retain byte copying. Matching
+format alone does not force re-encoding. Actual conversion selects canonical extensions
+(`jpeg` → `.jpg`); preserve mode uses inspected aliases, including `.jfif`. Encoders are
+checked at runtime. JPEG/BMP flatten against background RGB (ignore its alpha); PNG/WebP
+preserve alpha. Generated BMP uses RGB/24-bit: the original BGII small portrait's researched
+8-bit requirement is not implemented. An externally prepared indexed BMP can be copied
+unchanged with pixel processing disabled. No universal game-ready claim follows.
+
+Animated/multipage/multiresolution inputs copy unchanged as complete containers by default.
+Processing requires explicit representative consent: first displayed animation frame
+(APNG skips a separate default poster), first TIFF page, or largest ICO resolution, matching
+inspection/crop preview. The resulting static output is identified in preview/review;
+other frames/pages/resolutions are not exported by pixel processing. No animation editor.
+
+## Review, publication and originals
+
+Core owns recipe resolution and slot-specific naming. Services freshly inspect originals
+and generate/verify each proposed encoding before review; collisions use the final suffix.
+Review includes format origin, recipe, actual dimensions, absolute destinations and keep/
+archive/discard actions. Archive/discard refers to the untouched managed original, not
+the derivative. Export available entries remains enabled; warnings do not require overrides.
+
+Generated outputs are hashed for identical comparison, then regenerated (or read from the
+bounded cache) into sibling temporary files, verified against the reviewed digest and source
+state, and safely published. Unchanged paths retain the previous copy2 route. Existing
+containment/link/alias, duplicate-claim, explicit replacement, cancellation and partial-result
+safeguards remain. Outputs from a failed/cancelled entry do not authorize original removal.
+
+Processed assets use `reference` for the derivative and `original_reference` for an untouched
+local/managed/archive source, with `is_derivative: true`. Reprocessing reads the original.
+Local originals are never removed. Managed keep retains the working original; archive
+retains its complete encoded bytes under `_originals` and rebinds the original reference;
+explicit discard omits that reference only after successful processed output and project
+save. A derivative with no original reference cannot be processed again silently. Its
+unchanged bytes may still be copied after processing is disabled; the editor explains the
+missing original. Shared/retained references protect managed bytes. Saving failure keeps
+working originals. Identical re-export does not churn already-correct references.
+
+Review's Open target folder and the post-result status-bar action open an existing target
+directory/ancestor in the system file manager; they never create directories just to view them.
+
+## Metadata and performance boundaries
+
+Untouched copies and archived originals retain all encoded bytes. Processed PNG retains
+plain text keys, including generated prompt/workflow information; no custom prompt mapping
+or companion files are added. Supported EXIF (tested Artist) and RGB/RGBA ICC data are carried
+where supported. Orientation and stale pixel dimensions are removed; the oriented pixels
+are encoded once. Non-RGB-source profiles are dropped after RGB conversion. This is not a
+colour-managed CMYK workflow. XMP is retained only for unchanged geometry/orientation and
+the same encoding, avoiding stale cross-format/technical fields. PNG EXIF/XMP technical
+text blocks are excluded from generic text copying. Private metadata, MakerNotes,
+IPTC/Photoshop blocks and cross-format metadata equivalence are not guaranteed. Encoder-
+rejected metadata is omitted with an advisory warning rather than blocking output. DPI is
+source-derived where supported; no new DPI/bit-depth controls or metadata UI are introduced.
+
+Processing, download and inference run outside the GUI thread. Previews use generation/
+recipe/source-signature checks; cancellation invalidates old results immediately. Thumbnail
+buffers are bounded; derived encoded results cache at most four entries/32 MiB. Removal
+has a separate eight-entry/32 MiB compressed cache and one reusable CPU session. A removal
+operation rechecks dependencies/model instead of hiding unavailability behind a render cache.
+Full-resolution pixel buffers exist only during processing, not in project data or the grid.
+Cancellation is cooperative between phases/files/chunks: a running decoder, encoder, OS
+copy or ONNX kernel may finish before it is observed; closing the editor waits safely.
+
+See [background-removal terms/setup](background-removal.md) and
+[actual verification](verification/processing.md). Processing remains pending owner inspection.

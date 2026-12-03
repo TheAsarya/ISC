@@ -13,6 +13,7 @@ from isc.core.naming import (
     render,
 )
 from isc.core.paths import component_problem, join_relative, relative_problem
+from isc.core.processing import effective_recipe
 from isc.core.slots import effective_count
 from isc.core.validation import manual_value_usable, validate_project
 
@@ -98,9 +99,9 @@ class DestinationPlan:
 def build_plan(
     project: Project, extensions: dict[str, ExtensionResolution] | None = None
 ) -> DestinationPlan:
-    """Plan all sets, ignoring inactive future conversion preferences.
+    """Plan all sets using effective formats and explicit content resolutions.
 
-    Resolutions are keyed by asset ID, so a shared original has a consistent suffix.
+    Asset resolutions describe originals; per-slot resolutions describe processed outputs.
     Relative destinations exclude the explicitly based output root, retained separately.
     Even a lexically-ready entry still needs Stage 3/6 inspection/execution checks.
     """
@@ -165,7 +166,10 @@ def build_plan(
 
                 if asset_id is None:
                     problem("unassigned_slot", "No unambiguous asset assigned to this slot")
-                resolution = extensions.get(asset_id)
+                recipe = effective_recipe(project, instance, image_type, index)
+                resolution = extensions.get(slot, extensions.get(asset_id))
+                if slot not in extensions and recipe.format != "preserve":
+                    resolution = ExtensionResolution(recipe.format.upper())
                 extension = resolution.resolved() if resolution is not None else None
                 if extension is None:
                     problem(

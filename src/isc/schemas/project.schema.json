@@ -410,6 +410,15 @@
                     },
                     "description": {
                       "type": "string"
+                    },
+                    "output_format": {
+                      "enum": [
+                        "preserve",
+                        "png",
+                        "jpeg",
+                        "webp",
+                        "bmp"
+                      ]
                     }
                   },
                   "required": [
@@ -515,33 +524,68 @@
           "type": "object",
           "properties": {
             "active": {
-              "const": false
+              "type": "boolean"
             },
             "format": {
               "enum": [
                 "preserve",
                 "png",
                 "jpeg",
-                "webp"
+                "webp",
+                "bmp"
               ]
             }
           },
-          "required": [
-            "active",
-            "format"
-          ],
           "additionalProperties": false
         },
         "processing": {
           "type": "object",
           "properties": {
             "active": {
-              "const": false
+              "type": "boolean"
+            },
+            "resize": {
+              "enum": [
+                "none",
+                "fit",
+                "crop",
+                "pad"
+              ]
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32768
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32768
+            },
+            "allow_upscale": {
+              "type": "boolean"
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+            },
+            "jpeg_quality": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "webp_quality": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "webp_lossless": {
+              "type": "boolean"
+            },
+            "representative": {
+              "type": "boolean"
             }
           },
-          "required": [
-            "active"
-          ],
           "additionalProperties": false
         }
       },
@@ -772,6 +816,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "is_derivative": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -899,21 +946,18 @@
                 "type": "object",
                 "properties": {
                   "active": {
-                    "const": false
+                    "type": "boolean"
                   },
                   "format": {
                     "enum": [
                       "preserve",
                       "png",
                       "jpeg",
-                      "webp"
+                      "webp",
+                      "bmp"
                     ]
                   }
                 },
-                "required": [
-                  "active",
-                  "format"
-                ],
                 "additionalProperties": false
               },
               "image_types": {
@@ -929,27 +973,71 @@
                       "type": "object",
                       "properties": {
                         "active": {
-                          "const": false
+                          "type": "boolean"
                         },
                         "format": {
                           "enum": [
                             "preserve",
                             "png",
                             "jpeg",
-                            "webp"
+                            "webp",
+                            "bmp"
                           ]
                         }
                       },
-                      "required": [
-                        "active",
-                        "format"
-                      ],
+                      "additionalProperties": false
+                    },
+                    "processing": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "resize": {
+                          "enum": [
+                            "none",
+                            "fit",
+                            "crop",
+                            "pad"
+                          ]
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 32768
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 32768
+                        },
+                        "allow_upscale": {
+                          "type": "boolean"
+                        },
+                        "background": {
+                          "type": "string",
+                          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+                        },
+                        "jpeg_quality": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "webp_quality": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "webp_lossless": {
+                          "type": "boolean"
+                        },
+                        "representative": {
+                          "type": "boolean"
+                        }
+                      },
                       "additionalProperties": false
                     }
                   },
-                  "required": [
-                    "output_format"
-                  ],
                   "additionalProperties": false
                 }
               },
@@ -960,6 +1048,56 @@
                   "archive",
                   "discard"
                 ]
+              },
+              "processing": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "resize": {
+                    "enum": [
+                      "none",
+                      "fit",
+                      "crop",
+                      "pad"
+                    ]
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32768
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32768
+                  },
+                  "allow_upscale": {
+                    "type": "boolean"
+                  },
+                  "background": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+                  },
+                  "jpeg_quality": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "webp_quality": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "webp_lossless": {
+                    "type": "boolean"
+                  },
+                  "representative": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [],
@@ -993,6 +1131,62 @@
                 "image_type_id",
                 "index",
                 "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "slot_processing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "image_type_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]*$"
+                },
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "crop": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "remove_background": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "image_type_id",
+                "index"
               ],
               "additionalProperties": false
             }

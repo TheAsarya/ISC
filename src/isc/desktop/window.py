@@ -240,6 +240,9 @@ class MainWindow(QMainWindow):
             self.retention.addItem(label, value)
         self.retention.currentIndexChanged.connect(self._retention_changed)
         self.project_form.addRow("Web-original retention", self.retention)
+        processing_defaults = QPushButton("Output format and processing…")
+        processing_defaults.clicked.connect(lambda: self._edit_selected_processing("project"))
+        self.project_form.addRow(processing_defaults)
         settings_row = QHBoxLayout()
         self.project_toggle = QToolButton()
         self.project_toggle.setText("Project settings")
@@ -830,6 +833,9 @@ class MainWindow(QMainWindow):
                 lambda _: self._set_retention_changed(retention.currentData())
             )
             self.set_form.addRow("Web-original retention", retention)
+            set_processing = QPushButton("Output format and processing…")
+            set_processing.clicked.connect(lambda: self._edit_selected_processing("set"))
+            self.set_form.addRow(set_processing)
             self.set_form.addRow("Set output folder", folder)
             self.set_form.addRow("Custom subfolder", self.set_folder_path)
             self.set_folder_feedback = QLabel(self._folder_draft_problem(instance.id, draft) or "")
@@ -925,6 +931,7 @@ class MainWindow(QMainWindow):
                     card.clear_requested.connect(self._clear_slot)
                     card.file_dropped.connect(self._assign_path)
                     card.web_dropped.connect(self._import_web)
+                    card.processing_requested.connect(self._edit_processing)
                     card.drop_rejected.connect(self._message)
                     self.grid.addWidget(card, row, column)
                     column += 1
@@ -1250,11 +1257,20 @@ class MainWindow(QMainWindow):
                     )
                 )
                 report += "\n" + "\n".join(result.retention_errors)
+                from isc.desktop.folders import open_existing_folder
+
+                self._last_export_root = review.root
+                if not hasattr(self, "open_export_folder"):
+                    self.open_export_folder = QPushButton("Open export target folder")
+                    self.statusBar().addPermanentWidget(self.open_export_folder)
+                    self.open_export_folder.clicked.connect(
+                        lambda: open_existing_folder(self._last_export_root)
+                    )
                 self._message(report)
 
             decisions, partial = dialog.decisions(), dialog.partial.isChecked()
             self._run_service(
-                "Export original bytes",
+                "Export reviewed outputs",
                 lambda cancel, progress: execute_export(
                     review,
                     decisions,
@@ -1312,6 +1328,54 @@ class MainWindow(QMainWindow):
         if path:
             self._assign_path(slot, Path(path))
 
+    def _edit_processing(self, slot, scope="image type in set"):
+        if not self.document or self._exclusive_operation:
+            return
+        from isc.desktop.processing_dialog import ProcessingDialog
+
+        generation = self._generation
+        assignment = self._assignment(slot)
+        asset = next(
+            (a for a in self.document.project.assets if assignment and a.id == assignment.asset_id),
+            None,
+        )
+        source = (
+            reference_path(asset.original_reference or asset.reference, self.document.path)
+            if asset
+            else None
+        )
+        if asset and asset.is_derivative and asset.original_reference is None:
+            source = None
+        dialog = ProcessingDialog(self.document, slot, source, self, scope)
+        if asset and asset.is_derivative and asset.original_reference is None:
+            dialog.status.setText(
+                "Untouched original discarded. Disable processing to copy the "
+                "current output, or assign an original to process again."
+            )
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        dialog.deleteLater()
+        if accepted:
+            if generation != self._generation or assignment != self._assignment(slot):
+                self._message("Project or assignment changed; processing draft was not applied.")
+                return
+            current_assets = {a.id: a for a in self.document.project.assets}
+            dialog.project.assets[:] = [current_assets.get(a.id, a) for a in dialog.project.assets]
+            self.document.project = dialog.project
+            self._changed()
+
+    def _edit_selected_processing(self, scope):
+        if not self.document:
+            return
+        instance, template = self._selected()
+        if instance and template:
+            slots = generate_slots(instance, template)
+            if slots:
+                self._edit_processing(slots[0], scope)
+                return
+        self._message(
+            "Add a set with an active image slot to edit template-aware processing defaults."
+        )
+
     def _assign_path(self, slot, path):
         if not self.document or not self._confirm_slot(slot, "Replace"):
             return
@@ -1347,7 +1411,7 @@ class MainWindow(QMainWindow):
         self._requests[asset.id] = request
         self.inspections.pop(asset.id, None)
         try:
-            path = reference_path(asset.reference, self.document.path)
+            path = reference_path(asset.original_reference or asset.reference, self.document.path)
         except ValueError as error:
             self.inspections[asset.id] = Inspection("missing", message=str(error))
             self._requests.pop(asset.id, None)
@@ -1369,7 +1433,9 @@ class MainWindow(QMainWindow):
                 continue
             inspection = self.inspections.get(asset.id)
             try:
-                path = reference_path(asset.reference, self.document.path)
+                path = reference_path(
+                    asset.original_reference or asset.reference, self.document.path
+                )
                 signature = source_signature(path)
             except ValueError:
                 continue
@@ -1397,7 +1463,9 @@ class MainWindow(QMainWindow):
             return
         inspection = preview.inspection
         try:
-            signature = source_signature(reference_path(asset.reference, self.document.path))
+            signature = source_signature(
+                reference_path(asset.original_reference or asset.reference, self.document.path)
+            )
         except ValueError:
             return
         if inspection.signature != signature:

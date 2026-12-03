@@ -113,7 +113,7 @@ recipes; this researched recipe keeps upstream frame names without inventing ext
 
 The current browser-import/export scope can prepare a fresh-source review from File →
 Export selected set / Export project. Save a personal copy first. Outputs preserve actual
-encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply conversion.
+bytes when untouched; explicit effective PNG/JPEG/WebP/BMP formats now use actual encoders.
 Review omissions/conflicts explicitly. Project/set web-original retention is described in
 [the configuration contract](../../docs/configuration.md); original files are never renamed. See the
 [inspection walkthrough](../../docs/verification/browser-export.md) for actual evidence and limits.
@@ -122,3 +122,12 @@ Sample projects now demonstrate the new-project archive policy for managed web o
 sets inherit unless explicitly overridden. Existing personal projects preserve their saved
 policy. Each export review starts with Export available entries enabled. Select a row to
 copy full paths from its details panel; unresolved conflicts still need an explicit choice.
+
+Current processing support and metadata/retention limits are defined in
+[processing.md](../../docs/processing.md). Template outputs are default recommendations for ISC encoding,
+not evidence of successful game integration. Original and processed references remain distinct.
+
+The current template explicitly encodes PNG. The sample's base/ranged image-type overrides
+use fit-and-pad to their researched 72×72 recommendations, no upscaling and transparent
+padding (#00000000). This is an author-selected preparation recipe; WML path definitions
+and animation timing remain separate and no WML is generated.

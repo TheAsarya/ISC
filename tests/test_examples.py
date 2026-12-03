@@ -40,9 +40,12 @@ def test_practical_templates_and_empty_projects_conform(folder, filename):
     plan = build_plan(project)
     assert not [i for i in plan.issues if i.category == "integrity"]
     assert not [i for i in plan.issues if i.code == "destination_collision"]
-    assert all(e.destination_preview.endswith(".{ext}") for e in plan.entries)
+    extension = (
+        ".bmp" if folder.startswith("bg2") else ".png" if folder.startswith("wesnoth") else ".{ext}"
+    )
+    assert all(e.destination_preview.endswith(extension) for e in plan.entries)
     assert project.output.output_format.format == "preserve"
-    assert not project.output.output_format.active and not project.output.processing.active
+    assert not project.output.output_format.active  # Template formats remain authoritative.
 
 
 @pytest.mark.parametrize(
@@ -66,7 +69,7 @@ def test_bg_editions_keep_distinct_documented_dimensions_and_suffixes(folder, ex
         assert (image_type.requirements.width, image_type.requirements.height) == (width, height)
         assert image_type.filename_pattern == "{" + stem_field + "}" + suffix + ".{ext}"
     previews = {e.slot.image_type_id: e.destination_preview for e in build_plan(project).entries}
-    assert previews == {key: f"Lyra/LYRA{value[2]}.{{ext}}" for key, value in expected.items()}
+    assert previews == {key: f"Lyra/LYRA{value[2]}.bmp" for key, value in expected.items()}
     assert update_field(project, project.sets[0].id, stem_field, "ABCDEFG").accepted
     assert not [i for i in validate_project(project) if i.code == "invalid_field"]
     update_field(project, project.sets[0].id, stem_field, "ABCDEFGH")
@@ -80,7 +83,7 @@ def test_wesnoth_pack_matches_three_distinct_source_frames_without_zero_padding(
     ranged = [e for e in plan.entries if e.slot.image_type_id == "ranged"]
     assert [e.slot.index for e in ranged] == [1, 2, 3]
     assert [e.destination_preview for e in ranged] == [
-        f"{instance.display_name}/units/human-loyalists/spearman-attack-ranged{i}.{{ext}}"
+        f"{instance.display_name}/units/human-loyalists/spearman-attack-ranged{i}.png"
         for i in (1, 2, 3)
     ]
     before = project_data(project)
@@ -106,7 +109,7 @@ def test_st_optional_variants_use_label_prefix_and_preserve_slot_identity():
 
 
 @pytest.mark.parametrize("folder,filename", PACKS)
-def test_practical_packs_preserve_inspected_suffix_and_do_not_pretend_to_convert(folder, filename):
+def test_practical_packs_plan_effective_encoding_without_doing_io(folder, filename):
     project = deepcopy(project_for(folder, filename))
     instance = project.sets[0]
     slot = generate_slots(instance, project.templates[0].template)[0]
@@ -124,6 +127,5 @@ def test_practical_packs_preserve_inspected_suffix_and_do_not_pretend_to_convert
         for e in build_plan(project, {asset.id: ExtensionResolution("PNG")}).entries
         if e.slot == slot
     )
-    assert entry.relative_destination.endswith(".png")
-    # In particular, BMP/WebP documented target formats are not a hidden schema feature.
-    assert not entry.relative_destination.endswith((".bmp", ".webp"))
+    assert entry.relative_destination.endswith(".bmp" if folder.startswith("bg2") else ".png")
+    # This pure plan is not evidence of an encoder; generated-file tests verify actual bytes.

@@ -387,6 +387,15 @@
           },
           "description": {
             "type": "string"
+          },
+          "output_format": {
+            "enum": [
+              "preserve",
+              "png",
+              "jpeg",
+              "webp",
+              "bmp"
+            ]
           }
         },
         "required": [

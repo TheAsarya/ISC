@@ -1,7 +1,7 @@
 # Original BGII: Shadows of Amn, NOT Enhanced Edition. See README.md for evidence.
 template_schema_version = 4
 template_id = "bg2-original-player-portraits"
-template_version = "1.0.0"
+template_version = "3.0.0"
 label = "BGII original - player portraits (S/L)"
 
 [metadata]
@@ -13,7 +13,7 @@ reference_urls = [
   "https://www.dosdays.co.uk/media/games/baldur/BG2_Manual.pdf#page=12",
   "https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34",
 ]
-verification_notes = "Researched 2026-12-02: original BioWare/Black Isle manual p.11 (archival mirror), Appearance. Documentary evidence only; not tested in BGII. Small BMP must be 8-bit, large BMP 24-bit; ISC cannot enforce encoding/depth or convert. EE uses different sizes. See README.md."
+verification_notes = "Researched 2026-12-02: original BioWare/Black Isle manual p.11 (archival mirror), Appearance. Documentary evidence only; not tested in BGII. Small BMP must be 8-bit, large BMP 24-bit; ISC now encodes BMP, but generated RGB BMP is 24-bit; the small 8-bit requirement needs externally prepared indexed BMP and disabled pixel processing. EE uses different sizes. See README.md."
 
 [[fields]]
 id = "name"
@@ -34,6 +34,7 @@ label = "Small S - 38 x 60"
 group_id = "portraits"
 filename_pattern = "{name}S.{ext}"
 relative_output_path = "."
+output_format = "bmp"
 cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 38, height = 60, transparency = "any"}
@@ -44,6 +45,7 @@ label = "Large L - 110 x 170"
 group_id = "portraits"
 filename_pattern = "{name}L.{ext}"
 relative_output_path = "."
+output_format = "bmp"
 cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 110, height = 170, transparency = "any"}

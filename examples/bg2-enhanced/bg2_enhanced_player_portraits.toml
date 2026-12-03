@@ -1,7 +1,7 @@
 # BGII Enhanced Edition manual profile; separate from bg2-original.
 template_schema_version = 4
 template_id = "bg2-enhanced-player-portraits"
-template_version = "2.0.0"
+template_version = "3.0.0"
 label = "BGII Enhanced Edition - portraits (L/M/S)"
 
 [metadata]
@@ -10,7 +10,7 @@ edition = "Desktop Enhanced Edition; Amn Survival Guide profile (patch unspecifi
 asset_type = "custom player portrait pack"
 verification = "illustrative-unverified"
 reference_urls = ["https://files.beamdog.com/files/BGIIEE-AmnSurvivalGuide_en.pdf#page=34"]
-verification_notes = "Researched 2026-12-02: publisher-hosted Amn Survival Guide p.33 specifies S 54x84, M 169x266, L 210x330 BMP names and 200 dpi. Required L and optional M/S are author-selected pack completion defaults, not a verified engine minimum. Manual profile is not a test of current patch scaling/selection. ISC does not enforce BMP, bit depth or DPI and performs no conversion. See README.md."
+verification_notes = "Researched 2026-12-02: publisher-hosted Amn Survival Guide p.33 specifies S 54x84, M 169x266, L 210x330 BMP names and 200 dpi. Required L and optional M/S are author-selected pack completion defaults, not a verified engine minimum. Manual profile is not a test of current patch scaling/selection. ISC now encodes BMP for this template; DPI remains source-derived and game use is untested. See README.md."
 
 [[fields]]
 id = "portrait_stem"
@@ -32,6 +32,7 @@ label = "Large L - 210 x 330"
 group_id = "portraits"
 filename_pattern = "{portrait_stem}L.{ext}"
 relative_output_path = "."
+output_format = "bmp"
 cardinality = {minimum = 1, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 210, height = 330, transparency = "any"}
@@ -42,6 +43,7 @@ label = "Medium M - 169 x 266"
 group_id = "portraits"
 filename_pattern = "{portrait_stem}M.{ext}"
 relative_output_path = "."
+output_format = "bmp"
 cardinality = {minimum = 0, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 169, height = 266, transparency = "any"}
@@ -52,6 +54,7 @@ label = "Small S - 54 x 84"
 group_id = "portraits"
 filename_pattern = "{portrait_stem}S.{ext}"
 relative_output_path = "."
+output_format = "bmp"
 cardinality = {minimum = 0, maximum = 1, default_count = 1, index_origin = 1}
 numbering = {padding = 1}
 requirements = {width = 54, height = 84, transparency = "any"}

@@ -205,6 +205,23 @@ def validate_project(project: Project) -> list[Issue]:
             issue("unknown_template", "Set template reference does not resolve", loc)
             continue
         image_types = {t.id: t for t in template.image_types}
+        from isc.core.processing import crop_problem
+
+        seen_processing = set()
+        for saved in instance.slot_processing or ():
+            key = (saved.image_type_id, saved.index)
+            detail_loc = replace(loc, image_type_id=saved.image_type_id, index=saved.index)
+            if key in seen_processing:
+                issue(
+                    "duplicate_slot_processing",
+                    "Resolve duplicate slot processing records",
+                    detail_loc,
+                )
+            seen_processing.add(key)
+            if saved.image_type_id not in image_types:
+                issue("unknown_image_type", "Processing image type is not defined", detail_loc)
+            if problem := crop_problem(saved.crop):
+                issue("invalid_crop", problem, detail_loc)
         field_defs = {f.id: f for f in template.fields}
         for field_id in instance.fields.keys() - field_defs.keys():
             issue(

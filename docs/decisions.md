@@ -289,3 +289,23 @@ values still receive contextual errors. The same current schema/model handles al
 no version dispatch, migration, alias or old-format branch. Use concise structural error
 formatting for failed project opens and retain the current document. Retention execution
 safeguards and pending owner-review status remain unchanged.
+
+**DEC-037 — agreed export extension, 2026-12-03:** Owner accepts the browser/export baseline
+for this work. Supersede project-only output-format restrictions and processing deferrals:
+optional image-type formats plus active project/set/image-type-in-set overrides use the
+existing preference objects. One service recipe drives output preview/review/export; core
+owns resolution/naming and normalized geometry, desktop owns interaction. Keep no-op byte
+copies, advisory recommendations and safe publication. Explicit representative consent is
+required for static processing of containers. Preserve straightforward metadata with declared
+limits, distinct original/derivative references and verified save/shared-retention safeguards.
+Update practical examples in place. Stage 4 stays pending; processing is pending owner inspection.
+
+**DEC-038 — selected optional local remover, 2026-12-03:** Pin rembg 2.0.88 CPU and explicit
+U²-NetP, rather than inheriting rembg's default model or adding cloud services. MIT backend;
+Apache-2.0 upstream model attribution with the author's separate dataset caution recorded
+in background-removal.md. No project licence is selected. First-use model preparation is
+disclosed/confirmed, application-level, checked and atomic; inference never auto-downloads.
+Removal is off per slot by default, before geometry and encoding. Reuse session and bounded
+compressed cache; unavailable/error/cancelled/stale results do not silently become untreated
+exports. Real inference evidence is separate from network-independent mocked integration.
+No mask editor, background-image replacement or animation editing.

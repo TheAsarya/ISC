@@ -1,5 +1,10 @@
 # Stage 3 scoped field naming: current verification
 
+Historical checkpoint: the [current independent-placeholder contract and verification](independent-identifiers.md)
+supersede any exclusive-placeholder, numeric project-format or constraint-preview instructions below.
+The recorded checks still describe their original checkpoint.
+
+
 Verified **2026-12-02** on Windows x64, CPython 3.13.18, PySide6-Essentials/Qt 6.12.1
 and Pillow 12.3.0 in the existing repository `.venv`. Stage 3 remains **implemented /
 pending owner review**. Stage 4 is **not started**; later stage scope is unchanged.

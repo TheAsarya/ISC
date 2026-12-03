@@ -62,7 +62,7 @@ boolean. No examples are downloaded, decoded, exported, or cleaned up in Stage 1
 
 ## Current project and preview workflow
 
-Projects use **project_schema_version 4 only**. All committed projects have required set display names
+Projects use **project_schema_version 5 only**. All committed projects have required set display names
 independent of filename fields; templates are embedded as embedded templates with optional
 informational provenance. Earlier project formats are rejected; there is no migration.
 
@@ -83,7 +83,7 @@ icons have tooltips and accessible names. IDs/provenance are under **View → Se
 The real-example [refinement walkthrough and screenshots](../docs/verification/stage3-refinements.md)
 show the current GUI; earlier screenshots/verification are historical evidence.
 
-Authored templates use `template_schema_version = 3`, `template_id` and
+Authored templates use `template_schema_version = 4`, `template_id` and
 `template_version`; project entries store that same definition under `template`.
 See the [final ISC naming map](../docs/configuration.md#final-naming-map) for current authoring keys.
 
@@ -94,7 +94,7 @@ require corresponding WML edits. Newly added manual slots without a declared def
 automatic numbering and their explicit folder policies. Native controls/recovery and
 verification are covered in [the final Stage 3 walkthrough](../docs/verification/stage3-final.md).
 
-`template_schema_version = 3` in these examples is an informational authoring annotation,
+`template_schema_version = 4` in these examples is an informational authoring annotation,
 not a loading requirement. Omit it or use another positive integer without changing
 content validation. Standalone and saved embedded definitions preserve that value/omission;
 actual invalid definitions still fail. Project/application schema gates are unchanged.

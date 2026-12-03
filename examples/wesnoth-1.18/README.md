@@ -65,18 +65,18 @@ All assignments/assets start empty. Output is an ignored staging root; no game d
 touched. Metadata remains `illustrative-unverified`: source research is established,
 but no Wesnoth load, rendering or WML integration test was performed.
 
-Projects use `project_schema_version = 4`: display names are separate from template fields, and template
+Projects use `project_schema_version = 5`: display names are separate from template fields, and template
 entries contain embedded templates plus optional informational provenance. Expand **Set settings**
 for filename fields/counts, use the small Browse/Clear icons on each slot, and use
 **View → Set details** for IDs. Project settings also start collapsed.
 
-Authored templates use `template_schema_version = 3`, `template_id` and
+Authored templates use `template_schema_version = 4`, `template_id` and
 `template_version`; project entries store that same definition under `template`.
 See the [final ISC naming map](../../docs/configuration.md#final-naming-map) for current authoring keys.
 
 ## Manual identifiers and descriptions (Stage 3 refinement)
 
-Template revision 2.0.0 changes the ranged filenames to `{name}-attack-ranged{type_variable}.{ext}`.
+Template revision 2.1.0 changes the ranged filenames to `{name}-attack-ranged{type_variable}.{ext}`.
 Each card has a **Frame identifier** text control; the sample explicitly supplies `1`,
 `2`, `3`, matching the pinned WML filenames. Newly added sets leave these blank: enter
 values yourself, with no automatic sequence. The author-selected numeric-text rule
@@ -86,7 +86,7 @@ This does not establish a new game requirement or integration test.
 
 Slots display Base, Ranged 1–3, Portrait in declaration order. Identifiers never change
 internal slot identity/order or image assignments. Open the information button next to Browse/Clear in each image preview box to read/copy
-its wrapped descriptions while editing; descriptions start hidden, outside Set settings. Try an invalid value to see labelled feedback and unresolved naming,
+its wrapped descriptions while editing; descriptions start hidden, outside Set settings. Try an out-of-constraint value to see labelled advisory feedback with its filename retained,
 then correct it; unfilled/invalid identifiers can still save. Slot quantity remains the
 existing count control (the source-specific ranged count is fixed at three).
 
@@ -95,7 +95,7 @@ staging folder, separate from WML paths. Rename updates that folder; choosing a 
 folder or `{set_id}` keeps it independent. A slash or Windows-invalid display name shows
 an unresolved folder rather than creating nested directories. No export/conversion occurs.
 
-`template_schema_version = 3` in these examples is an informational authoring annotation,
+`template_schema_version = 4` in these examples is an informational authoring annotation,
 not a loading requirement. Omit it or use another positive integer without changing
 content validation. Standalone and saved embedded definitions preserve that value/omission;
 actual invalid definitions still fail. Project/application schema gates are unchanged.
@@ -104,3 +104,9 @@ Manual-variable defaults are supported, but deliberately omitted here: a literal
 unchanged to every new frame slot and would duplicate names. The sample explicitly supplies
 1/2/3, and newly created sets require entered frame values. For a default demonstration use
 the synthetic pack's optional Badge. Defaults never refill loaded or explicitly cleared values.
+
+The ranged image type has its own multiline `description`. Open the information button
+in its shared heading above the frames to read/select/copy it once while assigning images.
+It is informational and is not repeated in each frame's help. Other per-slot help remains
+beside Browse/Clear. `{index}` can be combined with `{type_variable}` for other authored
+recipes; this researched recipe keeps upstream frame names without inventing extra suffixes.

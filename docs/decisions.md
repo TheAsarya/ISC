@@ -129,12 +129,11 @@ stay schema 2. Make all descriptive template metadata optional, with arbitrary o
 verification text and no inserted default. Supersede DEC-012/025's status restrictions;
 existing evidence notes remain factual, with no new game/codec compatibility claim.
 
-Add optional per-type identifier_mode (omitted=automatic); manual type_variable defines
+Add optional per-type exclusive identifier selector (omitted=automatic); manual type_variable defines
 label, text/integer kind, description and applicable constraints. Per-set manual_values
 stores stable type/index/value records separately from assignments. No fabricated defaults.
 WIP invalid values save and unresolve filenames. Extend DEC-013 count protection to entered
-manual values; clear images and values explicitly before reduction. `{type_variable}` is
-manual-filename-only; `{index}` is automatic-filename-only. Reuse existing validation;
+manual values; clear images and values explicitly before reduction. That checkpoint used mutually exclusive placeholders, superseded by DEC-031. Reuse existing validation;
 duplicate values are allowed unless destinations conflict. Add descriptions/adjacent
 labelled feedback, without a new editing framework or add/remove-slot workflow.
 
@@ -191,3 +190,26 @@ Record Stage 6 requirement REQ-EXP-05: manual constraints are advisory, so enter
 Unsafe paths/components and collisions remain protected. This task does not implement export
 or change current validation/preview handling. Stage 3 stays pending owner review; later
 stages are not started by this refinement.
+
+## Independent placeholders and image-type descriptions
+
+**DEC-031 — agreed/selected, 2026-12-03:** Remove the former exclusive selector directly,
+with no aliases/readers/migrations. Optional type_variable presence defines editable slot
+values. `{index}` and `{type_variable}` independently substitute and may coexist. An absent
+referenced definition or unused definition produces one contextual error with a correction,
+not per-slot/unknown-placeholder cascades. Default initialisation, stable identities,
+assignments, count safeguards and collisions remain. Project schema is now 5; authored
+examples annotate template content revision 4 (still optional/informational); application
+schema remains 2. Replace all current examples/snapshots in place.
+
+Representable entered values outside constraints retain filenames and advisory warnings.
+The previous planner gate contradicted this requested behaviour; remove that inconsistent
+gate without weakening constraint feedback/default-definition checks or path/collision
+safeguards. Missing/unusable substitutions stay separate. REQ-EXP-05 remains mandatory
+for Stage 6; no export execution is added.
+
+Add optional description directly to image types. One expandable shared information box
+per active type avoids repeating long text on every frame. Reuse plain wrapped selectable/
+copyable help; no empty boxes or readiness effects. Existing per-card naming/variable
+information buttons remain. Wesnoth 2.1.0 demonstrates the shared practical description.
+Stage 3 remains pending owner inspection; Stage 4 is not started.

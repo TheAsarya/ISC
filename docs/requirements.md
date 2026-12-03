@@ -51,7 +51,7 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Projects require `project_schema_version = 4` and settings require
+**REQ-CFG-08** Projects require `project_schema_version = 5` and settings require
 `application_schema_version = 2`. Templates are validated by contents, not by an exact
 `template_schema_version` match. This optional positive-integer annotation is preserved,
 including omission; examples conventionally declare 3. It never selects a reader or
@@ -246,15 +246,19 @@ Dwarf Fortress scale work and broader compatibility verification remain Stage 7.
 
 **REQ-CFG-11** All descriptive template metadata/container is optional; verification
 is arbitrary optional text with no artificial default or validity/readiness semantics.
-Identity, schema and operational definition fields remain required.
+Identity, rule revision and operational definition fields remain required; the template
+schema revision annotation remains optional/informational.
 
-**REQ-CORE-05** Automatic identifier mode (also omission) retains sequential `{index}`.
-Manual mode defines a labelled text/integer `{type_variable}` with applicable existing
-field constraints. Store values by stable slot identity separately from assignments;
+**REQ-CORE-05** `{index}` retains sequential numbering independently of an optional
+labelled text/integer `type_variable` definition. Both placeholders may occur in one
+filename; a definition must be used by that type, and its placeholder requires a definition.
+Apply existing field constraints. Store values by stable slot identity separately from assignments;
 never fabricate sequential values. Optional literal defaults apply independently to initial
 and newly added slots only; omitted defaults leave slots unfilled. Never refill existing,
-cleared or loaded values during loading, form rebuilds or source refresh. Invalid/missing values remain editable/saveable and
-unresolve naming previews. Count reduction rejects removal of images or entered manual
+cleared or loaded values during loading, form rebuilds or source refresh. Representable values
+outside constraints remain editable/saveable, generate filenames
+and advisory warnings; only missing/unusable values leave substitutions unresolved. Count
+reduction rejects removal of images or entered manual
 values and identifies affected slots. Increasing counts preserves existing data. Detect
 conflicts by destination, not duplicate values alone; validate placeholder scope.
 
@@ -299,3 +303,13 @@ remain advisory. For example, entered integer 15 outside recommended bounds 1–
 `frame-15.{ext}` and must not block export solely for that violation. Preserve unsafe-path,
 Windows component/traversal and collision safeguards. This task records the requirement only;
 no export implementation or changes to advisory validation/current preview behaviour.
+
+**REQ-CFG-14** `{index}` and optional defined `{type_variable}` are independent filename
+placeholders and may coexist. Definitions are required exactly when referenced. Missing/
+unused definitions produce one contextual error naming the type and correction; do not
+cascade unknown-placeholder or per-slot missing-value errors for that same definition.
+
+**REQ-UI-07** Image types accept optional informational `description`. Display a shared
+expandable wrapped multiline selectable/copyable information box near the type's preview
+group, available during assignment/inspection. Avoid repeating long text for each slot;
+omission produces no empty box. Description content never affects validation/readiness.

@@ -102,8 +102,8 @@ class ImageType:
     cardinality: Cardinality
     numbering: Numbering
     requirements: ImageRequirements | None = None
-    identifier_mode: Literal["automatic", "manual"] | None = None
     type_variable: TypeVariable | None = None
+    description: str | None = None
 
 
 @dataclass(frozen=True)

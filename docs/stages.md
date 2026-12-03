@@ -160,7 +160,7 @@ explicit template migration workflow; browser interface/backend. Future sheet ex
 must permit multiple slots contributing to one image. Schedule these through explicit
 scope decisions without renumbering the canonical register.
 
-## Current final Stage 3 refinements
+## Stage 3 final-refinement checkpoint (superseded below)
 
 The owner authorises optional descriptive metadata, manual per-image identifiers,
 field descriptions/actionable validation, persistent dialog directories, explicit
@@ -173,7 +173,7 @@ checks, and native practical-example walkthrough/screenshots. See
 Stage 3 remains **implemented / pending owner inspection**. Stage 4 is **not started**;
 Stages 5–8 retain their existing statuses, including Stage 7's limited early subset only.
 
-## Current Stage 3 template-annotation correction
+## Stage 3 template-annotation checkpoint
 
 Template contents now determine validity regardless of the optional positive-integer
 `template_schema_version` annotation. Both authored/embedded definitions use the same
@@ -183,7 +183,7 @@ the exact template-number gate in earlier checkpoints, not their historical test
 See [verification](verification/template-annotations.md). Stage 3 remains **implemented /
 pending owner inspection**; Stage 4 and later scope/status are unchanged.
 
-## Current Stage 3 manual-default refinement
+## Stage 3 manual-default checkpoint
 
 Optional literal defaults for supported text/integer manual identifiers apply only when
 slots are created (including count increases), never increment or refill existing/cleared
@@ -192,3 +192,15 @@ embedded example demonstrate the existing representation. See [verification](ver
 Stage 3 remains **implemented / pending owner review**. Stage 6's advisory-constraint
 non-regression requirement (REQ-EXP-05) is recorded, without export or validation changes.
 Stages 4–8 retain their prior statuses; no new stage or migration/compatibility work.
+
+## Current Stage 3 independent placeholders and type descriptions
+
+Replace the exclusive selection mechanism with optional type_variable definitions; index
+and editable-variable placeholders can coexist. Single contextual definition errors avoid
+cascades. Add shared image-type descriptions. Preserve literal defaults, stable assignments,
+count controls/collisions and advisory constraint handling; correct the inconsistent preview
+gate while retaining warnings and safety checks. Current projects use schema 5; template
+examples annotate content revision 4, with schema annotation still optional/informational.
+See [verification and practical walkthrough](verification/independent-identifiers.md).
+Stage 3 remains **implemented / pending owner inspection**; Stage 4 is **not started**.
+Stage 6 remains unimplemented with the advisory-constraint non-regression requirement.

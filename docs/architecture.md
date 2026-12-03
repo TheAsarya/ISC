@@ -135,7 +135,7 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 
 ## Stage 3 service and desktop APIs
 
-`Project` uses `project_schema_version = 4`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
+`Project` uses `project_schema_version = 5`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
 redundant wrapper; every lookup uses `entry.template.template_id`, and version is read from the
 embedded template too. `TemplateProvenance(source=None, version=None)` is optional
 informational data with no version-match or game-verification semantics. Codec output
@@ -220,12 +220,13 @@ The packaged template schema is embedded unchanged in the project contract. See 
 ## Final Stage 3 editing refinements
 
 `TypeVariable` adapts to existing field-definition/value semantics; no parallel structural
-validator is introduced. `ImageType.identifier_mode` defaults semantically to automatic
-when omitted; manual definitions use `type_variable`. Optional `SetInstance.manual_values`
+validator is introduced. Optional `ImageType.type_variable` defines an editable per-slot identifier.
+`{index}` independently provides sequential numbering; both placeholders may coexist. Optional `SetInstance.manual_values`
 contains `SlotValue(image_type_id, index, value)` independently of `Assignment`.
 `update_manual_value` accepts WIP primitive values without changing assignment/identity.
 Count edits guard images and entered values atomically, listing affected slots. Plans
-unresolve invalid manual names and retain readiness issues. Ordering follows template
+unresolve missing/unusable substitutions; representable constraint violations retain
+filenames and advisory `manual_constraint` warnings. Ordering follows template
 arrays then internal indices, while sets still sort by stable ID in lexical plans.
 
 Desktop manual controls use editable text for WIP preservation, parsing integer controls
@@ -243,7 +244,7 @@ with native overwrite prompts suppressed and explicit Overwrite/Rename/Cancel. P
 still owns atomic publication and rebasing; the active document changes only on success.
 Folder drafts and stale-worker protection retain their existing mechanisms.
 
-Project schema 4 and template schema 3 replace the prior contracts in place, without
+Project schema 5 and template content contract 4 replace the prior contracts in place, without
 migrations or aliases. Application TOML stays schema 2; dialog folders are QSettings data.
 `{set_name}` is an explicit folder built-in and the new-project default; it validates
 as one component before substitution. Filename semantics do not gain that placeholder.
@@ -254,7 +255,7 @@ See configuration.md for exact data and placeholder scope. Stage 4 is not starte
 The single packaged JSON Schema checks the current template structure regardless of
 its optional `template_schema_version` annotation. The annotation is an optional positive
 integer in the dataclass and codec, retained without selecting a schema or normalizing
-to the examples' conventional 3. The same schema is embedded in the project contract;
+to the examples' conventional 4. The same schema is embedded in the project contract;
 loading/saving a project preserves the annotation or its omission. Core template/domain
 validation remains unchanged and independent of that number. This is not a legacy reader
 or alternate-model branch: superseded keys remain unsupported. Project/application version
@@ -280,4 +281,4 @@ initialisation is added. Count-reduction guards/collision planning remain unchan
 Stage 6 must treat manual constraint warnings as advisory: entered 15 outside recommended
 1–12 still resolves `frame-15.{ext}` and cannot alone prevent export. Unsafe components,
 traversal and destination collisions remain blockers. This is a future acceptance requirement;
-current validation/Stage 3 preview handling and export scope are unchanged by this task.
+constraint checks/default-definition checks remain in place; export is still unimplemented.

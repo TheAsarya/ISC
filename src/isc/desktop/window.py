@@ -101,6 +101,8 @@ class MainWindow(QMainWindow):
         self.selected_set_id: str | None = None
         self._folder_drafts: dict[str, FolderDraft] = {}
         self.slot_cards: dict[SlotId, SlotCard] = {}
+        self.type_descriptions = {}
+        self.type_description_buttons = {}
         self.field_controls = {}
         self.field_feedback = {}
         self.count_controls = {}
@@ -795,13 +797,30 @@ class MainWindow(QMainWindow):
             if item.widget():
                 item.widget().deleteLater()
         self.slot_cards.clear()
+        self.type_descriptions.clear()
+        self.type_description_buttons.clear()
         instance, template = self._selected()
         if instance and template:
             try:
                 slots = generate_slots(instance, template)
                 types = {t.id: t for t in template.image_types}
-                for position, slot in enumerate(slots):
+                row, column = 0, 0
+                previous_type = None
+                for slot in slots:
                     image_type = types[slot.image_type_id]
+                    if image_type.id != previous_type:
+                        if (
+                            previous_type is not None
+                            and types[previous_type].description
+                            and column
+                        ):
+                            row, column = row + 1, 0
+                        if image_type.description:
+                            if column:
+                                row, column = row + 1, 0
+                            self.grid.addWidget(self._type_information(image_type), row, 0, 1, 3)
+                            row += 1
+                        previous_type = image_type.id
                     minimum = image_type.cardinality.minimum
                     context = (
                         f"Required type · at least {minimum} assigned"
@@ -814,8 +833,7 @@ class MainWindow(QMainWindow):
                         if definition.description
                     ]
                     if (
-                        image_type.identifier_mode == "manual"
-                        and image_type.type_variable is not None
+                        image_type.type_variable is not None
                         and image_type.type_variable.description
                     ):
                         variable = image_type.type_variable
@@ -826,10 +844,7 @@ class MainWindow(QMainWindow):
                         context,
                         description="\n\n".join(descriptions),
                     )
-                    if (
-                        image_type.identifier_mode == "manual"
-                        and image_type.type_variable is not None
-                    ):
+                    if image_type.type_variable is not None:
                         definition = image_type.type_variable
                         value = next(
                             (
@@ -857,11 +872,44 @@ class MainWindow(QMainWindow):
                     card.clear_requested.connect(self._clear_slot)
                     card.file_dropped.connect(self._assign_path)
                     card.drop_rejected.connect(self._message)
-                    self.grid.addWidget(card, position // 3, position % 3)
+                    self.grid.addWidget(card, row, column)
+                    column += 1
+                    if column == 3:
+                        row, column = row + 1, 0
                     self.slot_cards[slot] = card
             except ValueError as error:
                 self.grid.addWidget(QLabel(str(error)), 0, 0)
         self.update_feedback()
+
+    def _type_information(self, image_type):
+        """One shared description per declared image type, not one long copy per slot."""
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        header = QHBoxLayout()
+        header.addWidget(QLabel(image_type.label))
+        button = QToolButton()
+        button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxInformation))
+        button.setObjectName(f"type-description-toggle-{image_type.id}")
+        button.setCheckable(True)
+        button.setToolTip("Show or hide image-type description")
+        button.setAccessibleName(f"Show image-type description: {image_type.label}")
+        header.addWidget(button)
+        header.addStretch()
+        layout.addLayout(header)
+        information = self._information_box(image_type.description)
+        information.setObjectName(f"type-description-{image_type.id}")
+        information.hide()
+        layout.addWidget(information)
+        button.toggled.connect(information.setVisible)
+        button.toggled.connect(
+            lambda expanded: button.setAccessibleName(
+                f"{'Hide' if expanded else 'Show'} image-type description: {image_type.label}"
+            )
+        )
+        self.type_descriptions[image_type.id] = information
+        self.type_description_buttons[image_type.id] = button
+        return container
 
     @staticmethod
     def _information_box(text):

@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import replace
 
 from isc.core.issues import Issue, Location
-from isc.core.models import NamingField, Project, Template
+from isc.core.models import NamingField, Project, Template, TypeVariable
 from isc.core.naming import PatternError, check_filename_pattern, check_pattern, placeholders
 from isc.core.paths import output_root_problem, reference_base_matches, relative_problem
 from isc.core.slots import effective_count
@@ -53,6 +53,15 @@ def field_problems(definition: NamingField, value) -> list[str]:
             f"{label}: {value}; permitted range {definition.minimum}–{definition.maximum}"
         )
     return problems
+
+
+def manual_value_usable(definition: TypeVariable, value) -> bool:
+    """Representability only; recommended constraints are reported separately."""
+    return (
+        (isinstance(value, str) and value != "")
+        if definition.kind == "text"
+        else type(value) is int
+    )
 
 
 def _definition_issues(definition: NamingField, loc: Location, *, reserved=True) -> list[Issue]:
@@ -122,33 +131,38 @@ def validate_template(template: Template, location: Location | None = None) -> l
         card = image_type.cardinality
         if not card.minimum <= card.default_count <= card.maximum:
             error("invalid_cardinality", "Require minimum <= default_count <= maximum", loc)
-        # Structural schemas ensure nonnegative origins; all such origins are supported.
-        try:
-            check_filename_pattern(
-                image_type.filename_pattern,
-                field_ids,
-                manual=image_type.identifier_mode == "manual",
-            )
-            if image_type.identifier_mode == "manual" and "index" in placeholders(
-                image_type.filename_pattern
-            ):
-                raise PatternError("Manual types use {type_variable}, not {index}")
-        except PatternError as exc:
-            error("invalid_filename_pattern", str(exc), loc)
         variable = image_type.type_variable
-        if image_type.identifier_mode == "manual":
-            if variable is None:
+        try:
+            used = "type_variable" in placeholders(image_type.filename_pattern)
+            if used and variable is None:
                 error(
-                    "invalid_type_variable", "Manual mode requires a type_variable definition", loc
+                    "invalid_type_variable",
+                    f"Image type {image_type.label!r} ({image_type.id}): "
+                    "add a type_variable definition or remove {type_variable} "
+                    "from its filename_pattern",
+                    loc,
+                )
+            elif variable is not None and not used:
+                error(
+                    "invalid_type_variable",
+                    f"Image type {image_type.label!r} ({image_type.id}): "
+                    "use {type_variable} in its filename_pattern or remove its unused definition",
+                    loc,
                 )
             else:
-                issues.extend(
-                    _definition_issues(
-                        variable.as_field(), replace(loc, field_id="type_variable"), reserved=False
-                    )
+                check_filename_pattern(image_type.filename_pattern, field_ids)
+        except PatternError as exc:
+            error(
+                "invalid_filename_pattern",
+                f"Image type {image_type.label!r} ({image_type.id}): {exc}",
+                loc,
+            )
+        if variable is not None:
+            issues.extend(
+                _definition_issues(
+                    variable.as_field(), replace(loc, field_id="type_variable"), reserved=False
                 )
-        elif variable is not None:
-            error("invalid_type_variable", "type_variable requires manual mode", loc)
+            )
         if problem := relative_problem(image_type.relative_output_path):
             error("invalid_template_path", problem, loc)
     return issues
@@ -239,6 +253,13 @@ def validate_project(project: Project) -> list[Issue]:
         if instance.output_folder.mode == "custom":
             if problem := relative_problem(instance.output_folder.path):
                 issue("invalid_set_folder", problem, loc, "readiness")
+        invalid_variable_types = {
+            i.location.image_type_id
+            for i in issues
+            if i.code == "invalid_type_variable"
+            and i.location.template_id == template.template_id
+            and i.location.set_id is None
+        }
         seen_values = set()
         for manual in instance.manual_values or ():
             key = (manual.image_type_id, manual.index)
@@ -254,10 +275,13 @@ def validate_project(project: Project) -> list[Issue]:
                 )
             seen_values.add(key)
             image_type = image_types.get(manual.image_type_id)
-            if image_type is None or image_type.identifier_mode != "manual":
+            if image_type is not None and image_type.id in invalid_variable_types:
+                continue
+            if image_type is None or image_type.type_variable is None:
                 issue(
                     "invalid_type_variable",
-                    "Manual value refers to a nonmanual/unknown type",
+                    "Manual value refers to an unknown type "
+                    "or a type without a variable definition",
                     value_loc,
                 )
             elif (
@@ -269,7 +293,7 @@ def validate_project(project: Project) -> list[Issue]:
                     "inactive_manual_value", "Manual identifier is outside active slots", value_loc
                 )
         for image_type in template.image_types:
-            if image_type.identifier_mode != "manual" or image_type.type_variable is None:
+            if image_type.type_variable is None or image_type.id in invalid_variable_types:
                 continue
             origin = image_type.cardinality.index_origin
             for index in range(origin, origin + effective_count(instance, image_type)):
@@ -286,9 +310,12 @@ def validate_project(project: Project) -> list[Issue]:
                     if len(values) == 1
                     else [f"{image_type.type_variable.label}: a value is required"]
                 )
+                advisory = len(values) == 1 and manual_value_usable(
+                    image_type.type_variable, values[0]
+                )
                 for message in messages:
                     issue(
-                        "invalid_manual_value",
+                        "manual_constraint" if advisory else "invalid_manual_value",
                         f"{image_type.label} / slot {index}: {message}",
                         value_loc,
                         "readiness",

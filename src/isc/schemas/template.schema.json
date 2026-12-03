@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/template.schema.json",
-  "title": "ISC template v3",
+  "title": "ISC template content contract v4",
   "type": "object",
   "properties": {
     "template_schema_version": {
@@ -313,12 +313,6 @@
             "required": [],
             "additionalProperties": false
           },
-          "identifier_mode": {
-            "enum": [
-              "automatic",
-              "manual"
-            ]
-          },
           "type_variable": {
             "oneOf": [
               {
@@ -390,6 +384,9 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": [

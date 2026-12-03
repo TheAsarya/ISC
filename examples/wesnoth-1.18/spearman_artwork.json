@@ -1,13 +1,13 @@
 {
-  "project_schema_version": 4,
+  "project_schema_version": 5,
   "project_id": "wesnoth-spearman-study",
   "project_name": "Wesnoth - Spearman javelin study",
   "templates": [
     {
       "template": {
-        "template_schema_version": 3,
+        "template_schema_version": 4,
         "template_id": "wesnoth-spearman-javelin",
-        "template_version": "2.0.0",
+        "template_version": "2.1.0",
         "label": "Wesnoth 1.18 - Spearman javelin artwork subset",
         "metadata": {
           "game": "The Battle for Wesnoth",
@@ -69,9 +69,9 @@
           {
             "id": "ranged",
             "label": "Javelin frames 1-3",
+            "description": "Prepare the three distinct ranged sprite files referenced by the Wesnoth 1.18.0 Spearman WML. Frame 2 is reused by its animation timing.\nThe sample identifiers 1, 2 and 3 match that source. Other identifiers need corresponding WML edits; ISC does not generate WML or convert image formats.",
             "group_id": "javelin",
             "filename_pattern": "{name}-attack-ranged{type_variable}.{ext}",
-            "identifier_mode": "manual",
             "relative_output_path": "units/human-loyalists",
             "cardinality": {
               "minimum": 3,
@@ -119,7 +119,7 @@
       },
       "provenance": {
         "source": "wesnoth_spearman_javelin.toml",
-        "version": "1.0.0"
+        "version": "2.1.0"
       }
     }
   ],

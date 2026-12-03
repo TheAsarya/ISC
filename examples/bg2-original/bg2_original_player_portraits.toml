@@ -1,5 +1,5 @@
 # Original BGII: Shadows of Amn, NOT Enhanced Edition. See README.md for evidence.
-template_schema_version = 3
+template_schema_version = 4
 template_id = "bg2-original-player-portraits"
 template_version = "1.0.0"
 label = "BGII original - player portraits (S/L)"

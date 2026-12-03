@@ -559,10 +559,10 @@ def test_gui_create_save_reopen_uses_scoped_headers_and_keeps_domain_fields(wind
     window.field_controls["name"].setText("asset-name")
     assert window.save()
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["project_schema_version"] == 4
+    assert data["project_schema_version"] == 5
     assert data["project_name"] == "Manually named collection"
     template = data["templates"][0]["template"]
-    assert template["template_schema_version"] == 3
+    assert template["template_schema_version"] == 4
     assert template["template_id"] == data["sets"][0]["template_id"]
     assert data["sets"][0]["id"] == identity
     assert data["sets"][0]["fields"]["name"] == "asset-name"
@@ -813,7 +813,7 @@ def test_template_registration_uses_contents_not_version_annotation(window, tmp_
     from isc.services.contracts import load_document
 
     source = TEMPLATE.read_text(encoding="utf-8")
-    original = "template_schema_version = 3"
+    original = "template_schema_version = 4"
     source = source.replace(
         original, "" if annotation is None else f"template_schema_version = {annotation}"
     )
@@ -850,7 +850,7 @@ def test_manual_defaults_in_gui_only_initialise_new_slots(window, tmp_path, kind
     source = TEMPLATE.read_text(encoding="utf-8")
     source = source.replace(
         'filename_pattern = "{name}_{mood}_{rank}_expression_{index}.{ext}"',
-        'filename_pattern = "frame-{type_variable}.{ext}"\nidentifier_mode = "manual"',
+        'filename_pattern = "frame-{type_variable}.{ext}"',
     )
     source += (
         '\n[image_types.type_variable]\nlabel = "Frame value"\nkind = ' + json.dumps(kind) + "\n"
@@ -905,3 +905,37 @@ def test_manual_defaults_in_gui_only_initialise_new_slots(window, tmp_path, kind
         initial,
     ]
     assert window._assignment(slots[1]) == assignment
+
+
+def test_image_type_description_is_shared_copyable_and_informational(window, tmp_path):
+    assert window.new_project(tmp_path / "type-help.json", "Type help")
+    assert window.load_template(TEMPLATE.parent / "wesnoth-1.18/wesnoth_spearman_javelin.toml")
+    identity = window.add_set("wesnoth-spearman-javelin")
+    QApplication.processEvents()
+    assert window.type_descriptions.keys() == {"ranged"}
+    description = window.type_descriptions["ranged"]
+    assert len(window.grid_widget.findChildren(QLabel, "type-description-ranged")) == 1
+    assert not description.isVisible() and description.wordWrap()
+    assert "Frame 2 is reused" in description.text() and "\n" in description.text()
+    for index in (1, 2, 3):
+        card = window.slot_cards[SlotId(identity, "ranged", index)]
+        assert description.text() not in card.description.text()
+    before = project_data(window.document.project)
+    QTest.mouseClick(window.type_description_buttons["ranged"], Qt.MouseButton.LeftButton)
+    assert description.isVisible()
+    description.setFocus()
+    description.setSelection(0, len(description.text()))
+    QTest.keyClick(description, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+    assert QApplication.clipboard().text() == description.text()
+    assert project_data(window.document.project) == before
+    slot = SlotId(identity, "ranged", 1)
+    window.slot_cards[slot].manual_control.setText("12345")
+    window._assign_path(slot, image(tmp_path / "owned.png"))
+    wait_for_images(window)
+    assert "ranged12345.png" in window.slot_cards[slot].destination.text()
+    assert "maximum 3" in window.slot_cards[slot].feedback.text()
+    assert description.isVisible()
+    assert window.save()
+    assert window.open_path(window.document.path)
+    assert window.type_descriptions["ranged"].text() == description.text()
+    assert window.slot_cards[slot].manual_control.text() == "12345"

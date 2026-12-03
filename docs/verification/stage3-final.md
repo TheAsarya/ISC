@@ -1,5 +1,10 @@
 # Final Stage 3 refinements and inspection
 
+Historical checkpoint: the [current independent-placeholder contract and verification](independent-identifiers.md)
+supersede any exclusive-placeholder, numeric project-format or constraint-preview instructions below.
+The recorded checks still describe their original checkpoint.
+
+
 Historical checkpoint: its strict template-version gate is superseded by the
 [content-based template correction](template-annotations.md). Other results below describe
 this checkpoint without claiming support for superseded property representations.

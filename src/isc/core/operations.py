@@ -62,7 +62,7 @@ def _reject(
 
 def create_project(project_id: str, project_name: str, output_root: PathReference) -> Project:
     return Project(
-        4,
+        5,
         project_id,
         project_name,
         [],
@@ -115,7 +115,7 @@ def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | No
 def _manual_defaults(image_type: ImageType, indices: range) -> list[SlotValue]:
     """Materialise one literal value per new slot; never derive it from its index."""
     variable = image_type.type_variable
-    if image_type.identifier_mode != "manual" or variable is None or variable.default is None:
+    if variable is None or variable.default is None:
         return []
     return [SlotValue(image_type.id, index, variable.default) for index in indices]
 
@@ -340,8 +340,10 @@ def update_manual_value(project: Project, slot: SlotId, value: FieldValue | None
         return _reject(project, "invalid_edit_target", "Missing set/template", slot=slot)
     instance, template = context
     image_type = next((t for t in template.image_types if t.id == slot.image_type_id), None)
-    if image_type is None or image_type.identifier_mode != "manual":
-        return _reject(project, "invalid_edit_target", "Not a manual image type", slot=slot)
+    if image_type is None or image_type.type_variable is None:
+        return _reject(
+            project, "invalid_edit_target", "Image type has no type_variable definition", slot=slot
+        )
     try:
         active = slot in generate_slots(instance, template)
     except ValueError:

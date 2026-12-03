@@ -1,11 +1,11 @@
 {
-  "project_schema_version": 4,
+  "project_schema_version": 5,
   "project_id": "demo-project",
   "project_name": "Synthetic ongoing collection",
   "templates": [
     {
       "template": {
-        "template_schema_version": 3,
+        "template_schema_version": 4,
         "template_id": "synthetic-pack",
         "template_version": "2.0.0",
         "label": "Synthetic pack",
@@ -85,7 +85,6 @@
             "label": "Badge",
             "group_id": "art",
             "filename_pattern": "{name}_{mood}_{rank}_badge_{type_variable}.{ext}",
-            "identifier_mode": "manual",
             "relative_output_path": "art",
             "cardinality": {
               "minimum": 0,

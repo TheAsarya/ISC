@@ -45,7 +45,6 @@ def definition(kind="text", default=OMITTED):
     if default is not OMITTED:
         variable["default"] = default
     image_type.update(
-        identifier_mode="manual",
         type_variable=variable,
         filename_pattern="frame-{type_variable}.{ext}",
         relative_output_path=".",

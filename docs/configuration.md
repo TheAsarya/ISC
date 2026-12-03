@@ -12,11 +12,11 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Projects require `project_schema_version = 4` and application settings require
+Projects require `project_schema_version = 5` and application settings require
 `application_schema_version = 2`. Templates are validated by their actual contents,
 not an exact schema-version declaration. Optional `template_schema_version` is a
 positive integer retained as informational authoring metadata; omission remains omitted.
-Repository examples conventionally declare `3`. A supplied value such as `2` or `999`
+Repository examples conventionally declare `4`. A supplied value such as `2` or `999`
 never selects a reader, bypasses validation or triggers rewriting/migration.
 Standalone and embedded templates use the same content rules and preserve annotations.
 There are no aliases, migrations or readers for superseded property representations.
@@ -26,9 +26,9 @@ This changes the prior strict template-number gate only; project/settings gates 
 
 | Scope | Replacement | Current meaning |
 | --- | --- | --- |
-| Project root | `schema_version` → `project_schema_version` | Current project contract: 4 |
+| Project root | `schema_version` → `project_schema_version` | Current project contract: 5 |
 | Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
-| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Optional informational authoring revision; examples declare 3 |
+| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Optional informational authoring revision; examples declare 4 |
 | Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
 | Application settings root | `schema_version` → `application_schema_version` | Current settings contract: 2 |
 | Project template entry | `snapshot` → `template` | Complete saved template definition |
@@ -132,8 +132,8 @@ is introduced. BMP/PNG/WebP target-workflow requirements are documented in the g
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
-examples declare informational `template_schema_version = 3`; projects require
-`project_schema_version = 4`. Optional properties, including the template annotation, retain
+examples declare informational `template_schema_version = 4`; projects require
+`project_schema_version = 5`. Optional properties, including the template annotation, retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -287,7 +287,7 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-The Stage 3 architecture refinement adopts project schema 4 with required display
+The Stage 3 architecture refinement adopts project schema 5 with required display
 names and embedded template entries. Current embedded templates, source paths, IDs,
 optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
@@ -347,26 +347,29 @@ conversion or output-format activation is introduced.
 
 ## Final Stage 3 identifier and description contract
 
-Project schema 4 and the current template content contract replace previous property
+Project schema 5 and the current template content contract replace previous property
 representations directly; application settings TOML remains schema 2. Template schema
-revision 3 is an informational authoring annotation, optional and never an admission gate.
+revision 4 is an informational authoring annotation, optional and never an admission gate.
 Only current property names/definitions are supported; no aliases or legacy readers exist.
 
-Image types optionally declare `identifier_mode = "automatic"` or `"manual"`. Omission
-means automatic, with existing `{index}` decimal padding. Manual mode requires a
-`type_variable` definition and uses `{type_variable}` in the filename pattern; `{index}`
-is inappropriate in manual filenames. A variable definition in automatic mode, a manual
-placeholder without its definition, or either variable in a folder pattern is invalid.
-The ordinary field IDs plus `{ext}` remain usable in filenames. `set_name` is a folder
-built-in only, not a filename placeholder. Reserved field IDs prevent ambiguous names.
+`{index}` provides sequential numbering with the configured padding, independently of
+an optional `[image_types.type_variable]` definition. That definition adds an editable
+per-slot identifier substituted by `{type_variable}`. Both placeholders may coexist,
+for example `frame-{index}-{type_variable}.{ext}`. There is no exclusive selector.
+A placeholder without its definition, or a definition unused by its own filename pattern,
+is one contextual template-definition error: add/remove the definition or use/remove the
+placeholder as indicated. The planner retains that error without per-slot cascades.
+The ordinary field IDs and `{ext}` remain usable in filenames. `set_name` is a folder
+built-in only; variable/index substitutions are filename-only. Reserved IDs avoid ambiguity.
 
 Manual definitions contain required `label` and `kind` (`text` or `integer`). Optional
 `description` is plain text. Text accepts `pattern` (Python full match), `min_length`,
 `max_length`; integer requires `minimum` and `maximum` (nonnegative, matching existing
 integer fields). Both kinds accept an optional literal `default`, with the same declared-type
 and definition constraints as ordinary field defaults. No choice mode or separate required
-flag is supported. A valid value is currently needed to resolve a manual destination. Missing/invalid entered
-values remain saveable readiness issues. Text preserves significant zeros; integers
+flag is supported. Representable entered values generate filenames even outside numeric/text constraints,
+with advisory `manual_constraint` warnings. Missing/empty/wrong-kind values remain saveable
+but unresolved (`invalid_manual_value`). Text preserves significant zeros; integers
 render as numbers. No coercion of saved strings or whitespace stripping occurs.
 
 A set optionally stores `manual_values` as a list, for example:
@@ -462,7 +465,7 @@ by incrementing, renaming or appending counters. The synthetic optional Badge de
 researched 1/2/3 values rather than accidentally initialise all frames alike.
 
 This extends the current content contract in place. Project schema remains 4; application
-settings remain 2. Template schema revision 3 remains optional informational metadata, not
+settings remain 2. Template schema revision 4 remains optional informational metadata, not
 an acceptance gate. Both standalone and embedded definitions share the updated schema/model.
 No alternate representations, migrations or aliases exist.
 
@@ -475,7 +478,18 @@ unsafe-path and destination-collision safeguards, and must not conflate advisory
 feedback with those blockers. This requirement concerns entered values; template default
 definitions must still pass their existing checks.
 
-Export is not implemented here. This task does not change validation or the current Stage 3
-preview's unresolved handling of invalid manual values. Stage 6 acceptance must explicitly
-exercise the advisory example above and ensure rendering/export are not gated solely on its
-constraint violation. No export or advisory-validation machinery is added in this refinement.
+Export is not implemented here. Current planning preserves representable substitutions
+with advisory `manual_constraint` warnings and does not treat them alone as lexical blockers.
+Missing/unusable substitutions, unsafe destinations and collisions remain separate concerns.
+Stage 6 must retain this distinction; defaults still pass strict definition checks.
+
+## Image-type descriptions
+
+An image type may declare optional plain `description` directly under `[[image_types]]`.
+It is informational only, with no validity/readiness semantics beyond its string type.
+One expandable information box per active image type is displayed above its preview group;
+long text is not copied into every slot. The information button uses the established plain,
+wrapped, multiline, keyboard-accessible, selectable/copyable presentation. Text stays available
+while assigning/inspecting images. Omitted descriptions add no empty box. Naming/variable
+help remains on the existing per-card buttons beside Browse/Clear; it is separate from the
+shared type description. Declaration order and stable internal slot indices are unchanged.

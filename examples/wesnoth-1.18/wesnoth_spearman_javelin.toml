@@ -1,7 +1,7 @@
 # Modest artwork subset, not a complete Spearman replacement or generated WML.
-template_schema_version = 3
+template_schema_version = 4
 template_id = "wesnoth-spearman-javelin"
-template_version = "2.0.0"
+template_version = "2.1.0"
 label = "Wesnoth 1.18 - Spearman javelin artwork subset"
 
 [metadata]
@@ -49,9 +49,10 @@ requirements = {width = 72, height = 72, transparency = "required"}
 [[image_types]]
 id = "ranged"
 label = "Javelin frames 1-3"
+description = """Prepare the three distinct ranged sprite files referenced by the Wesnoth 1.18.0 Spearman WML. Frame 2 is reused by its animation timing.
+The sample identifiers 1, 2 and 3 match that source. Other identifiers need corresponding WML edits; ISC does not generate WML or convert image formats."""
 group_id = "javelin"
 filename_pattern = "{name}-attack-ranged{type_variable}.{ext}"
-identifier_mode = "manual"
 relative_output_path = "units/human-loyalists"
 cardinality = {minimum = 3, maximum = 3, default_count = 3, index_origin = 1}
 numbering = {padding = 1}

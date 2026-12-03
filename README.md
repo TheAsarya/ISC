@@ -34,11 +34,11 @@ Refresh sources. Project output settings are under the collapsed **Project setti
 counts and per-set folders are under **Set settings**. Export is
 explicitly unavailable; generated destinations are previews only.
 
-Projects require **project_schema_version 4** and application settings require version **2**.
+Projects require **project_schema_version 5** and application settings require version **2**.
 Template validity is determined by its actual structure and rules. Optional
 `template_schema_version` is informational: a template declaring `2`, `3`, another positive
 integer, or no declaration is checked identically, without rewriting its annotation.
-Repository examples conventionally declare `3`; no version-number match is required. Set **Rename** edits only an independent
+Repository examples conventionally declare `4`; no version-number match is required. Set **Rename** edits only an independent
 display name (duplicates allowed); new sets use the first unused `Set N`. New-project folders
 use `{set_name}`; renaming changes folders only under that explicit pattern. Filename fields
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
@@ -149,8 +149,8 @@ decision; no permission grant is implied by this repository bootstrap.
 The [Wesnoth example](examples/wesnoth-1.18/README.md) demonstrates manual frame
 identifiers, copyable field descriptions and set-name folders. Its saved sample supplies
 frame values 1/2/3; a newly added set deliberately leaves them unfilled. Edit each frame's
-identifier on its card; Active slot counts still determines quantity. Invalid identifiers
-remain saveable but leave destination previews unresolved. Adjacent feedback explains
+identifier on its card; Active slot counts still determines quantity. Representable identifiers outside constraints
+retain filename previews and advisory warnings. Missing/unusable identifiers remain unresolved. Adjacent feedback explains
 constraints. Slots stay in template order and do not reorder when identifiers change.
 
 Project and template file dialogs remember separate directories across restarts. New
@@ -172,3 +172,9 @@ produce collisions, which remain explicit. Wesnoth intentionally omits defaults 
 its frames require distinct 1/2/3 values. See [contract](docs/configuration.md#manual-identifier-defaults-stage-3)
 and [verification](docs/verification/manual-defaults.md). Export/advisory-validation behaviour
 is unchanged; the Stage 6 advisory-constraint requirement is recorded for later work.
+
+Image types can define an editable `type_variable` without an extra selector. `{index}`
+still numbers slots, and filenames may use both placeholders. Representable unusual values
+produce names and advisory warnings; missing/unusable values and unsafe paths stay separate.
+Wesnoth now demonstrates a shared image-type description above its ranged-frame previews,
+opened with its information button. See [current walkthrough](docs/verification/independent-identifiers.md).

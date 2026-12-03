@@ -14,7 +14,7 @@ from isc.core.naming import (
 )
 from isc.core.paths import component_problem, join_relative, relative_problem
 from isc.core.slots import effective_count
-from isc.core.validation import field_problems, validate_project
+from isc.core.validation import manual_value_usable, validate_project
 
 FORMAT_EXTENSIONS = {
     "PNG": ("png",),
@@ -79,7 +79,9 @@ class PlanEntry:
     @property
     def lexically_ready(self) -> bool:
         return (
-            self.asset_id is not None and self.relative_destination is not None and not self.issues
+            self.asset_id is not None
+            and self.relative_destination is not None
+            and not any(i.code != "manual_constraint" for i in self.issues)
         )
 
 
@@ -174,21 +176,20 @@ def build_plan(
                     index=str(index).zfill(image_type.numbering.padding), ext=extension or "{ext}"
                 )
                 try:
-                    check_filename_pattern(
-                        image_type.filename_pattern,
-                        field_ids,
-                        manual=image_type.identifier_mode == "manual",
-                    )
-                    if image_type.identifier_mode == "manual":
+                    if any(
+                        i.code in {"invalid_type_variable", "invalid_filename_pattern"}
+                        for i in applicable
+                    ):
+                        continue  # Retain the single template error; do not cascade per slot.
+                    check_filename_pattern(image_type.filename_pattern, field_ids)
+                    if image_type.type_variable is not None:
                         manual = [
                             v.value
                             for v in instance.manual_values or ()
                             if (v.image_type_id, v.index) == (image_type.id, index)
                         ]
-                        if (
-                            image_type.type_variable is None
-                            or len(manual) != 1
-                            or field_problems(image_type.type_variable.as_field(), manual[0])
+                        if len(manual) != 1 or not manual_value_usable(
+                            image_type.type_variable, manual[0]
                         ):
                             raise KeyError("type_variable")
                         if any(c in str(manual[0]) for c in "/\\"):

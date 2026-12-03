@@ -32,7 +32,7 @@ def manual_project(kind="text"):
     template = data["templates"][0]["template"]
     typ = next(t for t in template["image_types"] if t["id"] == "expression")
     assert typ["id"] == "expression"
-    typ.update(identifier_mode="manual", filename_pattern="{name}_{type_variable}.{ext}")
+    typ.update(filename_pattern="{name}_{type_variable}.{ext}")
     typ["type_variable"] = (
         {
             "label": "Variant code",
@@ -111,8 +111,10 @@ def test_invalid_manual_values_are_readiness_not_save_failures(kind, value):
     assert update_manual_value(project, slot, value).accepted
     restored = parse_project(project_data(project))
     entry = next(e for e in build_plan(restored).entries if e.slot == slot)
-    assert entry.destination_preview is None and entry.relative_destination is None
-    errors = [i for i in entry.issues if i.code == "invalid_manual_value"]
+    usable = value is not None and value != "" and (kind == "text" or type(value) is int)
+    assert (entry.destination_preview is not None) == usable
+    code = "manual_constraint" if usable else "invalid_manual_value"
+    errors = [i for i in entry.issues if i.code == code]
     assert errors and all(i.category == "readiness" for i in errors)
     assert "expression" in errors[0].location.image_type_id
     assert errors[0].location.index == 1 and "Variant" in errors[0].message
@@ -145,9 +147,8 @@ def test_duplicate_manual_values_use_destinations_not_value_uniqueness():
     [
         (
             lambda t: t["image_types"][0].update(filename_pattern="{type_variable}.{ext}"),
-            "invalid_filename_pattern",
+            "invalid_type_variable",
         ),
-        (lambda t: t["image_types"][0].update(identifier_mode="manual"), "invalid_type_variable"),
         (lambda t: t["fields"][0].update(id="set_name"), "reserved_field_id"),
         (lambda t: t["fields"][0].update(id="type_variable"), "reserved_field_id"),
     ],
@@ -208,3 +209,97 @@ def test_set_name_default_rename_component_checks_and_explicit_policies():
 def test_field_feedback_names_constraint_and_value(definition, value, fragments):
     messages = "\n".join(field_problems(definition, value))
     assert all(fragment in messages for fragment in fragments)
+
+
+@pytest.mark.parametrize("problem", ["missing", "unused"])
+def test_variable_definition_errors_are_single_contextual_issues(problem):
+    from isc.core.validation import validate_project
+
+    data = load_document(EXAMPLES / "example_project_01.json")
+    image_type = data["templates"][0]["template"]["image_types"][0]
+    image_type["cardinality"].update(maximum=4, default_count=4)
+    if problem == "missing":
+        image_type["filename_pattern"] = "{index}_{type_variable}.{ext}"
+    else:
+        image_type["type_variable"] = {"kind": "text", "label": "Code"}
+    project = parse_project(data)
+    definitions = validate_template(project.templates[0].template)
+    assert len(definitions) == 1
+    error = definitions[0]
+    assert error.code == "invalid_type_variable" and error.location.image_type_id == "portrait"
+    assert "Portrait" in error.message and "portrait" in error.message
+    assert (
+        "add a type_variable definition" if problem == "missing" else "remove its unused definition"
+    ) in error.message
+    assert len([i for i in validate_project(project) if i.code == "invalid_type_variable"]) == 1
+    plan = build_plan(project)
+    assert len([i for i in plan.issues if i.code == "invalid_type_variable"]) == 1
+    assert not [
+        i
+        for i in plan.issues
+        if i.code
+        in {"invalid_filename_pattern", "invalid_naming_pattern", "unresolved_naming_value"}
+    ]
+
+
+def test_index_and_variable_substitutions_coexist_and_preserve_assignments():
+    project = manual_project()
+    entry = project.templates[0]
+    types = tuple(
+        replace(t, filename_pattern="frame-{index}-{type_variable}.{ext}")
+        if t.id == "expression"
+        else t
+        for t in entry.template.image_types
+    )
+    project.templates[0] = replace(entry, template=replace(entry.template, image_types=types))
+    assert not validate_template(project.templates[0].template)
+    for index in (1, 2):
+        update_manual_value(project, SlotId("alpha", "expression", index), "01")
+        assign_asset(project, SlotId("alpha", "expression", index), "local-a")
+    before = deepcopy(project.sets[0].assignments)
+    plan = build_plan(project, {"local-a": ExtensionResolution("PNG")})
+    frames = [
+        e for e in plan.entries if e.slot.set_id == "alpha" and e.slot.image_type_id == "expression"
+    ]
+    assert [e.relative_destination for e in frames] == [
+        "alpha/art/frame-01-01.png",
+        "alpha/art/frame-02-01.png",
+    ]
+    assert not [i for i in plan.issues if i.code == "destination_collision"]
+    update_manual_value(project, SlotId("alpha", "expression", 1), "99")
+    assert project.sets[0].assignments == before
+    assert [e.slot for e in build_plan(project).entries] == [e.slot for e in plan.entries]
+
+
+@pytest.mark.parametrize(
+    "kind,value", [("text", "x"), ("text", "12345"), ("integer", 15), ("integer", -1)]
+)
+def test_representable_constraint_violations_warn_without_blocking_destinations(kind, value):
+    project = manual_project(kind)
+    slot = SlotId("alpha", "expression", 1)
+    update_manual_value(project, slot, value)
+    assign_asset(project, slot, "local-a")
+    entry = next(
+        e
+        for e in build_plan(project, {"local-a": ExtensionResolution("PNG")}).entries
+        if e.slot == slot
+    )
+    assert entry.relative_destination == f"alpha/art/alpha_{value}.png"
+    assert any(i.code == "manual_constraint" for i in entry.issues)
+    assert entry.lexically_ready
+    assert project_data(parse_project(project_data(project))) == project_data(project)
+
+
+@pytest.mark.parametrize("value", ["../outside", "bad/name", "bad\\name", "bad:name", "bad*name"])
+def test_advisory_constraints_never_disable_unsafe_path_guards(value):
+    project = manual_project()
+    slot = SlotId("alpha", "expression", 1)
+    update_manual_value(project, slot, value)
+    assign_asset(project, slot, "local-a")
+    entry = next(
+        e
+        for e in build_plan(project, {"local-a": ExtensionResolution("PNG")}).entries
+        if e.slot == slot
+    )
+    assert not entry.lexically_ready
+    assert any(i.code in {"invalid_destination", "invalid_naming_pattern"} for i in entry.issues)

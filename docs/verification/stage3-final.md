@@ -1,5 +1,9 @@
 # Final Stage 3 refinements and inspection
 
+Historical checkpoint: its strict template-version gate is superseded by the
+[content-based template correction](template-annotations.md). Other results below describe
+this checkpoint without claiming support for superseded property representations.
+
 Verified 2026-12-03 on Windows x64, CPython 3.13.18, PySide6-Essentials/Qt 6.12.1
 and Pillow 12.3.0 in the repository `.venv`. Stage 3 remains **implemented / pending
 owner inspection**; Stage 4 is **not started**. This is not owner acceptance.

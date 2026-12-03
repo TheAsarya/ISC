@@ -94,3 +94,8 @@ The sample now inherits project pattern `{set_name}`. Its display name supplies 
 staging folder, separate from WML paths. Rename updates that folder; choosing a custom
 folder or `{set_id}` keeps it independent. A slash or Windows-invalid display name shows
 an unresolved folder rather than creating nested directories. No export/conversion occurs.
+
+`template_schema_version = 3` in these examples is an informational authoring annotation,
+not a loading requirement. Omit it or use another positive integer without changing
+content validation. Standalone and saved embedded definitions preserve that value/omission;
+actual invalid definitions still fail. Project/application schema gates are unchanged.

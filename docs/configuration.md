@@ -12,11 +12,15 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Current declarations are `project_schema_version = 4`, `template_schema_version = 3`
-and `application_schema_version = 2`. Each integer selects only that current contract;
-the numbers do not imply support for previous formats. There are no legacy readers,
-aliases, migrations or compatibility shims. Standalone templates and embedded definitions
-have identical field names and schema version.
+Projects require `project_schema_version = 4` and application settings require
+`application_schema_version = 2`. Templates are validated by their actual contents,
+not an exact schema-version declaration. Optional `template_schema_version` is a
+positive integer retained as informational authoring metadata; omission remains omitted.
+Repository examples conventionally declare `3`. A supplied value such as `2` or `999`
+never selects a reader, bypasses validation or triggers rewriting/migration.
+Standalone and embedded templates use the same content rules and preserve annotations.
+There are no aliases, migrations or readers for superseded property representations.
+This changes the prior strict template-number gate only; project/settings gates remain.
 
 ### Final naming map
 
@@ -24,7 +28,7 @@ have identical field names and schema version.
 | --- | --- | --- |
 | Project root | `schema_version` → `project_schema_version` | Current project contract: 4 |
 | Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
-| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Current template contract: 3 |
+| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Optional informational authoring revision; examples declare 3 |
 | Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
 | Application settings root | `schema_version` → `application_schema_version` | Current settings contract: 2 |
 | Project template entry | `snapshot` → `template` | Complete saved template definition |
@@ -117,7 +121,7 @@ Template `metadata` is optional and may be empty. Every property within it is op
 `game`, `edition`, `asset_type`, `verification` (arbitrary free text), `verification_notes`
 and `reference_urls` (URI string list). Omitted values remain omitted with no invented
 status. None affects operational validity or export readiness; declared values still
-have their structural types checked. Required template properties are scoped schema/ID/
+have their structural types checked. Required template properties are scoped ID/rule
 version, label, fields, groups and image_types, with their operational nested definitions.
 
 The early practical packs also retain `illustrative-unverified`: their `reference_urls`
@@ -128,7 +132,8 @@ is introduced. BMP/PNG/WebP target-workflow requirements are documented in the g
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
-schema uses `template_schema_version = 3`; projects use `project_schema_version = 4`. Optional properties retain
+examples declare informational `template_schema_version = 3`; projects require
+`project_schema_version = 4`. Optional properties, including the template annotation, retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -342,8 +347,10 @@ conversion or output-format activation is introduced.
 
 ## Final Stage 3 identifier and description contract
 
-Project schema 4 / template schema 3 replace the previous contracts directly; application
-settings TOML remains schema 2. Only these canonical formats are supported.
+Project schema 4 and the current template content contract replace previous property
+representations directly; application settings TOML remains schema 2. Template schema
+revision 3 is an informational authoring annotation, optional and never an admission gate.
+Only current property names/definitions are supported; no aliases or legacy readers exist.
 
 Image types optionally declare `identifier_mode = "automatic"` or `"manual"`. Omission
 means automatic, with existing `{index}` decimal padding. Manual mode requires a

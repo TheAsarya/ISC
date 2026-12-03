@@ -248,3 +248,16 @@ migrations or aliases. Application TOML stays schema 2; dialog folders are QSett
 `{set_name}` is an explicit folder built-in and the new-project default; it validates
 as one component before substitution. Filename semantics do not gain that placeholder.
 See configuration.md for exact data and placeholder scope. Stage 4 is not started.
+
+## Content-based template validation
+
+The single packaged JSON Schema checks the current template structure regardless of
+its optional `template_schema_version` annotation. The annotation is an optional positive
+integer in the dataclass and codec, retained without selecting a schema or normalizing
+to the examples' conventional 3. The same schema is embedded in the project contract;
+loading/saving a project preserves the annotation or its omission. Core template/domain
+validation remains unchanged and independent of that number. This is not a legacy reader
+or alternate-model branch: superseded keys remain unsupported. Project/application version
+gates remain unchanged. `services.contracts.describe_validation_error` presents schema-engine
+errors as document locations/problems in template registration and the validation CLI,
+without adding structural validation logic or displaying the internal schema dump.

@@ -23,6 +23,19 @@ def validate(kind: str, data: object) -> None:
     Draft202012Validator(schema_for(kind), format_checker=FormatChecker()).validate(data)
 
 
+def describe_validation_error(error: ValidationError) -> str:
+    """Present the document location and problem without dumping schema internals."""
+    path = ""
+    for component in error.absolute_path:
+        path += f"[{component}]" if isinstance(component, int) else f".{component}"
+    problem = (
+        "Does not match an allowed definition; check its kind, properties and constraints"
+        if error.validator in {"oneOf", "anyOf"}
+        else error.message
+    )
+    return f"{path.lstrip('.') or 'document'}: {problem}"
+
+
 def load_document(path: Path) -> object:
     with path.open("rb") as stream:
         if path.suffix == ".toml":
@@ -40,5 +53,5 @@ def main() -> None:
     except (OSError, ValueError, tomllib.TOMLDecodeError) as error:
         parser.exit(1, f"{error}\n")
     except ValidationError as error:
-        parser.exit(1, f"{error.message} (at {list(error.absolute_path)})\n")
+        parser.exit(1, f"{describe_validation_error(error)}\n")
     print(f"Valid {args.kind} structure: {args.path}")

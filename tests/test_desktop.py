@@ -806,3 +806,38 @@ def test_description_actions_are_absent_without_descriptions_and_do_not_edit_pro
     assert card.description.wordWrap()
     assert project_data(window.document.project) == before and not window.dirty
     assert not window.set_box.findChildren(QToolButton, "description-toggle")
+
+
+@pytest.mark.parametrize("annotation", [None, 2, 999])
+def test_template_registration_uses_contents_not_version_annotation(window, tmp_path, annotation):
+    from isc.services.contracts import load_document
+
+    source = TEMPLATE.read_text(encoding="utf-8")
+    original = "template_schema_version = 3"
+    source = source.replace(
+        original, "" if annotation is None else f"template_schema_version = {annotation}"
+    )
+    template_path = tmp_path / "author-template.toml"
+    template_path.write_text(source, encoding="utf-8")
+    assert window.new_project(tmp_path / "annotation.json", "Template annotation")
+    assert window.load_template(template_path)
+    identity = window.add_set("synthetic-pack")
+    assert identity and window.save()
+    assert window.open_path(window.document.path)
+    assert project_data(window.document.project)["templates"][0]["template"] == load_document(
+        template_path
+    )
+    assert not window.messages
+
+
+def test_template_validation_feedback_names_property_without_schema_dump(window, tmp_path):
+    assert window.new_project(tmp_path / "validation.json", "Validation feedback")
+    source = TEMPLATE.read_text(encoding="utf-8")
+    source = source.replace("maximum = 1", 'maximum = "many"', 1)
+    template_path = tmp_path / "invalid.toml"
+    template_path.write_text(source, encoding="utf-8")
+    assert not window.load_template(template_path)
+    assert not window.document.project.templates and not window.dirty
+    message = window.messages[-1]
+    assert "cardinality.maximum" in message and "integer" in message
+    assert "Failed validating" not in message and "schema[" not in message

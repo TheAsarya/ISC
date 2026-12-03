@@ -34,8 +34,11 @@ Refresh sources. Project output settings are under the collapsed **Project setti
 counts and per-set folders are under **Set settings**. Export is
 explicitly unavailable; generated destinations are previews only.
 
-Current projects require **project_schema_version 4**; older representations are rejected without
-migration. Settings/templates each require their own scoped schema version 2. Set **Rename** edits only an independent
+Projects require **project_schema_version 4** and application settings require version **2**.
+Template validity is determined by its actual structure and rules. Optional
+`template_schema_version` is informational: a template declaring `2`, `3`, another positive
+integer, or no declaration is checked identically, without rewriting its annotation.
+Repository examples conventionally declare `3`; no version-number match is required. Set **Rename** edits only an independent
 display name (duplicates allowed); new sets use the first unused `Set N`. New-project folders
 use `{set_name}`; renaming changes folders only under that explicit pattern. Filename fields
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and

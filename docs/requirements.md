@@ -51,8 +51,11 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Projects require `project_schema_version = 4`, templates require
-`template_schema_version = 3`, and settings require `application_schema_version = 2`.
+**REQ-CFG-08** Projects require `project_schema_version = 4` and settings require
+`application_schema_version = 2`. Templates are validated by contents, not by an exact
+`template_schema_version` match. This optional positive-integer annotation is preserved,
+including omission; examples conventionally declare 3. It never selects a reader or
+bypasses structural/semantic checks, for standalone or embedded definitions.
 Project template entries contain `template` plus optional provenance only. Derive ID
 and rule revision from the embedded `template_id`/`template_version`; optional provenance
 `source`/`version` is informational and may be absent or differ. Keep it separate from
@@ -275,3 +278,9 @@ New and Save As present Overwrite/Rename/Cancel once, with native overwrite prom
 Rename retains the attempted filename on return; ordinary Save has no repeated prompt.
 Publication failure/cancellation never replaces the active document, clears its dirty state
 or damages existing files; existing folder-draft/unsaved-change guards remain in effect.
+
+**REQ-CFG-12** Do not reject an otherwise valid template because its informational schema
+revision differs or is omitted. Validate actual properties/types and domain rules, retaining
+unsupported-property and invalid-definition errors. Present malformed-template feedback
+with the document property location and problem, without dumping JSON Schema internals.
+Project/application version gates are unchanged by this focused Stage 3 correction.

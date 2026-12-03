@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from jsonschema import ValidationError
 from PySide6.QtCore import QSize, Qt, QThreadPool, QTimer, Slot
 from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPalette, QPixmap
 from PySide6.QtWidgets import (
@@ -52,7 +53,7 @@ from isc.desktop.preferences import DialogDirectories
 from isc.desktop.slots import SlotCard
 from isc.desktop.workers import InspectionTask
 from isc.services.assets import assign_local_image
-from isc.services.contracts import load_document
+from isc.services.contracts import describe_validation_error, load_document
 from isc.services.imaging import Inspection, image_issues, source_signature
 from isc.services.persistence import ProjectDocument, load_project, reference_path, save_project
 from isc.services.projects import parse_template
@@ -540,6 +541,9 @@ class MainWindow(QMainWindow):
                 raise ValueError("; ".join(issue.message for issue in result.issues))
             self._changed()
             return True
+        except ValidationError as error:
+            self._message(f"Could not register template: {describe_validation_error(error)}")
+            return False
         except Exception as error:
             self._message(f"Could not register template: {error}")
             return False

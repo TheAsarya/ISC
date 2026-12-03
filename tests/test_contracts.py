@@ -183,3 +183,39 @@ def test_missing_desktop_dependencies_explain_install_command(monkeypatch, capsy
     monkeypatch.setattr(builtins, "__import__", importing)
     assert main([]) == 1
     assert "uv sync --locked --extra desktop --extra imaging" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("annotation", [None, 1, 2, 3, 999])
+def test_template_version_annotation_does_not_gate_content_and_preserves_omission(
+    project, annotation
+):
+    from isc.core.codec import to_data
+    from isc.core.validation import validate_template
+    from isc.services.projects import parse_project, parse_template, project_data
+
+    data = project["templates"][0]["template"]
+    if annotation is None:
+        data.pop("template_schema_version")
+    else:
+        data["template_schema_version"] = annotation
+    template = parse_template(data)
+    assert template.template_schema_version == annotation
+    assert not validate_template(template)
+    assert to_data(template) == data
+    restored = parse_project(project)
+    assert project_data(restored) == project
+    assert restored.templates[0].template == template
+    # An annotation cannot make malformed contents acceptable.
+    data["image_types"][0]["cardinality"]["maximum"] = "many"
+    with pytest.raises(ValidationError):
+        validate("template", data)
+    with pytest.raises(ValidationError):
+        validate("project", project)
+
+
+@pytest.mark.parametrize("annotation", ["2", 0, True])
+def test_declared_template_annotation_still_has_a_structural_type(annotation):
+    data = load_document(EXAMPLES / "synthetic_pack.toml")
+    data["template_schema_version"] = annotation
+    with pytest.raises(ValidationError):
+        validate("template", data)

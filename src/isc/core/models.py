@@ -116,7 +116,6 @@ class TemplateMetadata:
 
 @dataclass(frozen=True)
 class Template:
-    template_schema_version: int
     template_id: str
     template_version: str
     label: str
@@ -124,6 +123,7 @@ class Template:
     groups: tuple[Group, ...]
     image_types: tuple[ImageType, ...]
     metadata: TemplateMetadata | None = None
+    template_schema_version: int | None = None
 
 
 @dataclass(frozen=True)

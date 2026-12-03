@@ -172,3 +172,13 @@ checks, and native practical-example walkthrough/screenshots. See
 [final verification](verification/stage3-final.md) for actual evidence and limitations.
 Stage 3 remains **implemented / pending owner inspection**. Stage 4 is **not started**;
 Stages 5–8 retain their existing statuses, including Stage 7's limited early subset only.
+
+## Current Stage 3 template-annotation correction
+
+Template contents now determine validity regardless of the optional positive-integer
+`template_schema_version` annotation. Both authored/embedded definitions use the same
+current schema; annotation/omission round-trips unchanged. No alternate representations,
+aliases or migrations. Project/application gates remain 4/2. This explicitly supersedes
+the exact template-number gate in earlier checkpoints, not their historical test results.
+See [verification](verification/template-annotations.md). Stage 3 remains **implemented /
+pending owner inspection**; Stage 4 and later scope/status are unchanged.

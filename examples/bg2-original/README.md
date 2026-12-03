@@ -53,3 +53,8 @@ for filename fields/counts, use the small Browse/Clear icons on each slot, and u
 Authored templates use `template_schema_version = 3`, `template_id` and
 `template_version`; project entries store that same definition under `template`.
 See the [final ISC naming map](../../docs/configuration.md#final-naming-map) for current authoring keys.
+
+`template_schema_version = 3` in these examples is an informational authoring annotation,
+not a loading requirement. Omit it or use another positive integer without changing
+content validation. Standalone and saved embedded definitions preserve that value/omission;
+actual invalid definitions still fail. Project/application schema gates are unchanged.

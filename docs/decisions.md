@@ -157,3 +157,17 @@ Owner clarification, 2026-12-03: description text is collapsed by default and op
 each image preview box's information button alongside Browse and Clear. No description
 buttons/panels in Set settings. Each panel contains labelled naming-field help and any
 applicable manual-variable help; validation feedback remains adjacent to editing controls.
+
+## Content-based template validity
+
+**DEC-029 — agreed/selected, 2026-12-03:** Owner requires template contents, rather than
+version-number equality, to determine validity. Supersede DEC-027/028's exact template
+schema-version admission gate only. `template_schema_version` is optional positive-integer
+informational metadata, preserved verbatim or omitted without an artificial default.
+Examples keep their authored value 3, but any positive revision is checked by the same
+current content schema and semantic rules, standalone and embedded. Required identity,
+rule revision and operational definitions stay required. Invalid properties/types/rules
+still fail; annotations never permit unsupported syntax. No migrations, aliases or legacy
+readers. Project schema 4/application schema 2 gates remain unchanged. Template registration
+and CLI structural feedback name the document property/problem without JSON Schema dumps.
+Stage 3 remains pending owner inspection; Stage 4 is not started.

@@ -5,7 +5,9 @@
   "type": "object",
   "properties": {
     "template_schema_version": {
-      "const": 3
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional informational authoring-contract revision; contents determine validity."
     },
     "template_id": {
       "type": "string",
@@ -398,7 +400,6 @@
     }
   },
   "required": [
-    "template_schema_version",
     "template_id",
     "template_version",
     "label",

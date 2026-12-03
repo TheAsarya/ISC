@@ -93,3 +93,8 @@ frame values: the sample's explicit 1/2/3 values match the pinned WML, and other
 require corresponding WML edits. Newly added manual slots start blank. Other packs retain
 automatic numbering and their explicit folder policies. Native controls/recovery and
 verification are covered in [the final Stage 3 walkthrough](../docs/verification/stage3-final.md).
+
+`template_schema_version = 3` in these examples is an informational authoring annotation,
+not a loading requirement. Omit it or use another positive integer without changing
+content validation. Standalone and saved embedded definitions preserve that value/omission;
+actual invalid definitions still fail. Project/application schema gates are unchanged.

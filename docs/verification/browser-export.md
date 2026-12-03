@@ -117,12 +117,12 @@ uv run isc examples/bg2-enhanced/lyra_portraits.json
 3. Check preview format/dimensions, advisory feedback and actual destination suffix.
    A PNG stays PNG. BGII's documented BMP requirements are not enforced or converted;
    this trial does not produce a verified game-ready portrait pack.
-4. Choose Project settings → web-original retention (new projects default to keep).
+4. Choose Project settings → web-original retention (new projects default to archive).
    Try archive for `<set folder>/_originals`, or discard to reuse the verified named
    copy. Sets can override or inherit. Save before exporting.
 5. Use File → Export selected set / Export project. Read sources, destinations,
-   warnings, omissions and archive paths. Explicitly enable partial export if any
-   active slot is unfilled. Resolve differing outputs with skip or explicit replace;
+   warnings, omissions and archive paths. Export available entries starts enabled;
+   disable it if the full scope must be available. Resolve differing outputs with skip or explicit replace;
    duplicate claims require one writer. The application preference controls future
    reviews; current row actions remain explicit.
 6. Inspect the result, then export again to verify identical skipping. Using a
@@ -199,3 +199,77 @@ The full-suite retry passed: **385 passed, 1 skipped, 4 warnings in 116.51 secon
 --junitxml=.tools/qdir-full-retry.xml --maxfail=3`, with the same runtime environment above).
 Skip: unavailable directory-symlink privilege; warnings: Qt drag-constructor deprecations.
 The intermittent earlier stall remains a recorded limitation, not a local-drop failure.
+
+## Complete path details and export defaults
+
+Agreed refinement, 2026-12-03 (DEC-034): each review starts with **Export available entries**
+checked, and new projects use **archive**. New sets inherit; opening a saved project never
+rewrites keep/archive/discard. The five current project examples demonstrate archive.
+All retention choices, per-assignment success/rebinding, save-before-removal, shared-reference
+protection and local-source safeguards remain. Project schema stays 6; no migrations or aliases.
+
+The compact table retains elided columns, with a selected-entry panel showing complete source,
+destination and optional original archive paths directly from the prepared review. These are
+absolute filesystem paths, including output root/set folder/filename, rather than a second
+rendering of naming rules. Read-only text areas wrap anywhere, scroll and support ordinary
+selection/copy shortcuts. Unresolved entries explain their blocker without guessing a path.
+Status distinguishes will-export, identical skip, choice-skip, unresolved conflict and blocked
+omission; changing a row action updates the selection/details/status. Partial export never
+resolves collisions or permits a differing-file overwrite without explicit replacement.
+
+Focused tests in `tests/test_export_review.py` exercise actual Ctrl+A/Ctrl+C and clipboard
+reads for both paths and a long wrapped archive; paths over 500 characters are UI fixtures,
+not a claim that those filenames can be created on every filesystem. Tests also cover row
+selection, unresolved destinations, reset/default/disable behaviour across dialogs, conflict
+gates, archive creation default, later-added set inheritance, explicit overrides and GUI
+opening/new-project persistence of all saved policies. Existing workflow tests explicitly
+select keep when isolating copy-only execution; retention tests still exercise every policy.
+
+Native inspection used an isolated Windows Qt dialog built from the BGII EE Lyra example
+and generated PNGs (local plus managed web bytes), with an extra unfilled set. No public
+downloads/game artwork or edits to the owner's open project. Observed: full long source and
+destination paths, a wrapped `_originals` path, selection changes, truthful unresolved-source
+feedback, initially checked partial option and manual unchecking. Native Ctrl+A/Ctrl+C copied
+the complete source into the Windows clipboard; fixture instrumentation confirmed an exact
+match. Automated Qt clipboard tests separately cover both path fields and longer values.
+No export write was performed during this presentation check; service/GUI export and retention
+regressions provide that evidence. The isolated window was closed afterwards.
+
+![Native review with complete source, destination and wrapped archive](export-review-details-native.png)
+
+![Native unresolved-entry details with partial export disabled](export-review-unresolved-native.png)
+
+Owner inspection:
+
+1. Restart ISC after saving your work. Open a personal copy of the BGII EE example; assign
+   a local or browser image and leave another active slot empty.
+2. Choose File → Export project. Select a row; click Source or Destination in the details
+   panel, then Ctrl+A/Ctrl+C. Paste into an editor to inspect the complete path. Select a
+   managed-web archive row to inspect `_originals`, then an unfilled row to see its blocker.
+3. Confirm Export available entries starts checked. Uncheck it: omissions prevent acceptance.
+   Reopen review to see it checked again. Conflicting claims still need explicit resolution.
+4. Create a new personal project: retention is archive and new sets inherit. Open an existing
+   keep/discard project to confirm that its saved policy is preserved. Export success and
+   saved-reference verification still precede any managed working-original removal.
+
+Checks used the same Windows/Python/Qt/Pillow environment above: focused suite initially
+7 passed; Ruff lint/format and all 11 example structure/semantics/round-trip/parity checks
+passed. The full runtime suite initially passed **392 tests, 1 privilege skip, 4 existing Qt
+deprecation warnings in 52.13 seconds**. Exact final verification is recorded below. A later
+concurrent native-inspection/full-suite attempt ended before producing its JUnit report;
+its zero exit status alone is not counted as a pass. Inspection was closed before retrying.
+The post-inspection full-suite retry stalled in the existing browser-cancellation/stale-result
+test, with the GUI stack at QProgressDialog construction (`window._run_service`) and a native
+worker frame. That repeat was stopped; it is not counted as a pass. The initial completed
+full-suite result above remains the full regression evidence, before the final presentation-only
+size-policy adjustment. Final focused review/retention checks cover that adjustment separately.
+The previous intermittent Qt verification limitation remains recorded; worker-lifecycle changes
+are outside this requested pass. No target-game or new codec compatibility claim is made.
+Stage 6 remains pending owner review.
+
+Final focused command: `python -m pytest -q tests/test_export_review.py
+tests/test_web_workflow.py --basetemp=.tools/export-review-focused-final
+--junitxml=.tools/export-review-focused-final.xml --maxfail=3`, with runtime extras required
+and Qt offscreen: **31 passed in 97.41 seconds**. This includes the final panel sizing,
+clipboard/default/persistence checks and all existing service export/retention safeguards.
+Final Ruff lint/format, all 11 example validations and `git diff --check` passed.

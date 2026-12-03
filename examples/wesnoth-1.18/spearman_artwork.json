@@ -178,5 +178,5 @@
       ]
     }
   ],
-  "web_original_retention": "keep"
+  "web_original_retention": "archive"
 }

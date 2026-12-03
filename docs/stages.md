@@ -238,3 +238,15 @@ passed 385 tests with one privilege skip and four Qt deprecation warnings. An ea
 intermittent export-test form-rebuild stall is documented in the verification record.
 Ruff, all 11 examples and offline build passed. No stage status/scope change; normal-window
 post-restart owner confirmation and broader external-source verification remain outstanding.
+
+Export-stage refinements, 2026-12-03: compact review gains selected-entry complete copyable
+path details, each review starts with Export available entries enabled, and new projects
+default to archive with inherited set policies. Existing saved policies remain unchanged.
+No contract/schema revision, conversion, compatibility layer or later-stage work is added.
+Stage 6 remains implemented / pending owner review. The browser/export verification record
+records focused clipboard/default tests, full regressions and actual native GUI inspection.
+Verification: initial full suite 392 passed / one privilege skip / four Qt warnings; final
+focused review plus retention/export service checks 31 passed. Ruff, all 11 examples and
+diff checks passed. Native complete-path copying, row/archival/unresolved details and
+checkbox toggling were exercised with generated images. Later full repeats hit the known
+intermittent Qt worker verification issue; exact evidence/limitations are in the linked record.

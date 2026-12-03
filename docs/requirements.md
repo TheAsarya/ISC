@@ -333,7 +333,9 @@ showing every source/destination, warnings, conflicts and omissions before write
 blanket-block on unrelated sets or unused fields/variables. Dimension/transparency and
 representable identifier constraints are advisory. Missing/unreadable sources, unresolved
 needed substitutions, unsafe paths/aliases, unresolved claims and write failures block only
-affected operations. Explicitly review partial exports and report written/identical/skipped/
+affected operations. Each review starts with Export available entries enabled; users may
+disable it. This never resolves conflicts or authorises overwriting by itself.
+Explicitly review partial exports and report written/identical/skipped/
 omitted/failed/cancelled entries; never call partial results complete.
 
 **REQ-EXP-07** Copy complete encoded files without conversion/renaming sources. Recheck source
@@ -344,7 +346,8 @@ and protect local sources, project files and managed storage, including aliases/
 between files, preserving accurate completed work and prior destinations on copy failure.
 
 **REQ-ASSET-05** Project web-original retention is keep/archive/discard; per-set override
-may also inherit. Default keep. Apply only to managed web originals, per successful assignment
+may also inherit. New projects default to archive; new sets inherit unless overridden.
+Opening existing projects preserves their saved policies. Apply only to managed web originals, per successful assignment
 (including verified identical outputs), not project completion. Archive under the set's
 `_originals`, or output-root `_originals` for root policy, with collision-safe names. In this
 byte-preserving stage an exported copy can serve as the retained original; avoid unnecessary
@@ -362,3 +365,10 @@ This amendment accepts Stage 3 at `0f8b49c`, brings the single-image browser par
 forward with Stage 6, leaves Stage 4 whole/pending, and does not complete broader Stage 5.
 It supersedes the earlier deferral of per-export retention and unused-definition rejection;
 Undo/general orphan cleanup/processing and broader external-app/bulk work remain deferred.
+
+**REQ-EXP-08** Retain compact review columns and provide selected-entry details with full
+absolute source/destination paths from the reviewed plan, including output root, optional
+set folder and filename. Allow text selection/copying and wrap/scroll long paths. Keep the
+details synchronised with selection and actions. Explain unresolved destinations instead
+of guessing a path. Clearly distinguish will-export, identical, choice-skipped, conflict
+review and blocked/omitted entries. Archive paths are also available when applicable.

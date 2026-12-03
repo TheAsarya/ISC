@@ -1,12 +1,18 @@
-"""Review complete scope and explicitly choose partial/conflict actions before writes."""
+"""Compact scope review with complete copyable paths and explicit conflict choices."""
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFormLayout,
+    QGroupBox,
     QHeaderView,
     QLabel,
+    QPlainTextEdit,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -17,7 +23,7 @@ class ExportReviewDialog(QDialog):
     def __init__(self, review, collision_policy="review", parent=None):
         super().__init__(parent)
         self.setWindowTitle("Review named export — original bytes")
-        self.resize(1120, 620)
+        self.resize(1120, 780)
         self.review = review
         layout = QVBoxLayout(self)
         layout.addWidget(
@@ -31,18 +37,22 @@ class ExportReviewDialog(QDialog):
             self.policy.addItem("Application collision preference: " + value, value)
         self.policy.setCurrentIndex(self.policy.findData(collision_policy))
         layout.addWidget(self.policy)
-        table = QTableWidget(len(review.items), 6)
+        self.table = table = QTableWidget(len(review.items), 6)
         table.setHorizontalHeaderLabels(
             [
                 "Slot",
                 "Source",
                 "Destination / original archive",
                 "Warnings",
-                "Blocking / existing",
+                "Planned status / existing",
                 "Action",
             ]
         )
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        table.setWordWrap(False)
+        table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.actions = {}
         for row, item in enumerate(review.items):
@@ -78,14 +88,27 @@ class ExportReviewDialog(QDialog):
                 action.setCurrentIndex(action.findData(chosen))
             table.setCellWidget(row, 5, action)
             self.actions[item.key] = action
-        table.resizeColumnsToContents()
-        table.setColumnWidth(1, 180)
-        table.setColumnWidth(2, 260)
-        table.setColumnWidth(3, 240)
-        layout.addWidget(table)
+        for column, width in enumerate((155, 180, 260, 240, 200, 220)):
+            table.setColumnWidth(column, width)
+        layout.addWidget(table, 1)
+        details = QGroupBox("Selected entry — complete paths (select text and copy)")
+        details.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        self.details_form = QFormLayout(details)
+        self.source_path = self._path_control("Complete source path")
+        self.destination_path = self._path_control("Complete destination path")
+        self.archive_path = self._path_control("Complete original archive path")
+        self.details_form.addRow("Source", self.source_path)
+        self.details_form.addRow("Destination", self.destination_path)
+        self.details_form.addRow("Original archive", self.archive_path)
+        self.entry_status = QLabel()
+        self.entry_status.setWordWrap(True)
+        self.entry_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.details_form.addRow("Status", self.entry_status)
+        layout.addWidget(details)
         self.partial = QCheckBox(
-            "Explicitly export available entries and report every omission/skip (partial export)"
+            "Export available entries and report every omission/skip (partial export)"
         )
+        self.partial.setChecked(True)
         layout.addWidget(self.partial)
         self.feedback = QLabel("")
         self.feedback.setWordWrap(True)
@@ -97,13 +120,85 @@ class ExportReviewDialog(QDialog):
         buttons.accepted.connect(self._accept_review)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        table.currentCellChanged.connect(lambda *_: self._update_details())
+        for row, item in enumerate(review.items):
+            self.actions[item.key].currentIndexChanged.connect(
+                lambda _, row=row: self._action_changed(row)
+            )
+            self._update_status(row)
+        if review.items:
+            table.setCurrentCell(0, 0)
+        else:
+            self._update_details()
+
+    @staticmethod
+    def _path_control(label):
+        control = QPlainTextEdit()
+        control.setReadOnly(True)
+        control.setAccessibleName(label)
+        control.setWordWrapMode(QTextOption.WrapMode.WrapAnywhere)
+        control.setFixedHeight(64)
+        return control
+
+    def _status(self, row):
+        item = self.review.items[row]
+        action = self.actions[item.key].currentData()
+        if item.blockers:
+            return "Blocked / omitted: " + "; ".join(item.blockers)
+        if action in {"skip", "omit"}:
+            return "Skipped by choice"
+        if action == "review":
+            return "Needs conflict resolution — choose one writer, replace or skip"
+        if item.existing == "identical":
+            return "Identical — verified and skipped without rewriting"
+        if item.existing == "different" and action != "replace":
+            return "Blocked — differing file requires explicit replacement or skip"
+        return "Will export — " + (
+            "replace differing file explicitly"
+            if item.existing == "different"
+            else "copy original bytes"
+        )
+
+    def _update_status(self, row):
+        item = self.review.items[row]
+        self.table.item(row, 4).setText(self._status(row) + "\nExisting: " + item.existing)
+
+    def _action_changed(self, row):
+        self._update_status(row)
+        self.table.setCurrentCell(row, 0)
+        self._update_details()
+
+    def _update_details(self):
+        row = self.table.currentRow()
+        if row < 0:
+            self.source_path.setPlainText("No entry selected")
+            self.destination_path.setPlainText("No entry selected")
+            self.details_form.setRowVisible(self.archive_path, False)
+            self.entry_status.clear()
+            return
+        item = self.review.items[row]
+        self.source_path.setPlainText(str(item.source) if item.source else "No source assigned")
+        self.destination_path.setPlainText(
+            str(item.destination)
+            if item.destination
+            else "Destination unresolved in the reviewed plan: "
+            + ("; ".join(item.blockers) or "Required filename or folder information is missing")
+        )
+        self.archive_path.setPlainText(str(item.archive) if item.archive else "")
+        self.details_form.setRowVisible(self.archive_path, item.archive is not None)
+        self.entry_status.setText(self._status(row))
 
     def decisions(self):
         return {key: control.currentData() for key, control in self.actions.items()}
 
     def _accept_review(self):
         decisions = self.decisions()
-        unresolved = [item for item in self.review.items if decisions[item.key] == "review"]
+        unresolved = [
+            item
+            for item in self.review.items
+            if decisions[item.key] == "review"
+            or (item.existing == "different" and decisions[item.key] == "copy")
+        ]
         if unresolved:
             self.feedback.setText(
                 "Choose copy/replace/skip for every review conflict before continuing."

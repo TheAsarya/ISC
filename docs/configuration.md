@@ -497,7 +497,8 @@ shared type description. Declaration order and stable internal slot indices are 
 ## Project 6: web originals and export
 
 Project root requires `web_original_retention = "keep" | "archive" | "discard"` (JSON string).
-New projects use keep. `sets[].overrides.web_original_retention` optionally accepts those
+New projects use archive. Existing saved values are preserved on load.
+`sets[].overrides.web_original_retention` optionally accepts those
 values or `"inherit"`; omission also inherits. No retention preference belongs in templates.
 No project-close cleanup policy is introduced. Project schema is 6, application schema stays 2,
 and template annotations remain optional/informational. All current examples are replaced.
@@ -538,6 +539,9 @@ preference in QSettings `export/collision_policy`; its review combo sets the pre
 future reviews, while this review's row actions are explicit. Authored application TOML keeps
 its collision-policy contract; automatic preference-file discovery is not added here.
 
+Each new review checks Export available entries by default, without persisting that checkbox
+across dialogs; it can be disabled. Conflicts still require explicit choices and differing
+files require explicit replacement. No retention or collision option is removed.
 Explicit partial export reports every written, identical, skipped, omitted, failed or cancelled
 entry, plus archive and retention results. It is complete only when all reviewed entries succeed
 and retention has no failure. Cancellation is checked between files, during transfer chunks and
@@ -561,3 +565,11 @@ proof. Tested local filesystem guarantees/limitations are in the verification re
 A slot rebound to its own exact exported destination can verify and skip that identical file
 on re-export. This authorises no write to a source: changed state aborts, and local-source,
 project, hardlink and other protected-reference alias checks remain in force.
+
+Review details show full absolute filesystem paths from the prepared review, not a second
+rendering of naming rules. Read-only text areas wrap/scroll and support normal selection and
+copy shortcuts. Selection changes refresh source, destination, optional archive and status.
+An unresolved destination displays its review blocker rather than a guessed output prefix.
+The representation is unchanged (project schema 6); defaults are creation/UI behaviour,
+not migrations or rewriting of stored keep/archive/discard values. Examples demonstrate
+archive with inherited per-set policies.

@@ -193,11 +193,15 @@ inspects sources freshly and shows every source, destination, warning, conflict 
 before output writes. Dimension/transparency recommendations and representable identifier
 constraints are advisory. Resolve conflicting claims by choosing one writer and skipping
 others; different existing content requires review/skip/explicit replacement. Identical
-outputs are skipped without rewriting. Enable the explicit partial-export checkbox when
-exporting with omissions/skips, and inspect the complete result report.
+outputs are skipped without rewriting. **Export available entries** starts checked in each
+review; disable it to require the whole scope to be available. Unresolved collisions still
+need a choice. Select a row to read and copy complete absolute source/destination paths
+from the wrapped, scrollable details panel; unresolved paths explain the missing information.
+Inspect the complete result report for every omission/skip.
 
 Project settings select web-original retention: **keep**, **archive**, or **discard after
-successful export**; sets may inherit or override. New projects keep originals. Archive
+successful export**; sets inherit unless overridden. New projects default to **archive**;
+opening a project preserves its saved policy. Archive
 uses a separate `_originals` folder; discard rebinds successful assignments to verified
 exported bytes. References are saved before unneeded managed bytes are removed. Failed,
 skipped, omitted or cancelled assignments keep their working sources. Local originals

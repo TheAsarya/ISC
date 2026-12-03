@@ -324,3 +324,12 @@ original/output lifetimes and is preserved; processing remains inactive.
 is persisted in QSettings. New/Save/Close guards, folder drafts and worker freshness remain.
 Stage 4 stays whole/pending; this is the authorised Stage 5 subset alongside Stage 6, pending
 owner review rather than full Stage 5 compatibility acceptance.
+
+Export review retains compact columns and uses selected-row read-only wrapped/scrollable
+text areas for full copyable source/destination/archive paths supplied by the prepared
+service review. It does not recompute or guess unresolved paths. Row actions update the
+will-export/skipped/blocked status and details together. Each dialog initialises partial
+export enabled; conflict/duplicate-claim/explicit-replacement gates remain independent.
+New Project models default to archive; add_set leaves the retention override absent so
+the effective policy inherits. Codecs retain every explicit saved policy; no schema or
+compatibility branch is introduced. Existing save-before-removal safeguards are unchanged.

@@ -114,3 +114,8 @@ encoded format/bytes: documented game BMP/PNG/WebP requirements do not imply con
 Review omissions/conflicts explicitly. Project/set web-original retention is described in
 [the configuration contract](../docs/configuration.md); original files are never renamed. See the
 [inspection walkthrough](../docs/verification/browser-export.md) for actual evidence and limits.
+
+Sample projects now demonstrate the new-project archive policy for managed web originals;
+sets inherit unless explicitly overridden. Existing personal projects preserve their saved
+policy. Each export review starts with Export available entries enabled. Select a row to
+copy full paths from its details panel; unresolved conflicts still need an explicit choice.

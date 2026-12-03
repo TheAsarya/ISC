@@ -232,7 +232,7 @@ behaviour, exact encoded bytes, available names/URLs in informational web_origin
 assignments until a fresh background result commits. HTTP(S)/data acquisition is bounded
 and cancellable, with no browser session/authentication integration.
 
-Project schema 6 requires web_original_retention (keep/archive/discard; new default keep),
+Project schema 6 requires web_original_retention (keep/archive/discard; original keep default superseded by DEC-034),
 with per-set overrides also allowing inherit. Template content annotations remain optional
 and informational at example revision 4; application settings contract remains 2. Assets
 optionally identify managed web origin, origin-name/URL records and distinct original_reference
@@ -263,3 +263,13 @@ promise markers or descriptors with web source evidence still select managed imp
 No schema, retention, export or stage-scope change. Native payload capture and generated
 Qt assignment regressions are distinguished in the browser/export verification record;
 broader Q-Dir/FastStone compatibility remains incomplete.
+
+**DEC-034 — agreed refinement, 2026-12-03:** Supersede DEC-032's new-project keep default
+with archive for managed web originals. Existing saved policies remain authoritative; new
+sets inherit, and all choices/successful-export/save/shared-reference safeguards remain.
+New review dialogs initialise Export available entries checked; users can disable it.
+That checkbox does not resolve collisions or authorise replacement. Keep compact columns
+and add selected-entry complete copyable absolute path details with wrapping/scrolling,
+including an archive when applicable. Unresolved entries explain the reviewed blocker.
+No schema/format change, migrations, processing or new stage scope. Stage 6 remains
+implemented / pending owner review; Stage 4 and broader Stage 5 scope are unchanged.

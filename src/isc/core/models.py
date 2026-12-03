@@ -244,4 +244,4 @@ class Project:
     output: OutputSettings
     assets: list[Asset]
     sets: list[SetInstance]
-    web_original_retention: Literal["keep", "archive", "discard"] = "keep"
+    web_original_retention: Literal["keep", "archive", "discard"] = "archive"

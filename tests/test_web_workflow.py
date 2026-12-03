@@ -62,6 +62,8 @@ def document(tmp_path):
     data["image_types"] = [data["image_types"][0]]
     data["image_types"][0]["filename_pattern"] = "{name}-{index}.{ext}"
     project = create_project("workflow", "Workflow", PathReference("project", "output"))
+    # Most execution cases isolate normal copying; retention cases select their policy.
+    project.web_original_retention = "keep"
     assert register_template(project, parse_template(data)).accepted
     assert add_set(project, "one", "synthetic-pack").accepted
     return save_project(project, tmp_path / "project.json")

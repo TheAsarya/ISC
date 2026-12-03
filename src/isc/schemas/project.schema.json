@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/TheAsarya/ISC/schemas/project.schema.json",
-  "title": "ISC project v3",
+  "title": "ISC project v4",
   "type": "object",
   "properties": {
     "project_schema_version": {
-      "const": 3
+      "const": 4
     },
     "project_id": {
       "type": "string",
@@ -23,11 +23,11 @@
           "template": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://github.com/TheAsarya/ISC/schemas/template.schema.json",
-            "title": "ISC template v2",
+            "title": "ISC template v3",
             "type": "object",
             "properties": {
               "template_schema_version": {
-                "const": 2
+                "const": 3
               },
               "template_id": {
                 "type": "string",
@@ -57,10 +57,7 @@
                     "minLength": 1
                   },
                   "verification": {
-                    "enum": [
-                      "illustrative-unverified",
-                      "verified"
-                    ]
+                    "type": "string"
                   },
                   "reference_urls": {
                     "type": "array",
@@ -73,12 +70,7 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "game",
-                  "edition",
-                  "asset_type",
-                  "verification"
-                ],
+                "required": [],
                 "additionalProperties": false
               },
               "fields": {
@@ -116,6 +108,9 @@
                         "max_length": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "description": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -164,6 +159,9 @@
                         "default": {
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9._-]*$"
+                        },
+                        "description": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -200,6 +198,9 @@
                         "default": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "description": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -331,6 +332,77 @@
                       },
                       "required": [],
                       "additionalProperties": false
+                    },
+                    "identifier_mode": {
+                      "enum": [
+                        "automatic",
+                        "manual"
+                      ]
+                    },
+                    "type_variable": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "const": "text"
+                            },
+                            "pattern": {
+                              "type": "string"
+                            },
+                            "min_length": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "max_length": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "const": "integer"
+                            },
+                            "minimum": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "maximum": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "description": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "kind",
+                            "minimum",
+                            "maximum"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -352,7 +424,6 @@
               "template_id",
               "template_version",
               "label",
-              "metadata",
               "fields",
               "groups",
               "image_types"
@@ -782,6 +853,34 @@
           "display_name": {
             "type": "string",
             "minLength": 1
+          },
+          "manual_values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "image_type_id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]*$"
+                },
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "integer"
+                  ]
+                }
+              },
+              "required": [
+                "image_type_id",
+                "index",
+                "value"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

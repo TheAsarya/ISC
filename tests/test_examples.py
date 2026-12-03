@@ -80,7 +80,8 @@ def test_wesnoth_pack_matches_three_distinct_source_frames_without_zero_padding(
     ranged = [e for e in plan.entries if e.slot.image_type_id == "ranged"]
     assert [e.slot.index for e in ranged] == [1, 2, 3]
     assert [e.destination_preview for e in ranged] == [
-        f"Spearman/units/human-loyalists/spearman-attack-ranged{i}.{{ext}}" for i in (1, 2, 3)
+        f"{instance.display_name}/units/human-loyalists/spearman-attack-ranged{i}.{{ext}}"
+        for i in (1, 2, 3)
     ]
     before = project_data(project)
     assert not change_count(project, instance.id, "ranged", 4).accepted

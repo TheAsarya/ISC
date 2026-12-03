@@ -14,7 +14,7 @@ class SlotCard(QFrame):
     file_dropped = Signal(object, object)
     drop_rejected = Signal(str)
 
-    def __init__(self, slot: SlotId, label: str, context: str, parent=None):
+    def __init__(self, slot: SlotId, label: str, context: str, parent=None, *, description=None):
         super().__init__(parent)
         self.slot = slot
         self.setObjectName("slot-card")
@@ -45,10 +45,43 @@ class SlotCard(QFrame):
             button.setIconSize(QSize(16, 16))
             button.setFixedSize(28, 28)
             heading_row.addWidget(button)
+        self.description_button = None
+        self.description = None
+        if description:
+            self.description_button = QToolButton()
+            self.description_button.setObjectName("description-toggle")
+            self.description_button.setIcon(
+                self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxInformation)
+            )
+            self.description_button.setCheckable(True)
+            self.description_button.setIconSize(QSize(16, 16))
+            self.description_button.setFixedSize(28, 28)
+            self.description_button.setToolTip("Show or hide description")
+            self.description_button.setAccessibleName(f"Show description: {label} {slot.index}")
+            heading_row.addWidget(self.description_button)
         layout.addLayout(heading_row)
         self.context = QLabel(context)
         self.context.setWordWrap(True)
         layout.addWidget(self.context)
+        if description:
+            self.description = QLabel(description)
+            self.description.setObjectName("field-description")
+            self.description.setTextFormat(Qt.TextFormat.PlainText)
+            self.description.setWordWrap(True)
+            self.description.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+                | Qt.TextInteractionFlag.TextSelectableByKeyboard
+            )
+            self.description.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            self.description.setStyleSheet("padding: 6px; background: #e4ecfa; border-radius: 4px;")
+            self.description.hide()
+            layout.addWidget(self.description)
+            self.description_button.toggled.connect(self.description.setVisible)
+            self.description_button.toggled.connect(
+                lambda expanded: self.description_button.setAccessibleName(
+                    f"{'Hide' if expanded else 'Show'} description: {label} {slot.index}"
+                )
+            )
         self.preview = QLabel("Drop one local image\nor use Browse")
         self.preview.setObjectName("image-preview")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)

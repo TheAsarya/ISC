@@ -9,7 +9,7 @@ def effective_count(instance: SetInstance, image_type: ImageType) -> int:
 
 def generate_slots(instance: SetInstance, template: Template) -> tuple[SlotId, ...]:
     slots = []
-    for image_type in sorted(template.image_types, key=lambda item: item.id):
+    for image_type in template.image_types:
         count = effective_count(instance, image_type)
         card = image_type.cardinality
         if not card.minimum <= count <= card.maximum or card.index_origin < 0:

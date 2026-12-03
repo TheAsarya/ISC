@@ -34,9 +34,10 @@ Refresh sources. Project output settings are under the collapsed **Project setti
 counts and per-set folders are under **Set settings**. Export is
 explicitly unavailable; generated destinations are previews only.
 
-Current projects require **project_schema_version 3**; older representations are rejected without
+Current projects require **project_schema_version 4**; older representations are rejected without
 migration. Settings/templates each require their own scoped schema version 2. Set **Rename** edits only an independent
-display name (duplicates allowed); new sets use the first unused `Set N`. Filename fields
+display name (duplicates allowed); new sets use the first unused `Set N`. New-project folders
+use `{set_name}`; renaming changes folders only under that explicit pattern. Filename fields
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
 embedded template/provenance details are available on demand through **View → Set details**.
 Slot Browse/Clear actions are small accessible icons. See the [current screenshot
@@ -139,3 +140,22 @@ ignored, and already tracked JSON stays tracked; inspect `git status` before com
 
 No licence existed at bootstrap. Choosing a project licence remains an owner
 decision; no permission grant is implied by this repository bootstrap.
+
+## Final Stage 3 controls
+
+The [Wesnoth example](examples/wesnoth-1.18/README.md) demonstrates manual frame
+identifiers, copyable field descriptions and set-name folders. Its saved sample supplies
+frame values 1/2/3; a newly added set deliberately leaves them unfilled. Edit each frame's
+identifier on its card; Active slot counts still determines quantity. Invalid identifiers
+remain saveable but leave destination previews unresolved. Adjacent feedback explains
+constraints. Slots stay in template order and do not reorder when identifiers change.
+
+Project and template file dialogs remember separate directories across restarts. New
+and Save As offer Overwrite/Rename/Cancel for existing files; Rename reopens selection
+with the attempted filename. Failed/cancelled operations keep current edits. Ordinary
+Save updates its file directly. See the [walkthrough/screenshots and checks](docs/verification/stage3-final.md).
+
+Descriptions start hidden. Use the information button next to Browse and Clear in each
+image preview box to show/hide labelled field help. Expanded descriptions stay selectable
+and copyable. Set settings retains its inputs and validation feedback, without description
+buttons or panels.

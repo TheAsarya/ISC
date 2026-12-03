@@ -21,6 +21,7 @@ from isc.core.models import (
     Project,
     SetInstance,
     SlotId,
+    SlotValue,
     Template,
     TemplateEntry,
     TemplateProvenance,
@@ -60,13 +61,13 @@ def _reject(
 
 def create_project(project_id: str, project_name: str, output_root: PathReference) -> Project:
     return Project(
-        3,
+        4,
         project_id,
         project_name,
         [],
         OutputSettings(
             deepcopy(output_root),
-            FolderPolicy("pattern", pattern="{set_id}"),
+            FolderPolicy("pattern", pattern="{set_name}"),
             FormatPreference(False, "preserve"),
             ProcessingPreferences(False),
         ),
@@ -243,15 +244,32 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
             and not card.index_origin <= a.index < card.index_origin + count
         }
     )
+    affected = sorted(
+        set(affected)
+        | {
+            SlotId(set_id, image_type_id, v.index)
+            for v in instance.manual_values or ()
+            if v.image_type_id == image_type_id
+            and v.value != ""
+            and not card.index_origin <= v.index < card.index_origin + count
+        }
+    )
     if affected:
         return _reject(
             project,
             "occupied_count_reduction",
-            "Clear affected slots before reducing count",
+            "Clear images and manual identifiers in affected slots before reducing count",
             set_id=set_id,
             image_type_id=image_type_id,
             affected=affected,
         )
+    if instance.manual_values is not None:
+        instance.manual_values[:] = [
+            v
+            for v in instance.manual_values
+            if v.image_type_id != image_type_id
+            or card.index_origin <= v.index < card.index_origin + count
+        ]
     instance.repeat_counts[image_type_id] = count
     return EditResult(True)
 
@@ -276,4 +294,30 @@ def change_folder(project: Project, set_id: str, policy: FolderPolicy) -> EditRe
             project, "invalid_set_folder", "Folder mode has incompatible properties", set_id=set_id
         )
     context[0].output_folder = deepcopy(policy)
+    return EditResult(True)
+
+
+def update_manual_value(project: Project, slot: SlotId, value: FieldValue | None) -> EditResult:
+    """Keep raw WIP values independently of assignments and immutable slot identity."""
+    context = _context(project, slot.set_id)
+    if context is None:
+        return _reject(project, "invalid_edit_target", "Missing set/template", slot=slot)
+    instance, template = context
+    image_type = next((t for t in template.image_types if t.id == slot.image_type_id), None)
+    if image_type is None or image_type.identifier_mode != "manual":
+        return _reject(project, "invalid_edit_target", "Not a manual image type", slot=slot)
+    try:
+        active = slot in generate_slots(instance, template)
+    except ValueError:
+        active = False
+    if not active:
+        return _reject(project, "inactive_slot", "Slot is not active", slot=slot)
+    values = [
+        v
+        for v in instance.manual_values or ()
+        if (v.image_type_id, v.index) != (slot.image_type_id, slot.index)
+    ]
+    if value is not None:
+        values.append(SlotValue(slot.image_type_id, slot.index, value))
+    instance.manual_values = values
     return EditResult(True)

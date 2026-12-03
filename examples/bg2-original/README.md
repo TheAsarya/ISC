@@ -45,11 +45,11 @@ a `.png` preview, not a converted BMP; prepare the proper BMPs separately. No ad
 transparency rule is imposed. Metadata remains `illustrative-unverified`: research is
 documented, but the pack has not been tested in the game.
 
-Projects use `project_schema_version = 3`: display names are separate from template fields, and template
+Projects use `project_schema_version = 4`: display names are separate from template fields, and template
 entries contain embedded templates plus optional informational provenance. Expand **Set settings**
 for filename fields/counts, use the small Browse/Clear icons on each slot, and use
 **View → Set details** for IDs. Project settings also start collapsed.
 
-Authored templates use `template_schema_version = 2`, `template_id` and
+Authored templates use `template_schema_version = 3`, `template_id` and
 `template_version`; project entries store that same definition under `template`.
 See the [final ISC naming map](../../docs/configuration.md#final-naming-map) for current authoring keys.

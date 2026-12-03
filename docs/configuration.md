@@ -12,7 +12,7 @@ previously that optional checker could be absent. No handwritten duplicate URI r
 
 ## Versions and validation scope
 
-Current declarations are `project_schema_version = 3`, `template_schema_version = 2`
+Current declarations are `project_schema_version = 4`, `template_schema_version = 3`
 and `application_schema_version = 2`. Each integer selects only that current contract;
 the numbers do not imply support for previous formats. There are no legacy readers,
 aliases, migrations or compatibility shims. Standalone templates and embedded definitions
@@ -22,9 +22,9 @@ have identical field names and schema version.
 
 | Scope | Replacement | Current meaning |
 | --- | --- | --- |
-| Project root | `schema_version` → `project_schema_version` | Current project contract: 3 |
+| Project root | `schema_version` → `project_schema_version` | Current project contract: 4 |
 | Project root | `id` → `project_id`; `name` → `project_name` | Stable project identity; collection title |
-| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Current template contract: 2 |
+| Standalone template / embedded definition | `schema_version` → `template_schema_version` | Current template contract: 3 |
 | Standalone template / embedded definition | `id` → `template_id`; `version` → `template_version` | Stable template identity; revision of its rules |
 | Application settings root | `schema_version` → `application_schema_version` | Current settings contract: 2 |
 | Project template entry | `snapshot` → `template` | Complete saved template definition |
@@ -85,7 +85,7 @@ A slot's identity is the tuple `(set_id, image_type_id, index)`, never a label, 
 position, filename, or thumbnail. Increasing count adds indices without reindexing
 existing assignments. Ordinary count reduction that would deactivate occupied slots
 is rejected without changing state and returns affected slot identities. Explicitly
-clear those assignments before retrying. No compaction, shifting or automatic removal
+clear those assignments and entered manual identifiers before retrying. No compaction, shifting or automatic removal
 occurs. Full inactive-assignment storage and GUI Undo remain later work.
 
 Filename patterns reference entered field IDs, `{index}` and `{ext}`. `relative_output_path`
@@ -113,10 +113,12 @@ substitutes empty text. Required missing/empty values and other entered-value fa
 are readiness issues only; they do not prevent structural save/round-trip. Defaults
 apply when creating a set, never silently when opening a saved incomplete set.
 
-Template metadata `verification` supports `illustrative-unverified` and `verified`.
-Optional `reference_urls` (URI string list) and `verification_notes` (text) record basis.
-Status is descriptive and never bypasses validation. All repository synthetic fixtures
-remain explicitly unverified; this stage verifies no real game integration.
+Template `metadata` is optional and may be empty. Every property within it is optional:
+`game`, `edition`, `asset_type`, `verification` (arbitrary free text), `verification_notes`
+and `reference_urls` (URI string list). Omitted values remain omitted with no invented
+status. None affects operational validity or export readiness; declared values still
+have their structural types checked. Required template properties are scoped schema/ID/
+version, label, fields, groups and image_types, with their operational nested definitions.
 
 The early practical packs also retain `illustrative-unverified`: their `reference_urls`
 and `verification_notes` record documentary research, date, target edition/version and
@@ -126,7 +128,7 @@ is introduced. BMP/PNG/WebP target-workflow requirements are documented in the g
 templates retain `{ext}`, and sample projects select inactive preserve format.
 
 The standalone and embedded template contracts remain equal, checked by tests. Template
-schema uses `template_schema_version = 2`; projects use `project_schema_version = 3`. Optional properties retain
+schema uses `template_schema_version = 3`; projects use `project_schema_version = 4`. Optional properties retain
 omission on round-trip. `required=true` keeps nonempty text defaults meaningful.
 
 ### Limited naming grammar
@@ -136,7 +138,7 @@ configured zero padding) and `{ext}` (suffix without dot). A filename must end i
 exactly one `.{ext}` suffix, so a literal later suffix cannot imply a different format.
 Dots/hyphens in declared
 IDs are literal key characters; `{unit.name}` is a field lookup only if that exact ID
-exists. Field IDs `index`, `ext` and `set_id` are reserved semantic errors, avoiding
+exists. Field IDs `index`, `ext`, `set_id`, `set_name` and `type_variable` are reserved semantic errors, avoiding
 context ambiguity despite being structurally valid identifiers. Choice values render
 their stable IDs and integers render decimal values. Unknown names, nested/unbalanced
 braces, escaped braces, attribute/index lookup, format specs/conversions and executable
@@ -164,8 +166,8 @@ research notes describe game conventions separately; provenance does not verify 
 
 Every set has required nonempty `display_name`, independent of its nested stable `id` and
 `fields`. Creation chooses the first unused exact `Set N`, starting at 1; user-entered
-names may duplicate. Renaming changes only this label. Display names do not participate
-in destination substitution, asset identity or slot assignment. The navigator shows
+names may duplicate. Renaming leaves identity, fields and assignments unchanged.
+Only folder patterns using `{set_name}` incorporate this label; filenames never do. The navigator shows
 display names; **View → Set details** exposes IDs/provenance. Use the independent
 **Rename** action (or double-click) to edit the display name.
 
@@ -182,9 +184,9 @@ Prefer relative references when
 practical, but relocation may break external references without making the project invalid.
 
 `output.default_set_folder` is `{"mode":"root"}` or
-`{"mode":"pattern","pattern":"{set_id}"}`. Project folder patterns accept `{set_id}`
+`{"mode":"pattern","pattern":"{set_name}"}` (the default for new projects). Project folder patterns accept `{set_id}`, `{set_name}`
 and exact naming-field IDs of each inheriting set's saved template, e.g.
-`units/{name}/{set_id}`. They do not accept `{index}` or `{ext}`. Unknown fields are
+`units/{name}/{set_id}`. They do not accept `{index}`, `{type_variable}` or `{ext}`. Unknown fields are
 integrity errors for affected inheriting sets; syntax is checked even in empty projects.
 An empty rendered folder is an invalid destination, never implicit shared-root mode.
 A set's `output_folder` is:
@@ -280,7 +282,7 @@ also honours this failure. Correct the path or explicitly choose inherit/shared-
 to resolve the draft. This guard does not prevent saving incomplete naming fields,
 unfilled image slots or missing sources. Drafts are desktop-only and require no schema change.
 
-The Stage 3 architecture refinement adopts project schema 3 with required display
+The Stage 3 architecture refinement adopts project schema 4 with required display
 names and embedded template entries. Current embedded templates, source paths, IDs,
 optional properties and inactive preferences round-trip within that format. JSON files
 are UTF-8 with a trailing newline; a sibling temporary file is flushed/fsynced before
@@ -337,3 +339,76 @@ process continuously replacing directories. Export-path checks remain separate S
 Clearing/replacing an assignment retains its asset record and never deletes an original
 or managed file. No cleanup, finalisation, automatic redownload, project-close deletion,
 conversion or output-format activation is introduced.
+
+## Final Stage 3 identifier and description contract
+
+Project schema 4 / template schema 3 replace the previous contracts directly; application
+settings TOML remains schema 2. Only these canonical formats are supported.
+
+Image types optionally declare `identifier_mode = "automatic"` or `"manual"`. Omission
+means automatic, with existing `{index}` decimal padding. Manual mode requires a
+`type_variable` definition and uses `{type_variable}` in the filename pattern; `{index}`
+is inappropriate in manual filenames. A variable definition in automatic mode, a manual
+placeholder without its definition, or either variable in a folder pattern is invalid.
+The ordinary field IDs plus `{ext}` remain usable in filenames. `set_name` is a folder
+built-in only, not a filename placeholder. Reserved field IDs prevent ambiguous names.
+
+Manual definitions contain required `label` and `kind` (`text` or `integer`). Optional
+`description` is plain text. Text accepts `pattern` (Python full match), `min_length`,
+`max_length`; integer requires `minimum` and `maximum` (nonnegative, matching existing
+integer fields). There is no default, generated value, choice mode or separate required
+flag: a valid value is needed to resolve a manual destination. Missing/invalid entered
+values remain saveable readiness issues. Text preserves significant zeros; integers
+render as numbers. No coercion of saved strings or whitespace stripping occurs.
+
+A set optionally stores `manual_values` as a list, for example:
+
+```json
+"manual_values": [
+  {"image_type_id": "ranged", "index": 1, "value": "007"},
+  {"image_type_id": "ranged", "index": 2, "value": "02"}
+]
+```
+
+Each record addresses stable internal slot identity; it is independent of `assignments`.
+Value is string or integer so unfinished/wrong-type integer input can be preserved.
+Omission means no entered values, not sequential defaults. Duplicate records for one
+slot, unknown/nonmanual types and inactive stored indices are integrity errors. Empty
+text may be removed by reducing a count; any nonempty text (including invalid text) or
+integer, and any image assignment, protects its slot from count reduction. Clear both
+explicitly before retry. Count increases preserve all data. Duplicate values alone are
+allowed: resulting case-insensitive destinations determine conflicts. Declaration order
+controls generation and preview ordering; editable identifiers never sort or reindex slots.
+
+Text/integer/choice naming fields and manual definitions accept optional `description`.
+Each image preview box has an information button beside Browse/Clear when descriptions
+exist. Its collapsed-by-default panel shows labelled naming-field descriptions plus the
+applicable manual-variable description. Text is wrapped, multiline, selectable and copyable.
+Set settings has no description buttons or panels; fields without descriptions add no empty
+help containers. Opening/hiding help changes no project data or dirty state. Per-field feedback names the label, value/length and constraint; manual feedback
+also identifies image type/internal slot. The overall summary is retained. Integer manual
+controls preserve invalid input as text until corrected. Active slot counts remain the
+only quantity controls.
+
+`{set_name}` substitutes `display_name` as one validated folder component. Separators,
+reserved Windows names, dots/trailing spaces and other invalid names produce unresolved
+folders; they are neither sanitized nor interpreted as extra nesting. Literal separators
+in the folder *pattern* still express directories. `{set_id}` remains an alternative.
+Custom folders and root policy ignore renaming. Destination collision checks remain active.
+
+## Desktop dialog preferences and existing files
+
+QSettings (`ISC` / `Image Set Creator`) owns two independent `dialogs/project` and
+`dialogs/template` directories, persisted across restarts outside projects/templates.
+Only accepted selections update them; cancellation retains them. Unavailable directories
+fall back to the user's home. New/Open use the remembered project directory; Template uses
+its own. Save As initially offers the active project's complete path. Output/image browse
+preferences are not added by this amendment.
+
+New and Save As disable the file dialog's native overwrite confirmation, then offer one
+explicit **Overwrite / Rename / Cancel** choice for an existing file. Rename returns to
+selection with the attempted filename; Cancel retains the active document and edits.
+Ordinary Save updates its current file without confirmation. New's active-document change
+and Save As's dirty-state clearing occur only after atomic publication succeeds. Existing
+folder drafts, failed-save/unsaved-change guards and managed-relocation safeguards apply.
+No filesystem race-proof export engine, conversion or Stage 4 editing work is introduced.

@@ -31,6 +31,8 @@ class NamingField:
     minimum: int | None = None
     maximum: int | None = None
 
+    description: str | None = None
+
     @property
     def is_required(self) -> bool:
         return self.required is not False
@@ -64,6 +66,31 @@ class ImageRequirements:
 
 
 @dataclass(frozen=True)
+class TypeVariable:
+    label: str
+    kind: Literal["text", "integer"]
+    description: str | None = None
+    pattern: str | None = None
+    min_length: int | None = None
+    max_length: int | None = None
+    minimum: int | None = None
+    maximum: int | None = None
+
+    def as_field(self) -> NamingField:
+        return NamingField(
+            "type_variable",
+            self.label,
+            self.kind,
+            pattern=self.pattern,
+            min_length=self.min_length,
+            max_length=self.max_length,
+            minimum=self.minimum,
+            maximum=self.maximum,
+            description=self.description,
+        )
+
+
+@dataclass(frozen=True)
 class ImageType:
     id: str
     label: str
@@ -73,14 +100,16 @@ class ImageType:
     cardinality: Cardinality
     numbering: Numbering
     requirements: ImageRequirements | None = None
+    identifier_mode: Literal["automatic", "manual"] | None = None
+    type_variable: TypeVariable | None = None
 
 
 @dataclass(frozen=True)
 class TemplateMetadata:
-    game: str
-    edition: str
-    asset_type: str
-    verification: Literal["illustrative-unverified", "verified"]
+    game: str | None = None
+    edition: str | None = None
+    asset_type: str | None = None
+    verification: str | None = None
     reference_urls: tuple[str, ...] | None = None
     verification_notes: str | None = None
 
@@ -91,10 +120,10 @@ class Template:
     template_id: str
     template_version: str
     label: str
-    metadata: TemplateMetadata
     fields: tuple[NamingField, ...]
     groups: tuple[Group, ...]
     image_types: tuple[ImageType, ...]
+    metadata: TemplateMetadata | None = None
 
 
 @dataclass(frozen=True)
@@ -155,6 +184,13 @@ class Assignment:
 
 
 @dataclass(frozen=True)
+class SlotValue:
+    image_type_id: str
+    index: int
+    value: FieldValue
+
+
+@dataclass(frozen=True)
 class FolderPolicy:
     mode: Literal["inherit", "root", "custom", "pattern"]
     path: str | None = None
@@ -191,6 +227,7 @@ class SetInstance:
     output_folder: FolderPolicy
     # Inactive preferences are retained verbatim; no processing is performed.
     overrides: dict = field(default_factory=dict)
+    manual_values: list[SlotValue] | None = None
 
 
 @dataclass

@@ -1,13 +1,13 @@
 {
-  "project_schema_version": 3,
+  "project_schema_version": 4,
   "project_id": "wesnoth-spearman-study",
   "project_name": "Wesnoth - Spearman javelin study",
   "templates": [
     {
       "template": {
-        "template_schema_version": 2,
+        "template_schema_version": 3,
         "template_id": "wesnoth-spearman-javelin",
-        "template_version": "1.0.0",
+        "template_version": "2.0.0",
         "label": "Wesnoth 1.18 - Spearman javelin artwork subset",
         "metadata": {
           "game": "The Battle for Wesnoth",
@@ -29,6 +29,7 @@
             "label": "Filename stem (changing it also requires WML edits)",
             "kind": "text",
             "default": "spearman",
+            "description": "Filename stem used by WML image paths. Changing it requires matching WML edits; ISC does not generate WML.",
             "pattern": "[a-z][a-z0-9-]*"
           }
         ],
@@ -69,7 +70,8 @@
             "id": "ranged",
             "label": "Javelin frames 1-3",
             "group_id": "javelin",
-            "filename_pattern": "{name}-attack-ranged{index}.{ext}",
+            "filename_pattern": "{name}-attack-ranged{type_variable}.{ext}",
+            "identifier_mode": "manual",
             "relative_output_path": "units/human-loyalists",
             "cardinality": {
               "minimum": 3,
@@ -84,6 +86,14 @@
               "width": 72,
               "height": 72,
               "transparency": "required"
+            },
+            "type_variable": {
+              "label": "Frame identifier",
+              "kind": "text",
+              "description": "Enter 1, 2 or 3 for the researched Spearman sequence. Values are independent of slot numbers. Text preserves leading zeros, but other names require corresponding WML edits. No value is generated automatically.",
+              "pattern": "[0-9]+",
+              "min_length": 1,
+              "max_length": 3
             }
           },
           {
@@ -120,7 +130,7 @@
     },
     "default_set_folder": {
       "mode": "pattern",
-      "pattern": "{name}"
+      "pattern": "{set_name}"
     },
     "output_format": {
       "active": false,
@@ -145,11 +155,27 @@
       },
       "assignments": [],
       "output_folder": {
-        "mode": "custom",
-        "path": "Spearman"
+        "mode": "inherit"
       },
       "overrides": {},
-      "display_name": "Spearman javelin study"
+      "display_name": "Spearman javelin study",
+      "manual_values": [
+        {
+          "image_type_id": "ranged",
+          "index": 1,
+          "value": "1"
+        },
+        {
+          "image_type_id": "ranged",
+          "index": 2,
+          "value": "2"
+        },
+        {
+          "image_type_id": "ranged",
+          "index": 3,
+          "value": "3"
+        }
+      ]
     }
   ]
 }

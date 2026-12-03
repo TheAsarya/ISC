@@ -13,10 +13,17 @@ if os.environ.get("ISC_REQUIRE_RUNTIME_TESTS") != "1":
     pytest.importorskip("PIL", reason="Imaging extra is optional for core-only checks")
 
 from PIL import Image
-from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtCore import QMimeData, QPoint, QPointF, QSettings, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QInputDialog,
+    QLabel,
+    QMessageBox,
+    QToolButton,
+)
 
 from isc.core.codec import to_data
 from isc.core.models import SlotId
@@ -35,8 +42,10 @@ def application():
 
 
 @pytest.fixture
-def window(application, monkeypatch):
-    main = MainWindow()
+def window(application, monkeypatch, tmp_path):
+    settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    main = MainWindow(settings=settings)
+    monkeypatch.setattr(main, "_existing_choice", lambda path: "overwrite")
     main.messages = []
     monkeypatch.setattr(main, "_message", main.messages.append)
     monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
@@ -290,7 +299,9 @@ def test_invalid_nonempty_folder_blocks_save_and_save_as(
     assert identity in window.set_folder_feedback.text()
     assert "upward-traversing" in window.set_folder_feedback.text()
     assert not window.save()
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(destination), "")
+    )
     assert not window.save_as()
     assert path.read_bytes() == original
     if existing_destination:
@@ -328,7 +339,9 @@ def test_folder_drafts_survive_navigation_and_validate_all_sets(
     assert path.read_bytes() == original and window.dirty
     assert first in window.messages[-1]
     destination = tmp_path / "corrected.json"
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(destination), "")
+    )
     assert not window.save_as() and not destination.exists()
     window.navigator.setCurrentRow(0)
     assert window.selected_set_id == first
@@ -493,6 +506,7 @@ def test_gui_display_name_renaming_keeps_fields_destinations_assignments_and_ids
     window.navigator.setCurrentRow(0)
     window._assign_path(SlotId(first, "portrait", 1), image(tmp_path / "portrait.png"))
     wait_for_images(window)
+    window.folder_pattern.setText("{set_id}")
     before = project_data(window.document.project)
     plan = build_plan(window.document.project)
     monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("Shared label", True))
@@ -545,10 +559,10 @@ def test_gui_create_save_reopen_uses_scoped_headers_and_keeps_domain_fields(wind
     window.field_controls["name"].setText("asset-name")
     assert window.save()
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["project_schema_version"] == 3
+    assert data["project_schema_version"] == 4
     assert data["project_name"] == "Manually named collection"
     template = data["templates"][0]["template"]
-    assert template["template_schema_version"] == 2
+    assert template["template_schema_version"] == 3
     assert template["template_id"] == data["sets"][0]["template_id"]
     assert data["sets"][0]["id"] == identity
     assert data["sets"][0]["fields"]["name"] == "asset-name"
@@ -557,3 +571,238 @@ def test_gui_create_save_reopen_uses_scoped_headers_and_keeps_domain_fields(wind
     assert window.project_name.text() == "Manually named collection"
     assert window.field_controls["name"].text() == "asset-name"
     assert window.navigator.currentItem().text() == "Set 1"
+
+
+def test_manual_controls_descriptions_copy_feedback_and_roundtrip(window, tmp_path):
+    template = TEMPLATE.parent / "wesnoth-1.18/wesnoth_spearman_javelin.toml"
+    assert window.new_project(tmp_path / "manual.json", "Manual controls")
+    assert window.load_template(template)
+    identity = window.add_set("wesnoth-spearman-javelin")
+    window.set_toggle.setChecked(True)
+    assert not window.set_box.findChildren(QToolButton, "description-toggle")
+    assert not window.set_box.findChildren(QLabel, "field-description")
+    window.field_controls["name"].setText("Bad stem!")
+    assert "Filename stem" in window.field_feedback["name"].text()
+    assert "[a-z][a-z0-9-]*" in window.field_feedback["name"].text()
+    slot = SlotId(identity, "ranged", 1)
+    QApplication.processEvents()
+    card = window.slot_cards[slot]
+    assert card.description_button is not None
+    assert not card.description.isVisible()
+    header = card.layout().itemAt(0).layout()
+    assert [header.itemAt(i).widget() for i in (1, 2, 3)] == [
+        card.browse_button,
+        card.clear_button,
+        card.description_button,
+    ]
+    base_card = window.slot_cards[SlotId(identity, "base", 1)]
+    assert base_card.description_button is not None
+    assert "ISC does not generate WML" in base_card.description.text()
+    assert "Frame identifier" not in base_card.description.text()
+    assert "ISC does not generate WML" in card.description.text()
+    assert "Frame identifier" in card.description.text()
+    QTest.mouseClick(card.description_button, Qt.MouseButton.LeftButton)
+    assert card.description.isVisible() and "Hide description" in (
+        card.description_button.accessibleName()
+    )
+    card.description.setFocus()
+    card.description.setSelection(0, len(card.description.text()))
+    QTest.keyClick(card.description, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+    assert QApplication.clipboard().text() == card.description.text()
+    QTest.mouseClick(card.description_button, Qt.MouseButton.LeftButton)
+    assert not card.description.isVisible()
+    card.description_button.setFocus()
+    QTest.keyClick(card.description_button, Qt.Key.Key_Space)
+    assert card.description.isVisible()
+    QTest.keyClick(card.description_button, Qt.Key.Key_Space)
+    assert not card.description.isVisible()
+    assert card.manual_control.text() == ""
+    assert "Frame identifier" in card.feedback.text() and "slot 1" in card.feedback.text()
+    card.manual_control.setText("007")
+    assert "007" in card.destination.text()
+    window.field_controls["name"].setText("spearman")
+    window._assign_path(slot, image(tmp_path / "assigned.png"))
+    wait_for_images(window)
+    assigned = window._assignment(slot)
+    card.manual_control.setText("02")
+    assert window._assignment(slot) == assigned
+    assert window.save()
+    assert window.open_path(window.document.path)
+    assert window.slot_cards[slot].manual_control.text() == "02"
+    assert window._assignment(slot) == assigned
+    assert window.document.project.sets[0].manual_values[0].index == 1
+    assert list(s.image_type_id for s in window.slot_cards) == [
+        "base",
+        "ranged",
+        "ranged",
+        "ranged",
+        "portrait",
+    ]
+
+
+def test_directory_preferences_restart_independence_and_cancellation(window, tmp_path, monkeypatch):
+    from isc.desktop.preferences import DialogDirectories
+
+    settings = window.dialog_directories.settings
+    project_dir = tmp_path / "projects"
+    template_dir = tmp_path / "templates"
+    project_dir.mkdir()
+    template_dir.mkdir()
+    window.dialog_directories.remember("project", project_dir / "one.json")
+    window.dialog_directories.remember("template", template_dir / "one.toml")
+    restarted = DialogDirectories(QSettings(settings.fileName(), QSettings.Format.IniFormat))
+    assert restarted.directory("project") == project_dir
+    assert restarted.directory("template") == template_dir
+    calls = []
+
+    def cancel(*args, **kwargs):
+        calls.append(args[2])
+        return "", ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", cancel)
+    assert not window.new_dialog()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", cancel)
+    window.open_dialog()
+    assert window.new_project(tmp_path / "current.json", "Current")
+    window.template_dialog()
+    assert calls == [str(project_dir / "project.json"), str(project_dir), str(template_dir)]
+    assert restarted.directory("project") == project_dir
+    assert restarted.directory("template") == template_dir
+    settings.setValue("dialogs/project", str(tmp_path / "unavailable"))
+    assert window.dialog_directories.directory("project").is_dir()
+    assert window.dialog_directories.directory("template") == template_dir
+
+
+@pytest.mark.parametrize("operation", ["new", "save_as"])
+@pytest.mark.parametrize("choice", ["overwrite", "rename", "cancel"])
+def test_existing_file_choices_preserve_unsaved_work(
+    window, tmp_path, monkeypatch, operation, choice
+):
+    current = tmp_path / "current.json"
+    identity = new_set(window, current)
+    window.field_controls["name"].setText("unsaved")
+    document = window.document
+    existing = tmp_path / "existing.json"
+    existing.write_text("leave intact", encoding="utf-8")
+    renamed = tmp_path / "renamed.json"
+    replies = iter([(str(existing), ""), (str(renamed), "")])
+    requests = []
+
+    def select(*args, **kwargs):
+        requests.append((args, kwargs))
+        return next(replies)
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", select)
+    monkeypatch.setattr(window, "_existing_choice", lambda path: choice)
+    result = window.new_dialog() if operation == "new" else window.save_as()
+    assert requests[0][1]["options"] & QFileDialog.Option.DontConfirmOverwrite
+    if operation == "save_as":
+        assert requests[0][0][2] == str(current.absolute())
+    if choice == "cancel":
+        assert not result and window.document is document and window.dirty
+        assert window.document.project.sets[0].fields["name"] == "unsaved"
+        assert existing.read_text() == "leave intact"
+    else:
+        assert result
+        target = renamed if choice == "rename" else existing
+        assert window.document.path == target.absolute()
+        assert not window.dirty
+        if choice == "rename":
+            assert requests[1][0][2] == str(existing)
+            assert existing.read_text() == "leave intact"
+        if operation == "save_as":
+            assert load_project(target).project.sets[0].id == identity
+            assert load_project(target).project.sets[0].fields["name"] == "unsaved"
+        else:
+            assert not load_project(target).project.sets
+
+
+@pytest.mark.parametrize("operation", ["new", "save_as"])
+def test_confirmed_overwrite_failed_publication_keeps_active_document(
+    window, tmp_path, monkeypatch, operation
+):
+    import isc.services.persistence as persistence
+
+    current = tmp_path / "current.json"
+    new_set(window, current)
+    window.field_controls["name"].setText("unfinished")
+    document = window.document
+    existing = tmp_path / "existing.json"
+    existing.write_bytes(b"protected original")
+    original = current.read_bytes()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(existing), ""))
+    monkeypatch.setattr(window, "_existing_choice", lambda path: "overwrite")
+
+    def fail(*args):
+        raise OSError("simulated publication failure")
+
+    monkeypatch.setattr(persistence.os, "replace", fail)
+    assert not (window.new_dialog() if operation == "new" else window.save_as())
+    assert window.document is document and window.dirty
+    assert existing.read_bytes() == b"protected original" and current.read_bytes() == original
+    assert window.field_controls["name"].text() == "unfinished"
+    assert not list(tmp_path.glob(".isc-save-*"))
+
+
+def test_ordinary_save_does_not_confirm_overwrite(window, tmp_path, monkeypatch):
+    new_set(window, tmp_path / "project.json")
+
+    def unexpected(path):
+        raise AssertionError("Ordinary Save must not prompt")
+
+    monkeypatch.setattr(window, "_existing_choice", unexpected)
+    assert window.save() and window.save()
+
+
+@pytest.mark.parametrize(
+    "caption,expected", [("Overwrite", "overwrite"), ("Rename…", "rename"), ("Cancel", "cancel")]
+)
+def test_overwrite_dialog_exposes_three_real_choices(window, tmp_path, caption, expected):
+    from PySide6.QtCore import QTimer
+
+    def choose():
+        dialog = QApplication.activeModalWidget()
+        for button in dialog.buttons():
+            if button.text().replace("&", "") == caption:
+                button.click()
+                return
+        raise AssertionError("Expected choice is missing")
+
+    QTimer.singleShot(30, choose)
+    QTimer.singleShot(
+        3000, lambda: QApplication.activeModalWidget() and QApplication.activeModalWidget().reject()
+    )
+    assert MainWindow._existing_choice(window, tmp_path / "exists.json") == expected
+
+
+def test_description_actions_are_absent_without_descriptions_and_do_not_edit_project(
+    window, tmp_path
+):
+    identity = new_set(window, tmp_path / "without-descriptions.json")
+    assert all(
+        card.description_button is None and card.description is None
+        for card in window.slot_cards.values()
+    )
+    assert window.save()
+    assert not window.dirty
+    # A description is presentation-only; toggling it never changes the model or input.
+    from dataclasses import replace
+
+    entry = window.document.project.templates[0]
+    fields = tuple(
+        replace(f, description=f"Help for {f.label}\nCopy this text.")
+        for f in entry.template.fields
+    )
+    window.document.project.templates[0] = replace(
+        entry, template=replace(entry.template, fields=fields)
+    )
+    window._render_set()
+    QApplication.processEvents()
+    before = project_data(window.document.project)
+    card = window.slot_cards[SlotId(identity, "portrait", 1)]
+    assert not card.description.isVisible()
+    QTest.mouseClick(card.description_button, Qt.MouseButton.LeftButton)
+    assert card.description.isVisible() and "Help for" in card.description.text()
+    assert card.description.wordWrap()
+    assert project_data(window.document.project) == before and not window.dirty
+    assert not window.set_box.findChildren(QToolButton, "description-toggle")

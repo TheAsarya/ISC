@@ -14,7 +14,7 @@ from isc.core.naming import (
 )
 from isc.core.paths import component_problem, join_relative, relative_problem
 from isc.core.slots import effective_count
-from isc.core.validation import validate_project
+from isc.core.validation import field_problems, validate_project
 
 FORMAT_EXTENSIONS = {
     "PNG": ("png",),
@@ -113,7 +113,7 @@ def build_plan(
         if template is None:
             continue
         field_ids = {f.id for f in template.fields}
-        for image_type in sorted(template.image_types, key=lambda item: item.id):
+        for image_type in template.image_types:
             card = image_type.cardinality
             count = effective_count(instance, image_type)
             if not card.minimum <= count <= card.maximum or card.index_origin < 0:
@@ -174,7 +174,26 @@ def build_plan(
                     index=str(index).zfill(image_type.numbering.padding), ext=extension or "{ext}"
                 )
                 try:
-                    check_filename_pattern(image_type.filename_pattern, field_ids)
+                    check_filename_pattern(
+                        image_type.filename_pattern,
+                        field_ids,
+                        manual=image_type.identifier_mode == "manual",
+                    )
+                    if image_type.identifier_mode == "manual":
+                        manual = [
+                            v.value
+                            for v in instance.manual_values or ()
+                            if (v.image_type_id, v.index) == (image_type.id, index)
+                        ]
+                        if (
+                            image_type.type_variable is None
+                            or len(manual) != 1
+                            or field_problems(image_type.type_variable.as_field(), manual[0])
+                        ):
+                            raise KeyError("type_variable")
+                        if any(c in str(manual[0]) for c in "/\\"):
+                            raise PatternError("Manual identifier injects a path separator")
+                        values["type_variable"] = manual[0]
                     used_fields = placeholders(image_type.filename_pattern) & field_ids
                     for name in used_fields:
                         if name in values and any(c in str(values[name]) for c in "/\\"):
@@ -187,8 +206,15 @@ def build_plan(
                     if folder_policy.mode == "custom":
                         folder = folder_policy.path
                     elif folder_policy.mode == "pattern":
-                        check_pattern(folder_policy.pattern, field_ids | {"set_id"})
-                        folder_values = dict(instance.fields, set_id=instance.id)
+                        check_pattern(folder_policy.pattern, field_ids | {"set_id", "set_name"})
+                        folder_values = dict(
+                            instance.fields, set_id=instance.id, set_name=instance.display_name
+                        )
+                        if "set_name" in placeholders(folder_policy.pattern):
+                            if problem_text := component_problem(instance.display_name):
+                                raise PatternError(
+                                    f"Set name {instance.display_name!r}: {problem_text}"
+                                )
                         for name in placeholders(folder_policy.pattern) & field_ids:
                             if name in folder_values and any(
                                 c in str(folder_values[name]) for c in "/\\"

@@ -1,7 +1,8 @@
 # Canonical stage register
 
 Verification sections below are historical checkpoints unless explicitly labelled current.
-Current field-name evidence is in the scoped naming record; layout evidence remains in the Stage 3 refinement record.
+Current contract, controls and verification evidence are in the final Stage 3 record linked below;
+previous records document their historical checkpoints.
 
 Numbering is fixed. Acceptance criteria describe each stage's intended completion,
 not an assertion that later work exists. Later features remain unnumbered backlog.
@@ -140,7 +141,7 @@ The skip is the existing Windows symlink-privilege case. Native BGII EE rename/S
 was verified to change only the display name, with unchanged IDs, assignments, fields,
 destinations and metadata. Current real GUI screenshots and walkthrough are linked above.
 
-## Current Stage 3 scoped naming refinement
+## Stage 3 scoped naming checkpoint (declarations superseded below)
 
 Projects use `project_schema_version = 3`, templates use `template_schema_version = 2`,
 and settings use `application_schema_version = 2`. Root identity/revision names are
@@ -158,3 +159,16 @@ assembly; SVG/HEIC/HEIF/DDS; managed cleanup and optional per-set finalisation;
 explicit template migration workflow; browser interface/backend. Future sheet export
 must permit multiple slots contributing to one image. Schedule these through explicit
 scope decisions without renumbering the canonical register.
+
+## Current final Stage 3 refinements
+
+The owner authorises optional descriptive metadata, manual per-image identifiers,
+field descriptions/actionable validation, persistent dialog directories, explicit
+Overwrite/Rename/Cancel recovery, declaration-order views and set_name folder patterns.
+Current contracts: project schema 4, template schema 3, application schema 2; direct
+replacement only, no legacy/migrations. Exact representation is in configuration.md.
+Acceptance requires focused core/Qt regressions, full suite, Ruff, all current example
+checks, and native practical-example walkthrough/screenshots. See
+[final verification](verification/stage3-final.md) for actual evidence and limitations.
+Stage 3 remains **implemented / pending owner inspection**. Stage 4 is **not started**;
+Stages 5–8 retain their existing statuses, including Stage 7's limited early subset only.

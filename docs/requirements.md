@@ -24,7 +24,7 @@ JSON with schema versions. Application settings contain general preferences,
 copy/rename preference, collision policy, interface/cache preferences and defaults.
 Copy is the initial mode; source renaming is deferred.
 
-**REQ-CFG-02** Templates contain metadata (game, edition, asset type), stable ID and
+**REQ-CFG-02** Templates may contain descriptive metadata (game, edition, asset type); require stable ID and
 version, text/choice/ranged naming fields, stable image-type IDs, filename patterns,
 numbering/padding, explicit cardinality for required/optional/repeated types, repeat
 ranges/index origin, groups/subgroups, optional dimensions/transparency, and relative
@@ -51,8 +51,8 @@ images when reducing a count. Prefer relative local references with explicit bas
 not silently change existing projects. Explicit template updates/migrations need a
 later defined workflow.
 
-**REQ-CFG-08** Projects require `project_schema_version = 3`, templates require
-`template_schema_version = 2`, and settings require `application_schema_version = 2`.
+**REQ-CFG-08** Projects require `project_schema_version = 4`, templates require
+`template_schema_version = 3`, and settings require `application_schema_version = 2`.
 Project template entries contain `template` plus optional provenance only. Derive ID
 and rule revision from the embedded `template_id`/`template_version`; optional provenance
 `source`/`version` is informational and may be absent or differ. Keep it separate from
@@ -66,15 +66,17 @@ entry's saved-definition key. The final naming map is in configuration.md.
 
 **REQ-CFG-09** Set display names are required, separate from stable IDs and template
 fields. Creation chooses the first unused `Set N`; user-entered duplicates are allowed.
-Independent renaming leaves IDs, filenames/destinations and assignments unchanged.
+Independent renaming leaves IDs, filenames and assignments unchanged. Folders change only
+where their pattern uses `{set_name}`; other policies retain their explicit behaviour.
 Normal navigation shows display names; IDs are available through on-demand details.
 
 **REQ-CFG-07** Text fields support required/optional values, regex and length
 constraints, and omitted defaults. Required fields can remain unfilled during editing;
 readiness issues do not prevent saving. Validate supplied defaults and invalid regexes.
 Keep omitted values distinct from explicit empty strings and never alter entered text.
-Template verification metadata supports unverified and verified status with optional
-reference URLs/notes; metadata never exempts a template from validation.
+Template metadata is optional descriptive information, including optional free-text
+`verification`, reference URLs and notes. Omitted verification remains unspecified;
+content never determines template validity or readiness (declared types still validate).
 
 ## Pure core model and readiness
 
@@ -85,7 +87,7 @@ an unresolved source path is not a nonexistent asset-ID reference.
 
 **REQ-CORE-02** Generate stable slots using effective counts or template defaults.
 Minimum cardinality counts assigned active slots at any indices, not only the first
-N. Reject ordinary reductions that deactivate occupied slots without changing state,
+N. Reject ordinary reductions that deactivate slots with images or entered manual identifiers without changing state,
 returning affected identities; the user may clear them explicitly then retry.
 
 **REQ-CORE-03** Provide pure project/template registration, set/field/assignment/count/
@@ -93,7 +95,7 @@ folder editing and JSON-compatible serialization. Use saved embedded templates a
 No source existence checks, image decoding, network access or filesystem mutation in core.
 
 **REQ-CORE-04** Preview destinations with exact field-ID, index/padding and extension
-substitution. Folder patterns support set ID and applicable naming fields. Reject unsafe
+substitution. Folder patterns support set ID, `{set_name}` and applicable naming fields. Reject unsafe
 or unsupported substitutions; do not evaluate Python formatting or expressions. Accept
 explicit service-supplied format/extension resolutions, leaving unavailable information
 unresolved without blocking unrelated previews. Only preserve behaviour is effective.
@@ -236,3 +238,40 @@ unresolved rules and target-application tests. Supply current-schema TOML and ma
 embedded template projects with empty assignments or generated placeholders. Preserve synthetic
 regression fixtures. Example authoring itself adds no schema/runtime/export/conversion/game integration;
 Dwarf Fortress scale work and broader compatibility verification remain Stage 7.
+
+## Final agreed Stage 3 refinements
+
+**REQ-CFG-11** All descriptive template metadata/container is optional; verification
+is arbitrary optional text with no artificial default or validity/readiness semantics.
+Identity, schema and operational definition fields remain required.
+
+**REQ-CORE-05** Automatic identifier mode (also omission) retains sequential `{index}`.
+Manual mode defines a labelled text/integer `{type_variable}` with applicable existing
+field constraints. Store values by stable slot identity separately from assignments;
+never fabricate sequential values. Invalid/missing values remain editable/saveable and
+unresolve naming previews. Count reduction rejects removal of images or entered manual
+values and identifies affected slots. Increasing counts preserves existing data. Detect
+conflicts by destination, not duplicate values alone; validate placeholder scope.
+
+**REQ-CORE-06** Generate/display image types in template declaration order, then stable
+internal index order. Labels/manual values never redefine identity or order. Folder-only
+`{set_name}` resolves to display_name and is new-project default; `{set_id}` remains valid.
+Reserve both names against fields. Validate each substituted display name as a single
+Windows-safe component, without sanitization or separator interpretation. Renaming
+updates only folder patterns using it; preserve explicit custom/root/other patterns.
+
+**REQ-UI-06** Text/integer/choice and manual controls accept optional plain descriptions.
+Display descriptions on demand via each image preview box's information button beside
+Browse and Clear. Start collapsed, with wrapped multiline selectable/copyable text when
+opened; no description controls in Set settings or empty help containers. Label-specific
+feedback adjacent to fields explains required values,
+actual/permitted lengths, full-match regex, choices and numeric bounds. Manual feedback
+identifies type/slot; retain overall feedback too. Quantity remains Active slot counts.
+
+**REQ-PERSIST-03** Persist independent project open/create/save and template-load folders
+in application preferences, not projects/templates. Update on accepted selections only;
+cancellation preserves them; missing directories fall back. Save As offers current path.
+New and Save As present Overwrite/Rename/Cancel once, with native overwrite prompt disabled.
+Rename retains the attempted filename on return; ordinary Save has no repeated prompt.
+Publication failure/cancellation never replaces the active document, clears its dirty state
+or damages existing files; existing folder-draft/unsaved-change guards remain in effect.

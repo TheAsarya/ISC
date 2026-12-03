@@ -22,10 +22,12 @@ from isc.core.models import (
     ProcessingPreferences,
     Project,
     SetInstance,
+    SlotValue,
     Template,
     TemplateEntry,
     TemplateMetadata,
     TemplateProvenance,
+    TypeVariable,
 )
 
 
@@ -45,8 +47,8 @@ def to_data(value):
 def template_from_data(data: dict) -> Template:
     """Decode structurally validated data; never consult external template sources."""
     data = deepcopy(data)
-    metadata = data.pop("metadata")
-    if "reference_urls" in metadata:
+    metadata = data.pop("metadata", None)
+    if metadata is not None and "reference_urls" in metadata:
         metadata["reference_urls"] = tuple(metadata["reference_urls"])
     naming_fields = []
     for item in data.pop("fields"):
@@ -60,10 +62,12 @@ def template_from_data(data: dict) -> Template:
         item["numbering"] = Numbering(**item["numbering"])
         if "requirements" in item:
             item["requirements"] = ImageRequirements(**item["requirements"])
+        if "type_variable" in item:
+            item["type_variable"] = TypeVariable(**item["type_variable"])
         image_types.append(ImageType(**item))
     return Template(
         **data,
-        metadata=TemplateMetadata(**metadata),
+        metadata=TemplateMetadata(**metadata) if metadata is not None else None,
         fields=tuple(naming_fields),
         groups=groups,
         image_types=tuple(image_types),
@@ -96,5 +100,7 @@ def project_from_data(data: dict) -> Project:
     for item in data.pop("sets"):
         item["assignments"] = [Assignment(**a) for a in item["assignments"]]
         item["output_folder"] = FolderPolicy(**item["output_folder"])
+        if "manual_values" in item:
+            item["manual_values"] = [SlotValue(**v) for v in item["manual_values"]]
         sets.append(SetInstance(**item))
     return Project(**data, templates=templates, output=output, assets=assets, sets=sets)

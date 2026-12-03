@@ -43,10 +43,12 @@ from isc.core.operations import (
     register_template,
     rename_set,
     update_field,
+    update_manual_value,
 )
 from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
 from isc.core.slots import effective_count, generate_slots
+from isc.desktop.preferences import DialogDirectories
 from isc.desktop.slots import SlotCard
 from isc.desktop.workers import InspectionTask
 from isc.services.assets import assign_local_image
@@ -90,14 +92,16 @@ class FolderDraft:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, *, settings=None):
         super().__init__()
+        self.dialog_directories = DialogDirectories(settings)
         self.document: ProjectDocument | None = None
         self.dirty = False
         self.selected_set_id: str | None = None
         self._folder_drafts: dict[str, FolderDraft] = {}
         self.slot_cards: dict[SlotId, SlotCard] = {}
         self.field_controls = {}
+        self.field_feedback = {}
         self.count_controls = {}
         self._building = False
         self._generation = 0
@@ -357,18 +361,63 @@ class MainWindow(QMainWindow):
         else:
             event.ignore()
 
+    def _existing_choice(self, path):
+        box = QMessageBox(
+            QMessageBox.Icon.Question,
+            "File already exists",
+            f"{path} already exists. What would you like to do?",
+            parent=self,
+        )
+        overwrite = box.addButton("Overwrite", QMessageBox.ButtonRole.AcceptRole)
+        rename = box.addButton("Rename…", QMessageBox.ButtonRole.RejectRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return (
+            "overwrite"
+            if box.clickedButton() == overwrite
+            else "rename"
+            if box.clickedButton() == rename
+            else "cancel"
+        )
+
+    def _select_project_destination(self, title, initial):
+        attempted = str(initial)
+        while True:
+            path, _ = QFileDialog.getSaveFileName(
+                self,
+                title,
+                attempted,
+                "ISC projects (*.json)",
+                options=QFileDialog.Option.DontConfirmOverwrite,
+            )
+            if not path:
+                return None
+            self.dialog_directories.remember("project", path)
+            selected = Path(path)
+            if not selected.exists():
+                return selected
+            choice = self._existing_choice(selected)
+            if choice == "overwrite":
+                return selected
+            if choice == "cancel":
+                return None
+            attempted = path
+
     def new_dialog(self):
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Create project in a chosen folder", "project.json", "ISC projects (*.json)"
+        path = self._select_project_destination(
+            "Create project in a chosen folder",
+            self.dialog_directories.directory("project") / "project.json",
         )
         if path:
-            self.new_project(Path(path), Path(path).stem)
+            return self.new_project(path, path.stem, overwrite=True)
+        return False
 
-    def new_project(self, path: Path, project_name: str) -> bool:
+    def new_project(self, path: Path, project_name: str, *, overwrite=False) -> bool:
         if not self._maybe_save():
             return False
         try:
-            if path.exists():
+            if path.exists() and not overwrite:
                 raise ValueError(
                     "A file already exists there. "
                     "Choose another filename or open the existing project."
@@ -383,8 +432,14 @@ class MainWindow(QMainWindow):
             return False
 
     def open_dialog(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open ISC project", "", "ISC projects (*.json)")
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Open ISC project",
+            str(self.dialog_directories.directory("project")),
+            "ISC projects (*.json)",
+        )
         if path:
+            self.dialog_directories.remember("project", path)
             self.open_path(Path(path))
 
     def open_path(self, path: Path) -> bool:
@@ -426,9 +481,7 @@ class MainWindow(QMainWindow):
     def save_as(self) -> bool:
         if not self.document:
             return False
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save project as", str(self.document.path), "ISC projects (*.json)"
-        )
+        path = self._select_project_destination("Save project as", self.document.path)
         return self.save_to(Path(path)) if path else False
 
     def save_to(self, path: Path) -> bool:
@@ -464,9 +517,13 @@ class MainWindow(QMainWindow):
         if not self.document:
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Load set-type template", "", "ISC templates (*.toml)"
+            self,
+            "Load set-type template",
+            str(self.dialog_directories.directory("template")),
+            "ISC templates (*.toml)",
         )
         if path:
+            self.dialog_directories.remember("template", path)
             self.load_template(Path(path))
 
     def load_template(self, path: Path) -> bool:
@@ -551,7 +608,7 @@ class MainWindow(QMainWindow):
         name, accepted = QInputDialog.getText(
             self,
             "Rename set",
-            "Display name (does not change filenames)",
+            "Display name (also used by {set_name} folder patterns)",
             text=instance.display_name,
         )
         if accepted:
@@ -622,6 +679,7 @@ class MainWindow(QMainWindow):
         while self.set_form.rowCount():
             self.set_form.removeRow(0)
         self.field_controls.clear()
+        self.field_feedback.clear()
         self.count_controls.clear()
         instance, template = self._selected()
         if not instance or not template:
@@ -667,8 +725,16 @@ class MainWindow(QMainWindow):
                     )
                 control.setObjectName(f"field-{definition.id}")
                 self.field_controls[definition.id] = control
+                container = QWidget()
+                layout = QVBoxLayout(container)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.addWidget(control)
+                feedback = self._information_box("")
+                feedback.setObjectName(f"feedback-{definition.id}")
+                layout.addWidget(feedback)
+                self.field_feedback[definition.id] = feedback
                 self.set_form.addRow(
-                    definition.label + (" *" if definition.is_required else ""), control
+                    definition.label + (" *" if definition.is_required else ""), container
                 )
             count_row = QWidget()
             count_layout = QHBoxLayout(count_row)
@@ -738,7 +804,51 @@ class MainWindow(QMainWindow):
                         if minimum
                         else "Optional image type"
                     )
-                    card = SlotCard(slot, image_type.label, context)
+                    descriptions = [
+                        f"{definition.label}\n{definition.description}"
+                        for definition in template.fields
+                        if definition.description
+                    ]
+                    if (
+                        image_type.identifier_mode == "manual"
+                        and image_type.type_variable is not None
+                        and image_type.type_variable.description
+                    ):
+                        variable = image_type.type_variable
+                        descriptions.append(f"{variable.label}\n{variable.description}")
+                    card = SlotCard(
+                        slot,
+                        image_type.label,
+                        context,
+                        description="\n\n".join(descriptions),
+                    )
+                    if (
+                        image_type.identifier_mode == "manual"
+                        and image_type.type_variable is not None
+                    ):
+                        definition = image_type.type_variable
+                        value = next(
+                            (
+                                v.value
+                                for v in instance.manual_values or ()
+                                if (v.image_type_id, v.index) == (slot.image_type_id, slot.index)
+                            ),
+                            "",
+                        )
+                        card.manual_control = QLineEdit(str(value))
+                        card.manual_control.setObjectName(
+                            f"manual-{slot.image_type_id}-{slot.index}"
+                        )
+                        card.manual_control.setAccessibleName(
+                            f"{image_type.label} slot {slot.index}: {definition.label}"
+                        )
+                        card.layout().insertWidget(2, QLabel(definition.label))
+                        card.layout().insertWidget(3, card.manual_control)
+                        card.manual_control.textChanged.connect(
+                            lambda text, identity=slot, kind=definition.kind: self._manual_changed(
+                                identity, kind, text
+                            )
+                        )
                     card.browse_requested.connect(self._browse_slot)
                     card.clear_requested.connect(self._clear_slot)
                     card.file_dropped.connect(self._assign_path)
@@ -748,6 +858,30 @@ class MainWindow(QMainWindow):
             except ValueError as error:
                 self.grid.addWidget(QLabel(str(error)), 0, 0)
         self.update_feedback()
+
+    @staticmethod
+    def _information_box(text):
+        label = QLabel(text)
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        label.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        label.setStyleSheet("padding: 6px; background: #e4ecfa; border-radius: 4px;")
+        label.setVisible(bool(text))
+        return label
+
+    def _manual_changed(self, slot, kind, text):
+        value = text
+        if kind == "integer":
+            try:
+                value = int(text)
+            except ValueError:
+                pass
+        update_manual_value(self.document.project, slot, value)
+        self._changed()
 
     def _field_changed(self, field_id, value):
         if self._building:
@@ -1089,6 +1223,16 @@ class MainWindow(QMainWindow):
             for i in list(plan.issues) + all_image_issues
             if i.location.set_id in (None, self.selected_set_id)
         ]
+        for field_id, label in self.field_feedback.items():
+            messages = list(
+                dict.fromkeys(
+                    i.message
+                    for i in relevant
+                    if i.location.field_id == field_id and i.location.image_type_id is None
+                )
+            )
+            label.setText("\n".join(messages))
+            label.setVisible(bool(messages))
         integrity = [i for i in relevant if i.category == "integrity"]
         readiness = [
             i

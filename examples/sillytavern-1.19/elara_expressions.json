@@ -1,11 +1,11 @@
 {
-  "project_schema_version": 3,
+  "project_schema_version": 4,
   "project_id": "sillytavern-elara",
   "project_name": "SillyTavern - Elara expressions",
   "templates": [
     {
       "template": {
-        "template_schema_version": 2,
+        "template_schema_version": 3,
         "template_id": "sillytavern-starter-expressions",
         "template_version": "1.0.0",
         "label": "SillyTavern 1.19.1 - seven-expression starter",

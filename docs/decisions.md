@@ -72,7 +72,7 @@ space for previews. Image metadata and operational safeguards remain unchanged.
 This is Stage 3, pending owner inspection; Stage 4 is not started. Earlier verification
 records describe their historical checkpoints and are not current format instructions.
 
-## Scoped ISC naming refinement
+## Scoped ISC naming refinement (schema declarations superseded by DEC-028)
 
 **DEC-027 — agreed/selected, 2026-12-02:** Supersede DEC-026's generic root header
 names, project/template schema declarations, `snapshot` entry key and long provenance
@@ -120,3 +120,40 @@ The latest agreed policy supersedes these proposals; do not reintroduce them as 
   No retention duration or automatic deletion policy is selected here.
 - SVG/HEIC/HEIF/DDS, conversion and other processing, sheet assembly and any web
   migration remain deferred without inventing extra numbered stages.
+
+## Final Stage 3 refinements
+
+**DEC-028 — agreed/selected, 2026-12-03:** Project schema 4/template schema 3 replace
+DEC-027's declarations; its scoped naming remains authoritative. Application settings
+stay schema 2. Make all descriptive template metadata optional, with arbitrary optional
+verification text and no inserted default. Supersede DEC-012/025's status restrictions;
+existing evidence notes remain factual, with no new game/codec compatibility claim.
+
+Add optional per-type identifier_mode (omitted=automatic); manual type_variable defines
+label, text/integer kind, description and applicable constraints. Per-set manual_values
+stores stable type/index/value records separately from assignments. No fabricated defaults.
+WIP invalid values save and unresolve filenames. Extend DEC-013 count protection to entered
+manual values; clear images and values explicitly before reduction. `{type_variable}` is
+manual-filename-only; `{index}` is automatic-filename-only. Reuse existing validation;
+duplicate values are allowed unless destinations conflict. Add descriptions/adjacent
+labelled feedback, without a new editing framework or add/remove-slot workflow.
+
+Supersede DEC-014's image-type-ID sorting with declaration order, stable internal indices.
+Add reserved folder-only `{set_name}`, the new-project folder default; `{set_id}` remains.
+Supersede DEC-026's assertion that every rename leaves destinations unchanged: renaming
+now updates only explicit set_name patterns, never IDs/fields/assignments/filenames.
+Display names are validated as one folder component without sanitizing or nesting.
+
+Use QSettings-owned independent project/template dialog directories (injectable isolated
+test stores). New/Save As use one explicit Overwrite/Rename/Cancel loop, suppressing native
+duplicate prompts; ordinary Save remains direct. Keep atomic publication, folder drafts,
+failed-save/current-document guards, missing-source tolerance and worker freshness.
+Improve the existing Wesnoth example with authored descriptions, manual frame identifiers
+and set_name staging folders, without expanding researched game requirements. Owner asked
+to restore its experimental local three-character restriction to the researched default.
+No migration/legacy readers or Stage 4 work. Stage 3 remains pending owner inspection.
+
+Owner clarification, 2026-12-03: description text is collapsed by default and opened with
+each image preview box's information button alongside Browse and Clear. No description
+buttons/panels in Set settings. Each panel contains labelled naming-field help and any
+applicable manual-variable help; validation feedback remains adjacent to editing controls.

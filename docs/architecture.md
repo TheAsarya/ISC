@@ -78,14 +78,14 @@ are checked separately from actual source availability. Readiness does not gate 
 
 `core.operations` provides `create_project`, `register_template`, `register_asset`
 (metadata only), `add_set`, `update_field`, `assign_asset` (replace or clear using None),
-`change_count`, `change_folder` and `rename_set`. IDs are supplied by callers as schema-valid stable
+`change_count`, `change_folder`, `update_manual_value` and `rename_set`. IDs are supplied by callers as schema-valid stable
 identifiers, independently of display names. Operations return `EditResult.accepted`,
 structured issues and affected slot IDs; rejected operations leave state unchanged.
 Invalid entered field values may be retained as readiness issues. Embedded template registration
 rejects an already registered ID; it never implements an implicit template migration.
 
 `core.slots.generate_slots` uses explicit counts or embedded template defaults, in stable
-image-type-ID/index order. `core.planning.build_plan(project, extensions)` sorts sets
+template declaration order, then stable internal index order. `core.planning.build_plan(project, extensions)` sorts sets
 by ID, retains root separately, lists every active slot, references and relative
 previews, reports assignment completion and detects lexical collisions. Entries with
 unresolved data remain present; unusable template references/counts produce explicit
@@ -135,7 +135,7 @@ inspection adapters add `source_missing`, `source_unreadable`, `source_oversized
 
 ## Stage 3 service and desktop APIs
 
-`Project` uses `project_schema_version = 3`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
+`Project` uses `project_schema_version = 4`, `project_id` and `project_name`. `TemplateEntry(template, provenance=None)` replaces the former
 redundant wrapper; every lookup uses `entry.template.template_id`, and version is read from the
 embedded template too. `TemplateProvenance(source=None, version=None)` is optional
 informational data with no version-match or game-verification semantics. Codec output
@@ -143,7 +143,7 @@ contains only these current fields. No aliases, legacy formats or migrations exi
 
 `SetInstance.display_name` is a required independent label. `add_set` chooses the first
 unused `Set N`; `rename_set` allows duplicates and preserves IDs, fields and assignments.
-Neither naming nor destination planning reads this label. The desktop Rename dialog
+Filename generation never reads this label; folder patterns read it only through explicit `{set_name}`. The desktop Rename dialog
 rejects blank input explicitly; it never silently saves a substituted value.
 
 Project/set settings start collapsed, the toolbar/navigation are compact, and there
@@ -216,3 +216,35 @@ and serialized documents; the generic codec adds no key aliases. Template models
 concise. TemplateEntry stores `template` and optional provenance (`source`/`version`).
 The packaged template schema is embedded unchanged in the project contract. See the
 [final naming map](configuration.md#final-naming-map). No behaviour or Stage 4 scope changes.
+
+## Final Stage 3 editing refinements
+
+`TypeVariable` adapts to existing field-definition/value semantics; no parallel structural
+validator is introduced. `ImageType.identifier_mode` defaults semantically to automatic
+when omitted; manual definitions use `type_variable`. Optional `SetInstance.manual_values`
+contains `SlotValue(image_type_id, index, value)` independently of `Assignment`.
+`update_manual_value` accepts WIP primitive values without changing assignment/identity.
+Count edits guard images and entered values atomically, listing affected slots. Plans
+unresolve invalid manual names and retain readiness issues. Ordering follows template
+arrays then internal indices, while sets still sort by stable ID in lexical plans.
+
+Desktop manual controls use editable text for WIP preservation, parsing integer controls
+only when the whole input is numeric. Description panels use selectable plain QLabel text, toggled by a keyboard-accessible
+information button in the slot header beside Browse/Clear. Panels start collapsed,
+include labelled naming-field/applicable manual-variable help, and are absent from
+Set settings; toggling help changes no model state. Per-field validation stays adjacent;
+field issues are presented both locally and globally. Metadata dataclasses/properties
+are optional descriptive values, never operating-policy switches.
+
+`desktop.preferences.DialogDirectories` wraps injectable QSettings; it owns independent
+project/template directories. Tests use temporary INI stores instead of the owner's
+preferences. The desktop shares one destination-selection loop between New and Save As,
+with native overwrite prompts suppressed and explicit Overwrite/Rename/Cancel. Persistence
+still owns atomic publication and rebasing; the active document changes only on success.
+Folder drafts and stale-worker protection retain their existing mechanisms.
+
+Project schema 4 and template schema 3 replace the prior contracts in place, without
+migrations or aliases. Application TOML stays schema 2; dialog folders are QSettings data.
+`{set_name}` is an explicit folder built-in and the new-project default; it validates
+as one component before substitution. Filename semantics do not gain that placeholder.
+See configuration.md for exact data and placeholder scope. Stage 4 is not started.

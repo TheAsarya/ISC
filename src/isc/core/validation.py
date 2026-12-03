@@ -26,27 +26,63 @@ def _duplicates(ids, scope: str, location: Location) -> list[Issue]:
 def field_problems(definition: NamingField, value) -> list[str]:
     """Validate a supplied value without coercion; omitted values handled separately."""
     problems = []
+    label = definition.label
     if definition.kind == "text":
         if not isinstance(value, str):
-            return ["Expected text"]
+            return [f"{label}: expected text; got {value!r}"]
         if definition.is_required and value == "":
-            problems.append("Required text is empty")
+            problems.append(f"{label}: a value is required")
         if definition.min_length is not None and len(value) < definition.min_length:
-            problems.append(f"Text shorter than {definition.min_length}")
+            problems.append(f"{label}: length {len(value)}; minimum {definition.min_length}")
         if definition.max_length is not None and len(value) > definition.max_length:
-            problems.append(f"Text longer than {definition.max_length}")
+            problems.append(f"{label}: length {len(value)}; maximum {definition.max_length}")
         if definition.pattern is not None:
             try:
                 if re.fullmatch(definition.pattern, value) is None:
-                    problems.append("Text does not fully match the declared regex")
+                    problems.append(f"{label}: {value!r} must fully match {definition.pattern!r}")
             except re.error:
-                pass  # The invalid definition itself is reported as an integrity issue.
+                pass
     elif definition.kind == "choice":
-        if value not in {choice.id for choice in definition.choices or ()}:
-            problems.append("Value is not a declared choice ID")
-    elif type(value) is not int or not definition.minimum <= value <= definition.maximum:
-        problems.append("Integer value outside declared range or wrong value type")
+        allowed = [choice.id for choice in definition.choices or ()]
+        if value not in allowed:
+            problems.append(f"{label}: {value!r}; choose one of {', '.join(allowed)}")
+    elif type(value) is not int:
+        problems.append(f"{label}: expected an integer; got {value!r}")
+    elif not definition.minimum <= value <= definition.maximum:
+        problems.append(
+            f"{label}: {value}; permitted range {definition.minimum}–{definition.maximum}"
+        )
     return problems
+
+
+def _definition_issues(definition: NamingField, loc: Location, *, reserved=True) -> list[Issue]:
+    issues = []
+
+    def error(code, message, location=loc):
+        issues.append(Issue(code, "integrity", message, location))
+
+    if reserved and definition.id in {"index", "ext", "set_id", "set_name", "type_variable"}:
+        error("reserved_field_id", "Field ID conflicts with a context placeholder", loc)
+    if definition.kind == "text":
+        if (
+            definition.min_length is not None
+            and definition.max_length is not None
+            and definition.min_length > definition.max_length
+        ):
+            error("invalid_field_range", "min_length exceeds max_length", loc)
+        if definition.pattern is not None:
+            try:
+                re.compile(definition.pattern)
+            except re.error as exc:
+                error("invalid_regex", str(exc), loc)
+    elif definition.kind == "choice":
+        issues.extend(_duplicates((c.id for c in definition.choices), "choice", loc))
+    elif definition.minimum > definition.maximum:
+        error("invalid_field_range", "minimum exceeds maximum", loc)
+    if definition.default is not None:
+        for message in field_problems(definition, definition.default):
+            error("invalid_default", message, loc)
+    return issues
 
 
 def validate_template(template: Template, location: Location | None = None) -> list[Issue]:
@@ -64,28 +100,7 @@ def validate_template(template: Template, location: Location | None = None) -> l
         issues.extend(_duplicates((v.id for v in values), scope, location))
     field_ids = {f.id for f in template.fields}
     for definition in template.fields:
-        loc = replace(location, field_id=definition.id)
-        if definition.id in {"index", "ext", "set_id"}:
-            error("reserved_field_id", "Field ID conflicts with a context placeholder", loc)
-        if definition.kind == "text":
-            if (
-                definition.min_length is not None
-                and definition.max_length is not None
-                and definition.min_length > definition.max_length
-            ):
-                error("invalid_field_range", "min_length exceeds max_length", loc)
-            if definition.pattern is not None:
-                try:
-                    re.compile(definition.pattern)
-                except re.error as exc:
-                    error("invalid_regex", str(exc), loc)
-        elif definition.kind == "choice":
-            issues.extend(_duplicates((c.id for c in definition.choices), "choice", loc))
-        elif definition.minimum > definition.maximum:
-            error("invalid_field_range", "minimum exceeds maximum", loc)
-        if definition.default is not None:
-            for message in field_problems(definition, definition.default):
-                error("invalid_default", message, loc)
+        issues.extend(_definition_issues(definition, replace(location, field_id=definition.id)))
 
     groups = {g.id: g for g in template.groups}
     for group in template.groups:
@@ -109,9 +124,31 @@ def validate_template(template: Template, location: Location | None = None) -> l
             error("invalid_cardinality", "Require minimum <= default_count <= maximum", loc)
         # Structural schemas ensure nonnegative origins; all such origins are supported.
         try:
-            check_filename_pattern(image_type.filename_pattern, field_ids)
+            check_filename_pattern(
+                image_type.filename_pattern,
+                field_ids,
+                manual=image_type.identifier_mode == "manual",
+            )
+            if image_type.identifier_mode == "manual" and "index" in placeholders(
+                image_type.filename_pattern
+            ):
+                raise PatternError("Manual types use {type_variable}, not {index}")
         except PatternError as exc:
             error("invalid_filename_pattern", str(exc), loc)
+        variable = image_type.type_variable
+        if image_type.identifier_mode == "manual":
+            if variable is None:
+                error(
+                    "invalid_type_variable", "Manual mode requires a type_variable definition", loc
+                )
+            else:
+                issues.extend(
+                    _definition_issues(
+                        variable.as_field(), replace(loc, field_id="type_variable"), reserved=False
+                    )
+                )
+        elif variable is not None:
+            error("invalid_type_variable", "type_variable requires manual mode", loc)
         if problem := relative_problem(image_type.relative_output_path):
             error("invalid_template_path", problem, loc)
     return issues
@@ -172,7 +209,12 @@ def validate_project(project: Project) -> list[Issue]:
             field_loc = replace(loc, field_id=definition.id)
             if definition.id not in instance.fields:
                 if definition.is_required:
-                    issue("missing_field", "Required field is omitted", field_loc, "readiness")
+                    issue(
+                        "missing_field",
+                        f"{definition.label}: a value is required",
+                        field_loc,
+                        "readiness",
+                    )
                 continue
             value = instance.fields[definition.id]
             for message in field_problems(definition, value):
@@ -191,12 +233,66 @@ def validate_project(project: Project) -> list[Issue]:
             )
         if policy.mode == "pattern" and instance.output_folder.mode == "inherit":
             try:
-                check_pattern(policy.pattern, field_defs.keys() | {"set_id"})
+                check_pattern(policy.pattern, field_defs.keys() | {"set_id", "set_name"})
             except PatternError as exc:
                 issue("invalid_folder_pattern", str(exc), loc)
         if instance.output_folder.mode == "custom":
             if problem := relative_problem(instance.output_folder.path):
                 issue("invalid_set_folder", problem, loc, "readiness")
+        seen_values = set()
+        for manual in instance.manual_values or ():
+            key = (manual.image_type_id, manual.index)
+            value_loc = replace(
+                loc,
+                image_type_id=manual.image_type_id,
+                index=manual.index,
+                field_id="type_variable",
+            )
+            if key in seen_values:
+                issue(
+                    "duplicate_manual_value", "Multiple manual identifiers for one slot", value_loc
+                )
+            seen_values.add(key)
+            image_type = image_types.get(manual.image_type_id)
+            if image_type is None or image_type.identifier_mode != "manual":
+                issue(
+                    "invalid_type_variable",
+                    "Manual value refers to a nonmanual/unknown type",
+                    value_loc,
+                )
+            elif (
+                not image_type.cardinality.index_origin
+                <= manual.index
+                < image_type.cardinality.index_origin + effective_count(instance, image_type)
+            ):
+                issue(
+                    "inactive_manual_value", "Manual identifier is outside active slots", value_loc
+                )
+        for image_type in template.image_types:
+            if image_type.identifier_mode != "manual" or image_type.type_variable is None:
+                continue
+            origin = image_type.cardinality.index_origin
+            for index in range(origin, origin + effective_count(instance, image_type)):
+                value_loc = replace(
+                    loc, image_type_id=image_type.id, index=index, field_id="type_variable"
+                )
+                values = [
+                    v.value
+                    for v in instance.manual_values or ()
+                    if (v.image_type_id, v.index) == (image_type.id, index)
+                ]
+                messages = (
+                    field_problems(image_type.type_variable.as_field(), values[0])
+                    if len(values) == 1
+                    else [f"{image_type.type_variable.label}: a value is required"]
+                )
+                for message in messages:
+                    issue(
+                        "invalid_manual_value",
+                        f"{image_type.label} / slot {index}: {message}",
+                        value_loc,
+                        "readiness",
+                    )
         occupied = set()
         valid_assigned = Counter()
         for assignment in instance.assignments:

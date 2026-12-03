@@ -288,7 +288,7 @@ def test_count_increase_reordering_and_reduction_are_identity_safe(project):
         entry, template=replace(entry.template, image_types=entry.template.image_types[::-1])
     )
     reordered = generate_slots(project.sets[0], project.templates[0].template)
-    assert reordered == tuple(sorted(reordered))
+    assert [s.image_type_id for s in reordered] == ["expression"] * 4 + ["portrait"]
     before = project_data(project)
     rejected = change_count(project, "alpha", "expression", 1)
     assert not rejected.accepted
@@ -468,7 +468,7 @@ def test_pure_core_roundtrip_retains_missing_source_paths(project):
 def test_scoped_project_headers_roundtrip_without_affecting_domain_names_or_destinations(data):
     project = parse_project(data)
     before = build_plan(project, resolutions(project))
-    assert project.project_schema_version == 3
+    assert project.project_schema_version == 4
     assert project.project_id == data["project_id"]
     project.project_name = "Another collection name"
     encoded = project_data(project)
@@ -486,7 +486,7 @@ def test_scoped_template_headers_resolve_through_embedded_definition(template_da
         project_name="Manual authoring",
         output_root=PathReference("project", "output"),
     )
-    assert template.template_schema_version == 2
+    assert template.template_schema_version == 3
     assert register_template(
         project, template, TemplateProvenance(version="source revision")
     ).accepted

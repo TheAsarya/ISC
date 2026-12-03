@@ -38,8 +38,8 @@ def check_pattern(pattern: str, allowed: set[str]) -> None:
         raise PatternError(f"Unknown placeholders: {', '.join(sorted(unknown))}")
 
 
-def check_filename_pattern(pattern: str, field_ids: set[str]) -> None:
-    check_pattern(pattern, field_ids | {"index", "ext"})
+def check_filename_pattern(pattern: str, field_ids: set[str], *, manual: bool = False) -> None:
+    check_pattern(pattern, field_ids | {"index", "ext"} | ({"type_variable"} if manual else set()))
     if not pattern.endswith(".{ext}") or pattern.count("{ext}") != 1:
         raise PatternError("A filename must end in exactly one .{ext} suffix")
 

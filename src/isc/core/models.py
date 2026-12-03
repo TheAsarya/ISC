@@ -75,12 +75,14 @@ class TypeVariable:
     max_length: int | None = None
     minimum: int | None = None
     maximum: int | None = None
+    default: FieldValue | None = None
 
     def as_field(self) -> NamingField:
         return NamingField(
             "type_variable",
             self.label,
             self.kind,
+            default=self.default,
             pattern=self.pattern,
             min_length=self.min_length,
             max_length=self.max_length,

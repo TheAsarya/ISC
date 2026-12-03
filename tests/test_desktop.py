@@ -841,3 +841,67 @@ def test_template_validation_feedback_names_property_without_schema_dump(window,
     message = window.messages[-1]
     assert "cardinality.maximum" in message and "integer" in message
     assert "Failed validating" not in message and "schema[" not in message
+
+
+@pytest.mark.parametrize(
+    "kind,default", [("text", "007"), ("integer", 3), ("integer", 0), ("text", None)]
+)
+def test_manual_defaults_in_gui_only_initialise_new_slots(window, tmp_path, kind, default):
+    source = TEMPLATE.read_text(encoding="utf-8")
+    source = source.replace(
+        'filename_pattern = "{name}_{mood}_{rank}_expression_{index}.{ext}"',
+        'filename_pattern = "frame-{type_variable}.{ext}"\nidentifier_mode = "manual"',
+    )
+    source += (
+        '\n[image_types.type_variable]\nlabel = "Frame value"\nkind = ' + json.dumps(kind) + "\n"
+    )
+    source += (
+        "minimum = 0\nmaximum = 9\n" if kind == "integer" else "min_length = 2\nmax_length = 3\n"
+    )
+    if default is not None:
+        source += "default = " + json.dumps(default) + "\n"
+    authored = tmp_path / "defaults.toml"
+    authored.write_text(source, encoding="utf-8")
+    assert window.new_project(tmp_path / "defaults.json", "Default controls")
+    assert window.load_template(authored)
+    identity = window.add_set("synthetic-pack")
+    window.set_toggle.setChecked(True)
+    slots = [SlotId(identity, "expression", i) for i in range(1, 5)]
+    initial = "" if default is None else str(default)
+    assert all(window.slot_cards[slot].manual_control.text() == initial for slot in slots[:2])
+    edited = "09" if kind == "text" else "5"
+    window.slot_cards[slots[0]].manual_control.setText("")
+    window.slot_cards[slots[1]].manual_control.setText(edited)
+    window.count_controls["expression"].setValue(4)
+    assert [window.slot_cards[slot].manual_control.text() for slot in slots] == [
+        "",
+        edited,
+        initial,
+        initial,
+    ]
+    window.add_set("synthetic-pack")
+    window.navigator.setCurrentRow(0)
+    window.refresh_sources()
+    window._render_set()
+    assert [window.slot_cards[slot].manual_control.text() for slot in slots] == [
+        "",
+        edited,
+        initial,
+        initial,
+    ]
+    window._assign_path(slots[1], image(tmp_path / "source.png"))
+    wait_for_images(window)
+    assignment = window._assignment(slots[1])
+    assert assignment is not None
+    assert window.save()
+    before = project_data(window.document.project)
+    assert window.open_path(window.document.path)
+    wait_for_images(window)
+    assert project_data(window.document.project) == before
+    assert [window.slot_cards[slot].manual_control.text() for slot in slots] == [
+        "",
+        edited,
+        initial,
+        initial,
+    ]
+    assert window._assignment(slots[1]) == assignment

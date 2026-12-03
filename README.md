@@ -162,3 +162,13 @@ Descriptions start hidden. Use the information button next to Browse and Clear i
 image preview box to show/hide labelled field help. Expanded descriptions stay selectable
 and copyable. Set settings retains its inputs and validation feedback, without description
 buttons or panels.
+
+Manual text/integer definitions can optionally provide a literal `default`. Each newly
+created slot receives that same value, including after increasing Active slot counts;
+it is never incremented or reapplied on load/refresh. Existing/cleared values remain.
+In a new synthetic-template set, increase the optional Badge count to 1 to try default
+text `"01"`. Clear its identifier before reducing the count again. Repeated defaults can
+produce collisions, which remain explicit. Wesnoth intentionally omits defaults because
+its frames require distinct 1/2/3 values. See [contract](docs/configuration.md#manual-identifier-defaults-stage-3)
+and [verification](docs/verification/manual-defaults.md). Export/advisory-validation behaviour
+is unchanged; the Stage 6 advisory-constraint requirement is recorded for later work.

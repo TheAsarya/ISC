@@ -171,3 +171,23 @@ still fail; annotations never permit unsupported syntax. No migrations, aliases 
 readers. Project schema 4/application schema 2 gates remain unchanged. Template registration
 and CLI structural feedback name the document property/problem without JSON Schema dumps.
 Stage 3 remains pending owner inspection; Stage 4 is not started.
+
+## Optional literal defaults for manual variables
+
+**DEC-030 — agreed/selected, 2026-12-03:** Extend the current manual text/integer contract
+with optional `default`, validated through ordinary field-default semantics. Supersede
+DEC-028's no-default capability; its prohibition on fabricated sequential values remains.
+Creation of sets or additional active slots writes one independent literal per new slot,
+never increments integers, and leaves slots unfilled if no default exists. No loading,
+codec, GUI-rebuild, navigation or source-refresh fallback; preserve saved/edited/cleared
+values and their identities/images. Existing count-protection and collisions apply even
+to repeated defaults. Same schema/model/representation, no migrations or compatibility
+machinery. Schema annotations remain informational; project/application gates remain 4/2.
+The optional synthetic Badge demonstrates text `"01"`; Wesnoth intentionally omits defaults
+so new slots still require distinct entered frame names rather than duplicate literals.
+
+Record Stage 6 requirement REQ-EXP-05: manual constraints are advisory, so entered integer
+15 outside recommended 1–12 must still produce `frame-15.{ext}` and cannot alone block export.
+Unsafe paths/components and collisions remain protected. This task does not implement export
+or change current validation/preview handling. Stage 3 stays pending owner review; later
+stages are not started by this refinement.

@@ -261,3 +261,23 @@ or alternate-model branch: superseded keys remain unsupported. Project/applicati
 gates remain unchanged. `services.contracts.describe_validation_error` presents schema-engine
 errors as document locations/problems in template registration and the validation CLI,
 without adding structural validation logic or displaying the internal schema dump.
+
+## Literal defaults for manual identifiers
+
+`TypeVariable.default` is an optional string/integer matching its kind. `as_field` supplies
+it to the existing ordinary-field definition checker, avoiding parallel validation rules.
+The shared standalone/embedded schema accepts the optional kind-specific property; generic
+codecs preserve the default and materialised values without initialising anything.
+
+`core.operations` materialises defaults only in `add_set` and in newly created internal
+indices during `change_count`, through a small private literal-value helper. Every new
+slot receives the same literal; no index-derived increment. Existing values are never
+replaced, including absent/explicitly cleared values on already active slots. Core stores
+these values in the existing `manual_values` records independently of image assignments.
+The desktop simply renders stored values, so no GUI-default fallback or refresh-time
+initialisation is added. Count-reduction guards/collision planning remain unchanged.
+
+Stage 6 must treat manual constraint warnings as advisory: entered 15 outside recommended
+1–12 still resolves `frame-15.{ext}` and cannot alone prevent export. Unsafe components,
+traversal and destination collisions remain blockers. This is a future acceptance requirement;
+current validation/Stage 3 preview handling and export scope are unchanged by this task.

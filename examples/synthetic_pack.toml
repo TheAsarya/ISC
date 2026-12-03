@@ -1,7 +1,7 @@
 # Illustrative invented conventions, NOT a game-ready template.
 template_schema_version = 3
 template_id = "synthetic-pack"
-template_version = "1.0.0"
+template_version = "2.0.0"
 label = "Synthetic pack"
 
 [metadata]
@@ -54,11 +54,21 @@ requirements = {width = 128, height = 128, transparency = "any"}
 id = "badge"
 label = "Badge"
 group_id = "art"
-filename_pattern = "{name}_{mood}_{rank}_badge_{index}.{ext}"
+filename_pattern = "{name}_{mood}_{rank}_badge_{type_variable}.{ext}"
+identifier_mode = "manual"
 relative_output_path = "art"
 cardinality = {minimum = 0, maximum = 1, default_count = 0, index_origin = 1}
 numbering = {padding = 2}
 requirements = {width = 128, height = 128, transparency = "any"}
+
+# Literal initial value for each newly created badge slot, not a counter.
+[image_types.type_variable]
+label = "Badge code"
+kind = "text"
+default = "01"
+pattern = "[0-9]+"
+min_length = 2
+max_length = 3
 
 [[image_types]]
 id = "expression"

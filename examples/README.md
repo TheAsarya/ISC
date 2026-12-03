@@ -90,7 +90,7 @@ See the [final ISC naming map](../docs/configuration.md#final-naming-map) for cu
 The Wesnoth pack now demonstrates authored field descriptions, independently editable
 manual frame identifiers and `{set_name}` staging folders. See its guide before changing
 frame values: the sample's explicit 1/2/3 values match the pinned WML, and other values
-require corresponding WML edits. Newly added manual slots start blank. Other packs retain
+require corresponding WML edits. Newly added manual slots without a declared default start blank. Other packs retain
 automatic numbering and their explicit folder policies. Native controls/recovery and
 verification are covered in [the final Stage 3 walkthrough](../docs/verification/stage3-final.md).
 
@@ -98,3 +98,12 @@ verification are covered in [the final Stage 3 walkthrough](../docs/verification
 not a loading requirement. Omit it or use another positive integer without changing
 content validation. Standalone and saved embedded definitions preserve that value/omission;
 actual invalid definitions still fail. Project/application schema gates are unchanged.
+
+The synthetic pack revision 2.0.0 changes its optional Badge to manual text with literal
+`default = "01"`. Badge counts still start at zero: increase to 1 to see `01` without
+editing JSON. Its saved synthetic project embeds the identical definition; no values are
+backfilled on opening it. Portrait/expression types keep automatic numbering. The badge
+identifier must be cleared (and any assigned image removed) before reducing count again.
+Text/integer defaults initialise only new slots; multiple new slots receive the same literal,
+with no incrementing or collision fixes. The existing Wesnoth manual frames deliberately
+omit defaults so the researched sequence is not populated with identical filenames.

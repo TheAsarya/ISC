@@ -14,7 +14,7 @@ not an assertion that later work exists. Later features remain unnumbered backlo
 | **3 — Managed Assets, Image Inspection, and First Working GUI** | Atomic project persistence/Save As semantics, local references and durable managed byte imports, representative content inspection, oriented thumbnails and slot requirements, bounded cache/background workers; usable Qt project/template/set/field/count/local-slot editing, previews, validation, save/reopen and missing-file tolerance. Acceptance requires a runnable native desktop workflow, service/GUI tests, actual required-format results and screenshots where possible. Limited early example authoring is recorded below. | Implemented / pending owner inspection |
 | **4 — Complete and Refine Desktop Editing** | Extend the first workflow with Undo, richer filtering, missing-file recovery, compact/lazy views and larger-project behaviour. Preserve stable identities and refine responsiveness, interactions and pending edit handling. | Not started |
 | **5 — Browser Downloads and External Drag-and-Drop Compatibility** | Integrate actual browser payloads/downloads and ordered bulk drops. Record browser, Explorer, Q-Dir and FastStone versions/payloads/results; a synthetic local drop test does not establish application compatibility. | Not started |
-| **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions. Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
+| **6 — Export and Collision Handling** | Full plan before writes, byte/metadata-preserving copy, cross-set and Windows-safe destination checks, identical-skip/differing-output review, explicit duplicate-slot resolution, partial export with omissions; advisory manual-identifier constraints (REQ-EXP-05). Verify sources survive and incomplete export is not called complete. No extension-only conversion. | Not started |
 | **7 — Example Templates and Large-Set UI** | Verify appropriate BGII edition/portrait rules, Wesnoth artwork/repeats, SillyTavern expressions/variants; Dwarf Fortress representative scale fixture. Record sources/limitations; do not claim a complete DF exporter or universal game rules. Exercise large-set lazy UI. Limited template authoring delivered early; remaining acceptance below. | Not complete; template-authoring subset delivered early, broader compatibility/scale not started |
 | **8 — Packaging and Release Verification** | Build distributable desktop app, verify clean-machine startup, persistence/import/export, packaged codecs and tested drag sources. Document exact support/environment, licensing decisions and remaining limitations before release. | Not started |
 
@@ -182,3 +182,13 @@ aliases or migrations. Project/application gates remain 4/2. This explicitly sup
 the exact template-number gate in earlier checkpoints, not their historical test results.
 See [verification](verification/template-annotations.md). Stage 3 remains **implemented /
 pending owner inspection**; Stage 4 and later scope/status are unchanged.
+
+## Current Stage 3 manual-default refinement
+
+Optional literal defaults for supported text/integer manual identifiers apply only when
+slots are created (including count increases), never increment or refill existing/cleared
+values, and retain counts/assignment/collision safeguards. The synthetic Badge and matching
+embedded example demonstrate the existing representation. See [verification](verification/manual-defaults.md).
+Stage 3 remains **implemented / pending owner review**. Stage 6's advisory-constraint
+non-regression requirement (REQ-EXP-05) is recorded, without export or validation changes.
+Stages 4–8 retain their prior statuses; no new stage or migration/compatibility work.

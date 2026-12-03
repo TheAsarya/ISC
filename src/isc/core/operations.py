@@ -15,6 +15,7 @@ from isc.core.models import (
     FieldValue,
     FolderPolicy,
     FormatPreference,
+    ImageType,
     OutputSettings,
     PathReference,
     ProcessingPreferences,
@@ -27,7 +28,7 @@ from isc.core.models import (
     TemplateProvenance,
 )
 from isc.core.paths import relative_problem
-from isc.core.slots import generate_slots
+from isc.core.slots import effective_count, generate_slots
 from isc.core.validation import validate_template
 
 
@@ -111,6 +112,14 @@ def _context(project: Project, set_id: str) -> tuple[SetInstance, Template] | No
     return instance, entries[0].template
 
 
+def _manual_defaults(image_type: ImageType, indices: range) -> list[SlotValue]:
+    """Materialise one literal value per new slot; never derive it from its index."""
+    variable = image_type.type_variable
+    if image_type.identifier_mode != "manual" or variable is None or variable.default is None:
+        return []
+    return [SlotValue(image_type.id, index, variable.default) for index in indices]
+
+
 def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
     if any(instance.id == set_id for instance in project.sets):
         return _reject(project, "duplicate_id", "Set ID already exists", set_id=set_id)
@@ -127,6 +136,17 @@ def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
     number = 1
     while f"Set {number}" in used_names:
         number += 1
+    manual_values = [
+        value
+        for image_type in template.image_types
+        for value in _manual_defaults(
+            image_type,
+            range(
+                image_type.cardinality.index_origin,
+                image_type.cardinality.index_origin + image_type.cardinality.default_count,
+            ),
+        )
+    ]
     project.sets.append(
         SetInstance(
             set_id,
@@ -136,6 +156,7 @@ def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
             {t.id: t.cardinality.default_count for t in template.image_types},
             [],
             FolderPolicy("inherit"),
+            manual_values=manual_values or None,
         )
     )
     return EditResult(True)
@@ -227,7 +248,9 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
             set_id=set_id,
             image_type_id=image_type_id,
         )
-    card = types[0].cardinality
+    image_type = types[0]
+    card = image_type.cardinality
+    previous_count = effective_count(instance, image_type)
     if not card.minimum <= count <= card.maximum:
         return _reject(
             project,
@@ -271,6 +294,19 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
             or card.index_origin <= v.index < card.index_origin + count
         ]
     instance.repeat_counts[image_type_id] = count
+    if count > previous_count:
+        existing = {(value.image_type_id, value.index) for value in instance.manual_values or ()}
+        added = [
+            value
+            for value in _manual_defaults(
+                image_type, range(card.index_origin + previous_count, card.index_origin + count)
+            )
+            if (value.image_type_id, value.index) not in existing
+        ]
+        if added:
+            if instance.manual_values is None:
+                instance.manual_values = []
+            instance.manual_values.extend(added)
     return EditResult(True)
 
 

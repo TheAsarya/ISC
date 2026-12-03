@@ -7,7 +7,7 @@
       "template": {
         "template_schema_version": 3,
         "template_id": "synthetic-pack",
-        "template_version": "1.0.0",
+        "template_version": "2.0.0",
         "label": "Synthetic pack",
         "metadata": {
           "game": "Fictional example",
@@ -84,7 +84,8 @@
             "id": "badge",
             "label": "Badge",
             "group_id": "art",
-            "filename_pattern": "{name}_{mood}_{rank}_badge_{index}.{ext}",
+            "filename_pattern": "{name}_{mood}_{rank}_badge_{type_variable}.{ext}",
+            "identifier_mode": "manual",
             "relative_output_path": "art",
             "cardinality": {
               "minimum": 0,
@@ -99,6 +100,14 @@
               "width": 128,
               "height": 128,
               "transparency": "any"
+            },
+            "type_variable": {
+              "label": "Badge code",
+              "kind": "text",
+              "default": "01",
+              "pattern": "[0-9]+",
+              "min_length": 2,
+              "max_length": 3
             }
           },
           {
@@ -126,7 +135,7 @@
       },
       "provenance": {
         "source": "synthetic_pack.toml",
-        "version": "1.0.0"
+        "version": "2.0.0"
       }
     }
   ],

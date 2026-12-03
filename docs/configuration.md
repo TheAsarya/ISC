@@ -363,8 +363,9 @@ built-in only, not a filename placeholder. Reserved field IDs prevent ambiguous 
 Manual definitions contain required `label` and `kind` (`text` or `integer`). Optional
 `description` is plain text. Text accepts `pattern` (Python full match), `min_length`,
 `max_length`; integer requires `minimum` and `maximum` (nonnegative, matching existing
-integer fields). There is no default, generated value, choice mode or separate required
-flag: a valid value is needed to resolve a manual destination. Missing/invalid entered
+integer fields). Both kinds accept an optional literal `default`, with the same declared-type
+and definition constraints as ordinary field defaults. No choice mode or separate required
+flag is supported. A valid value is currently needed to resolve a manual destination. Missing/invalid entered
 values remain saveable readiness issues. Text preserves significant zeros; integers
 render as numbers. No coercion of saved strings or whitespace stripping occurs.
 
@@ -379,7 +380,7 @@ A set optionally stores `manual_values` as a list, for example:
 
 Each record addresses stable internal slot identity; it is independent of `assignments`.
 Value is string or integer so unfinished/wrong-type integer input can be preserved.
-Omission means no entered values, not sequential defaults. Duplicate records for one
+On loading, omission means no saved values: defaults are never backfilled. Duplicate records for one
 slot, unknown/nonmanual types and inactive stored indices are integrity errors. Empty
 text may be removed by reducing a count; any nonempty text (including invalid text) or
 integer, and any image assignment, protects its slot from count reduction. Clear both
@@ -419,3 +420,62 @@ Ordinary Save updates its current file without confirmation. New's active-docume
 and Save As's dirty-state clearing occur only after atomic publication succeeds. Existing
 folder drafts, failed-save/unsaved-change guards and managed-relocation safeguards apply.
 No filesystem race-proof export engine, conversion or Stage 4 editing work is introduced.
+
+## Manual identifier defaults (Stage 3)
+
+Each supported `type_variable` kind (`text`, `integer`) accepts optional `default`. Its
+JSON Schema type matches that kind; definition validation reuses ordinary field checks:
+text required/nonempty, length and regex full match; integer declared bounds. A default
+violating these constraints makes the template definition invalid, just as an ordinary
+field default would. No new variable kinds or default expressions are introduced.
+
+```toml
+[image_types.type_variable]
+label = "Frame code"
+kind = "text"
+default = "007"
+pattern = "[0-9]+"
+min_length = 2
+max_length = 3
+```
+
+For an integer definition, use `kind = "integer"`, `minimum`, `maximum`, and a literal
+integer such as `default = 3`. For three newly created manual slots, that means 3, 3, 3,
+never 3, 4, 5. Text zeros stay significant and integer zero is a supplied default.
+Omission means no initial value. Explicit empty text is not a valid required default;
+users may still clear a previously initialised value while editing.
+
+Only core `add_set` and slot creation during `change_count` materialise defaults in saved
+`manual_values`. Initial slots and newly added internal indices each receive the literal
+independently. Count increases never fill older slots lacking a value, including explicitly
+cleared/omitted ones. Loading, codecs, form rebuilds/navigation and source refresh never
+apply defaults. Their absence in saved data is authoritative even when the embedded template
+contains a default. Removed empty slots, if later recreated by increasing count, are newly
+created slots and receive the literal again. No inactive-slot retention is introduced.
+
+Existing values/images retain their stable identities and assignments. A nonempty default
+protects its slot against count reduction, including integer zero. Clear both the value and
+any assigned image before reducing. Automatic numbering remains unchanged. Duplicate literal
+defaults are allowed; destination collisions remain explicit and are never silently resolved
+by incrementing, renaming or appending counters. The synthetic optional Badge demonstrates
+`default = "01"`; the Wesnoth frame recipe intentionally omits defaults to require distinct
+researched 1/2/3 values rather than accidentally initialise all frames alike.
+
+This extends the current content contract in place. Project schema remains 4; application
+settings remain 2. Template schema revision 3 remains optional informational metadata, not
+an acceptance gate. Both standalone and embedded definitions share the updated schema/model.
+No alternate representations, migrations or aliases exist.
+
+## Stage 6 non-regression: advisory manual constraints
+
+Manual identifier constraint violations are advisory for export. A usable entered integer
+15 outside recommended bounds 1–12 must still produce `frame-15.{ext}` and must not block
+export solely for that constraint warning. Stage 6 must preserve traversal/invalid-component,
+unsafe-path and destination-collision safeguards, and must not conflate advisory constraint
+feedback with those blockers. This requirement concerns entered values; template default
+definitions must still pass their existing checks.
+
+Export is not implemented here. This task does not change validation or the current Stage 3
+preview's unresolved handling of invalid manual values. Stage 6 acceptance must explicitly
+exercise the advisory example above and ensure rendering/export are not gated solely on its
+constraint violation. No export or advisory-validation machinery is added in this refinement.

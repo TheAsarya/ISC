@@ -366,6 +366,9 @@
                             },
                             "description": {
                               "type": "string"
+                            },
+                            "default": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -394,6 +397,10 @@
                             },
                             "description": {
                               "type": "string"
+                            },
+                            "default": {
+                              "type": "integer",
+                              "minimum": 0
                             }
                           },
                           "required": [

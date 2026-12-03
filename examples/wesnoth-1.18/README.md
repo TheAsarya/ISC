@@ -99,3 +99,8 @@ an unresolved folder rather than creating nested directories. No export/conversi
 not a loading requirement. Omit it or use another positive integer without changing
 content validation. Standalone and saved embedded definitions preserve that value/omission;
 actual invalid definitions still fail. Project/application schema gates are unchanged.
+
+Manual-variable defaults are supported, but deliberately omitted here: a literal applies
+unchanged to every new frame slot and would duplicate names. The sample explicitly supplies
+1/2/3, and newly created sets require entered frame values. For a default demonstration use
+the synthetic pack's optional Badge. Defaults never refill loaded or explicitly cleared values.

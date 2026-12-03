@@ -251,7 +251,9 @@ Identity, schema and operational definition fields remain required.
 **REQ-CORE-05** Automatic identifier mode (also omission) retains sequential `{index}`.
 Manual mode defines a labelled text/integer `{type_variable}` with applicable existing
 field constraints. Store values by stable slot identity separately from assignments;
-never fabricate sequential values. Invalid/missing values remain editable/saveable and
+never fabricate sequential values. Optional literal defaults apply independently to initial
+and newly added slots only; omitted defaults leave slots unfilled. Never refill existing,
+cleared or loaded values during loading, form rebuilds or source refresh. Invalid/missing values remain editable/saveable and
 unresolve naming previews. Count reduction rejects removal of images or entered manual
 values and identifies affected slots. Increasing counts preserves existing data. Detect
 conflicts by destination, not duplicate values alone; validate placeholder scope.
@@ -284,3 +286,16 @@ revision differs or is omitted. Validate actual properties/types and domain rule
 unsupported-property and invalid-definition errors. Present malformed-template feedback
 with the document property location and problem, without dumping JSON Schema internals.
 Project/application version gates are unchanged by this focused Stage 3 correction.
+
+**REQ-CFG-13** Both supported manual variable kinds (text/integer) accept optional literal
+`default`, with ordinary field default type/definition checks. Apply independently on new
+slot creation, including count increases, without numeric increments or identity/assignment
+changes. Preserve edited/cleared values and omission on all noncreation paths. Defaulted
+values retain count protection and destination-collision reporting; never silently rename
+or renumber duplicate defaults. Automatic numbering remains unchanged.
+
+**REQ-EXP-05 — Stage 6 non-regression requirement:** Manual identifier constraint violations
+remain advisory. For example, entered integer 15 outside recommended bounds 1–12 still names
+`frame-15.{ext}` and must not block export solely for that violation. Preserve unsafe-path,
+Windows component/traversal and collision safeguards. This task records the requirement only;
+no export implementation or changes to advisory validation/current preview behaviour.

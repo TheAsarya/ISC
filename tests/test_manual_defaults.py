@@ -93,11 +93,11 @@ def test_edits_and_both_clear_forms_survive_growth_roundtrip_and_persistence(
     assert update_manual_value(project, SlotId("one", "expression", 5), "").accepted
     assert update_manual_value(project, SlotId("one", "expression", 6), None).accepted
     assert change_count(project, "one", "expression", 5).accepted
-    assert values(project) == {4: edited, 5: "", 7: default, 8: default}
+    assert values(project) == {4: edited, 5: "", 6: "", 7: default, 8: default}
     before = project_data(project)
     loaded = load_project(save_project(project, tmp_path / "saved.json").path).project
     assert project_data(loaded) == before
-    assert values(loaded) == {4: edited, 5: "", 7: default, 8: default}
+    assert values(loaded) == {4: edited, 5: "", 6: "", 7: default, 8: default}
     assert change_count(loaded, "one", "expression", 5).accepted  # Even a no-op cannot refill.
     assert values(loaded) == values(project)
     # Defaults never backfill a loaded project with no saved values at all.
@@ -145,12 +145,12 @@ def test_default_definition_checks_reuse_field_constraints(kind, bad):
     assert project_data(project) == before
 
 
-def test_default_values_protect_counts_and_duplicates_keep_collision_reporting():
+def test_untouched_defaults_reduce_and_recreated_duplicates_keep_collision_reporting():
     project = new_manual_project("integer", 3)
     original = deepcopy(project.sets[0].manual_values)
     result = change_count(project, "one", "expression", 1)
-    assert not result.accepted
-    assert result.affected_slots == (SlotId("one", "expression", 5), SlotId("one", "expression", 6))
+    assert result.accepted
+    assert change_count(project, "one", "expression", 3).accepted
     assert project.sets[0].manual_values == original
     asset = Asset(
         "source", "source.png", AssetReference("local", "project", "missing.png"), KnownMetadata()
@@ -170,7 +170,8 @@ def test_default_values_protect_counts_and_duplicates_keep_collision_reporting()
     assert not change_count(project, "one", "expression", 1).accepted  # Images still protect.
     for index in (5, 6):
         assign_asset(project, SlotId("one", "expression", index), None)
-    assert change_count(project, "one", "expression", 1).accepted
+    assert not change_count(project, "one", "expression", 1).accepted  # Explicit clears are edits.
+    assert change_count(project, "one", "expression", 1, confirm=True).accepted
     assert change_count(project, "one", "expression", 3).accepted
     assert values(project) == {4: 3, 5: 3, 6: 3}  # Removed/recreated slots are new creations.
     assert project.sets[0].assignments == [a for a in assignments if a.index == 4]

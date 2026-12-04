@@ -203,7 +203,7 @@ class SlotProcessing:
     image_type_id: str
     index: int
     crop: CropRect | None = None
-    remove_background: bool = False
+    remove_background: bool | None = None
     background_model: str | None = None
 
 
@@ -212,6 +212,7 @@ class SlotValue:
     image_type_id: str
     index: int
     value: FieldValue
+    generated: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -240,6 +241,7 @@ class ProcessingPreferences:
     webp_lossless: bool | None = None
     representative: bool | None = None
     background_model: str | None = None
+    remove_background: bool | None = None
 
 
 @dataclass(frozen=True)

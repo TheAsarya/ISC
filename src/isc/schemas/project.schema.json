@@ -590,6 +590,9 @@
                 "inspyrenet-base",
                 "u2netp"
               ]
+            },
+            "remove_background": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false
@@ -1045,6 +1048,9 @@
                             "inspyrenet-base",
                             "u2netp"
                           ]
+                        },
+                        "remove_background": {
+                          "type": "boolean"
                         }
                       },
                       "additionalProperties": false
@@ -1113,6 +1119,9 @@
                       "inspyrenet-base",
                       "u2netp"
                     ]
+                  },
+                  "remove_background": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -1143,6 +1152,9 @@
                     "string",
                     "integer"
                   ]
+                },
+                "generated": {
+                  "type": "boolean"
                 }
               },
               "required": [

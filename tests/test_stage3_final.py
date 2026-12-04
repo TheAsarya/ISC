@@ -90,7 +90,7 @@ def test_manual_values_are_independent_saveable_and_protect_counts(kind, value, 
     assert change_count(project, "alpha", "expression", 4).accepted
     assert project.sets[0].manual_values[0].value == value
     assert update_manual_value(project, slot, None).accepted
-    assert change_count(project, "alpha", "expression", 1).accepted
+    assert change_count(project, "alpha", "expression", 1, confirm=True).accepted
 
 
 @pytest.mark.parametrize(

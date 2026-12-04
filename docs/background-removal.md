@@ -1,7 +1,7 @@
 # Optional local background removal
 
 Current selection (2026-12-04, DEC-039): **InSPyReNet Base ONNX is the default model**.
-Removal remains **off** per slot. **U²-NetP/rembg 2.0.88** remains an explicit alternative.
+Removal defaults **off overall**, inherited through project/set/type/slot; explicit slot Booleans can enable or disable it. **U²-NetP/rembg 2.0.88** remains an explicit alternative.
 This owner amendment supersedes the attachment's evaluation-only U²-NetP default.
 Images stay local; no cloud API, mask editor, background replacement or implicit fallback.
 
@@ -22,7 +22,9 @@ not every-Windows-version or packaged-release certification.
 Optional `background_model` values are `inspyrenet-base` and `u2netp`. Active project
 `output.processing`, set `overrides.processing`, then image-type-in-set processing
 settings supply defaults; optional `slot_processing[].background_model` overrides them.
-Omission inherits and ultimately resolves to InSPyReNet. Selection never enables removal.
+Omitted model inherits and ultimately resolves to InSPyReNet. Optional removal Booleans
+inherit through the same scopes and ultimately resolve false; explicit true/false are retained.
+Selection never enables removal.
 The editor shows the effective model, scope and slot selectors with `inherit`, plus the
 existing Restore inheritance action. Choices save even with removal off/missing dependencies.
 No version dispatch, aliases, migration or alternate representations are added.
@@ -122,3 +124,18 @@ loads. Separate real Windows CPU results, memory definitions, source dimensions 
 PyTorch comparison are in [InSPyReNet evaluation](verification/inspyrenet.md). The earlier
 [U²-NetP processing checkpoint](verification/processing.md) is historical evidence.
 The extension is implemented / pending owner inspection only after delivery checks pass.
+
+## Explicit output and shared work (DEC-040)
+
+Opening the editor loads the original only; removal needs Refresh output preview. Crop,
+dimensions and encoder changes mark output stale and reuse a valid full-image inference result
+when refreshed. No cropped-input inference or U²-NetP substitute for an InSPyReNet preview.
+After inference begins it completes shared cache work even if one consumer cancels; downstream
+work for that consumer stops, queued consumers may reuse it, and closed widgets ignore delivery.
+The dialog never joins worker threads. Export review never runs removal; execution does so
+only after scope/overwrite review. Inference progress is indeterminate with the selected model.
+
+Preparation is idempotent in the service, not just the button: valid expected weights report
+Already installed and ready without downloading. Missing/corrupt weights follow the explicit
+consent/atomic repair workflow. Optional explicit service `force=True` re-download retains
+existing valid bytes if the replacement fails. No model/content/prompt downloads occur on load.

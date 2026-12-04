@@ -131,16 +131,30 @@ def inspect_image(path: Path, *, preview_edge: int = 240) -> ImagePreview:
                         )
                     selected.load()
                     alpha_capable = "A" in selected.getbands() or "transparency" in selected.info
-                    with ImageOps.exif_transpose(selected) as oriented:
-                        width, height = oriented.size
-                        with oriented.convert("RGBA") as rgba:
-                            with rgba.getchannel("A") as alpha:
-                                transparent = alpha.getextrema()[0] < 255
-                            rgba.thumbnail((preview_edge, preview_edge), Image.Resampling.LANCZOS)
-                            with io.BytesIO() as output:
-                                rgba.save(output, format="PNG")
-                                thumbnail = output.getvalue()
-                            pixel_bytes = rgba.width * rgba.height * 4
+                    if preview_edge <= 0:
+                        # Property inspection only: no preview geometry, resizing or encoding.
+                        width, height = selected.size
+                        if selected.getexif().get(274, 1) in {5, 6, 7, 8}:
+                            width, height = height, width
+                        transparent = (
+                            selected.convert("RGBA").getchannel("A").getextrema()[0] < 255
+                            if alpha_capable
+                            else False
+                        )
+                        thumbnail, pixel_bytes = b"", 0
+                    else:
+                        with ImageOps.exif_transpose(selected) as oriented:
+                            width, height = oriented.size
+                            with oriented.convert("RGBA") as rgba:
+                                with rgba.getchannel("A") as alpha:
+                                    transparent = alpha.getextrema()[0] < 255
+                                rgba.thumbnail(
+                                    (preview_edge, preview_edge), Image.Resampling.LANCZOS
+                                )
+                                with io.BytesIO() as output:
+                                    rgba.save(output, format="PNG")
+                                    thumbnail = output.getvalue()
+                                pixel_bytes = rgba.width * rgba.height * 4
                 finally:
                     if selected is not original:
                         selected.close()

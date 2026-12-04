@@ -43,6 +43,21 @@ def needs_pixels(recipe, original_format):
     )
 
 
+def will_process(recipe, original_format, width, height):
+    if (
+        recipe.resize == "fit"
+        and recipe.width
+        and recipe.height
+        and not recipe.allow_upscale
+        and recipe.crop is None
+        and recipe.width >= width
+        and recipe.height >= height
+        and not needs_pixels(replace(recipe, resize="none"), original_format)
+    ):
+        return False
+    return needs_pixels(recipe, original_format)
+
+
 def _crop(image, rect):
     if problem := crop_problem(rect):
         raise ValueError(problem)
@@ -110,18 +125,7 @@ def render_uncached(
         oriented_size = selected.size
         if selected.getexif().get(274, 1) in {5, 6, 7, 8}:
             oriented_size = tuple(reversed(oriented_size))
-        no_effect = not needs_pixels(recipe, original_format)
-        if (
-            recipe.resize == "fit"
-            and recipe.width
-            and recipe.height
-            and not recipe.allow_upscale
-            and recipe.crop is None
-            and recipe.width >= oriented_size[0]
-            and recipe.height >= oriented_size[1]
-            and not needs_pixels(replace(recipe, resize="none"), original_format)
-        ):
-            no_effect = True
+        no_effect = not will_process(recipe, original_format, *oriented_size)
         if no_effect:
             return Rendered(
                 None,
@@ -150,6 +154,7 @@ def render_uncached(
             image = (remover or REMOVER).remove(
                 image, cancel, progress, model_id=recipe.background_model
             )
+        progress(-1, "Cropping / resizing / padding")
         if recipe.crop:
             image = _crop(image, recipe.crop)
         check_cancel(cancel)
@@ -200,7 +205,7 @@ def render_uncached(
             options.update(quality=recipe.jpeg_quality)
         elif target_format == "WEBP":
             options.update(quality=recipe.webp_quality, lossless=recipe.webp_lossless)
-        progress(80, f"Encoding {target_format} {image.width}×{image.height}")
+        progress(-1, f"Encoding {target_format} {image.width}×{image.height}")
         stream = io.BytesIO()
         # Pillow can implicitly reuse info even when no encoder argument is supplied.
         # Only the explicitly selected compatible metadata may cross this boundary.
@@ -306,3 +311,55 @@ def preview_output(source, recipe, cancel=None, progress=lambda v, m: None):
     ):
         raise ValueError("Source changed during processing; refresh the preview")
     return OutputPreview(original_png, output_png, size, result)
+
+
+class OutputPreviewCache:
+    """Small completed-preview cache. Stat-only lookup is safe for the GUI thread."""
+
+    def __init__(self):
+        self.values = OrderedDict()
+        self.lock = Lock()
+
+    def key(self, source, recipe):
+        from isc.services.background import descriptor, fingerprint, model_path
+        from isc.services.imaging import source_signature
+
+        signature = source_signature(source)
+        if signature is None:
+            return None
+        try:
+            model = (
+                (
+                    descriptor(recipe.background_model).revision,
+                    fingerprint(model_path(recipe.background_model)),
+                )
+                if recipe.remove_background
+                else None
+            )
+        except OSError:
+            return None
+        return (str(source.absolute()), signature, recipe, model)
+
+    def get(self, source, recipe):
+        key = self.key(source, recipe)
+        with self.lock:
+            return self.values.get(key) if key else None
+
+    def put(self, source, recipe, value):
+        key = self.key(source, recipe)
+        # Preview caching must not retain the full-resolution encoded export payload.
+        value = replace(value, result=replace(value.result, payload=None))
+        size = len(value.original_png) + len(value.output_png)
+        if key and size <= 32 * 1024 * 1024:
+            with self.lock:
+                self.values[key] = value
+                self.values.move_to_end(key)
+                while (
+                    len(self.values) > 8
+                    or sum(len(v.original_png) + len(v.output_png) for v in self.values.values())
+                    > 32 * 1024 * 1024
+                ):
+                    self.values.popitem(last=False)
+
+
+OUTPUT_PREVIEWS = OutputPreviewCache()

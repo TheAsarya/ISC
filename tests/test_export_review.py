@@ -114,7 +114,7 @@ def test_unresolved_details_explain_blocker_without_guessing_destination(applica
     text = dialog.destination_path.toPlainText()
     assert "unresolved" in text and review.items[1].blockers[0] in text
     assert str(review.root) not in text
-    assert dialog.entry_status.text().startswith("Blocked / omitted")
+    assert dialog.entry_status.toPlainText().startswith("Blocked / omitted")
     dialog.close()
 
 
@@ -145,7 +145,7 @@ def test_review_status_tracks_skip_and_conflict_choices(application, document):
     review.items[0].existing = "different"
     dialog = ExportReviewDialog(review)
     item = review.items[0]
-    assert "Needs conflict resolution" in dialog.entry_status.text()
+    assert "Needs conflict resolution" in dialog.entry_status.toPlainText()
     dialog._accept_review()
     assert dialog.result() != QDialog.DialogCode.Accepted  # Partial never resolves a collision.
     action = dialog.actions[item.key]
@@ -153,10 +153,10 @@ def test_review_status_tracks_skip_and_conflict_choices(application, document):
     dialog._accept_review()
     assert dialog.result() != QDialog.DialogCode.Accepted
     action.setCurrentIndex(action.findData("skip"))
-    assert dialog.entry_status.text() == "Skipped by choice"
+    assert dialog.entry_status.toPlainText() == "Skipped by choice"
     assert "Skipped by choice" in dialog.table.item(0, 4).text()
     action.setCurrentIndex(action.findData("replace"))
-    assert "replace differing file explicitly" in dialog.entry_status.text()
+    assert "replace differing file explicitly" in dialog.entry_status.toPlainText()
     dialog.close()
 
 

@@ -4,20 +4,24 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from threading import Event
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QVBoxLayout,
@@ -36,46 +40,137 @@ from isc.core.processing import (
     slot_processing,
 )
 from isc.desktop.crop import CropCanvas
-from isc.services.background import descriptor, download_model, model_path
+from isc.services.background import (
+    BackgroundUnavailable,
+    descriptor,
+    download_model,
+    model_path,
+    verified_model,
+)
 from isc.services.contracts import describe_validation_error
 from isc.services.imaging import source_signature
-from isc.services.processing import preview_output
+from isc.services.processing import OUTPUT_PREVIEWS, preview_output
 from isc.services.projects import project_data
 
 
 class PreviewSignals(QObject):
     completed = Signal(int, bool, object, object, object)
     progress = Signal(int, int, str)
+    done = Signal(object)
 
 
 class PreviewTask(QRunnable):
-    def __init__(self, serial, original, source, recipe, signals):
+    def __init__(self, serial, original, source, recipe, operation=None):
         super().__init__()
         self.serial, self.original, self.source, self.recipe = serial, original, source, recipe
-        self.signals = signals
+        self.signals = PreviewSignals()
+        self.operation = operation
         self.cancel = Event()
         self.finished = False
 
     def run(self):
-        signature = source_signature(self.source)
+        signature = source_signature(self.source) if self.source is not None else None
         try:
 
             def progress(value, message):
                 self.signals.progress.emit(self.serial, value, message)
 
-            result = preview_output(self.source, self.recipe, self.cancel, progress)
+            cache_key = (
+                OUTPUT_PREVIEWS.key(self.source, self.recipe) if not self.operation else None
+            )
+            result = (
+                self.operation(self.cancel, progress)
+                if self.operation
+                else preview_output(self.source, self.recipe, self.cancel, progress)
+            )
+            if not self.operation and cache_key != OUTPUT_PREVIEWS.key(self.source, self.recipe):
+                raise ValueError("Source or model changed during preview; refresh again")
+            if not self.operation and not self.original and not self.cancel.is_set():
+                OUTPUT_PREVIEWS.put(self.source, self.recipe, result)
             self.signals.completed.emit(self.serial, self.original, result, None, signature)
         except Exception as error:
             self.signals.completed.emit(self.serial, self.original, None, error, signature)
         finally:
             self.finished = True
+            self.signals.done.emit(id(self))
+
+
+class ProcessingJobs(QObject):
+    """Application-owned workers; closing a dialog never joins a running task."""
+
+    def __init__(self):
+        super().__init__(QApplication.instance())
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(1)
+        self.original_pool = QThreadPool(self)
+        self.original_pool.setMaxThreadCount(1)
+        self.tasks = {}
+
+    def start(self, task, completed, progress):
+        self.tasks[id(task)] = task
+        task.signals.setParent(self)
+        task.signals.completed.connect(completed)
+        task.signals.progress.connect(progress)
+        task.signals.done.connect(self.release)
+        pool = self.original_pool if task.original else self.pool
+        pool.start(task)
+
+    @Slot(object)
+    def release(self, key):
+        task = self.tasks.pop(key, None)
+        if task:
+            task.signals.deleteLater()
+
+
+_JOBS = None
+
+
+def processing_jobs():
+    global _JOBS
+    if _JOBS is None:
+        _JOBS = ProcessingJobs()
+    return _JOBS
+
+
+class FitPreview(QLabel):
+    """Scale the complete output to available space; never clip a fixed-size pixmap."""
+
+    def __init__(self):
+        super().__init__("Original loaded; refresh output preview")
+        self.full_pixmap = None
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumSize(250, 240)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+
+    def set_source_pixmap(self, pixmap):
+        self.full_pixmap = pixmap
+        self.fit()
+
+    def fit(self):
+        if self.full_pixmap:
+            self.setPixmap(
+                self.full_pixmap.scaled(
+                    self.contentsRect().size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def clear(self):
+        self.full_pixmap = None
+        super().clear()
 
 
 class ProcessingDialog(QDialog):
     def __init__(self, document, slot, source, parent=None, scope="image type in set"):
         super().__init__(parent)
         self.setWindowTitle("Output processing — original retained according to project policy")
-        self.resize(1120, 820)
+        self.resize(1280, 900)
+        self.resize(self.size().boundedTo(self.screen().availableGeometry().size() * 0.94))
         self.project = deepcopy(document.project)
         self.slot, self.source = slot, source
         self.instance = next(s for s in self.project.sets if s.id == slot.set_id)
@@ -88,14 +183,27 @@ class ProcessingDialog(QDialog):
         self.serial = 0
         self.closed = False
         self.tasks = []
-        self.pool = QThreadPool(self)
-        self.pool.setMaxThreadCount(1)
-        self.signals = PreviewSignals(self)
-        self.signals.completed.connect(self._finished)
-        self.signals.progress.connect(self._progress)
+        self.jobs = processing_jobs()
+        self.output_state = "Original"
         self.building = True
         layout = QVBoxLayout(self)
-        form = QFormLayout()
+        settings = QGroupBox("Processing settings")
+        form = QFormLayout(settings)
+        self.settings_toggle = QPushButton("⚙")
+        self.settings_toggle.setMaximumWidth(32)
+        self.settings_toggle.setAccessibleName("Show processing settings")
+        self.settings_toggle.setToolTip("Show/hide output, model and scope settings")
+        self.settings_toggle.clicked.connect(lambda: settings.setVisible(not settings.isVisible()))
+        layout.addWidget(self.settings_toggle)
+        settings_scroll = QScrollArea()
+        settings_scroll.setWidgetResizable(True)
+        settings_scroll.setWidget(settings)
+        settings_scroll.setMaximumHeight(300)
+        settings_scroll.setVisible(False)
+        self.settings_toggle.clicked.disconnect()
+        self.settings_toggle.clicked.connect(
+            lambda: settings_scroll.setVisible(not settings_scroll.isVisible())
+        )
         self.scope = QComboBox()
         self.scope.addItems(["project", "set", "image type in set"])
         self.scope.setCurrentText(scope)
@@ -112,6 +220,9 @@ class ProcessingDialog(QDialog):
         self.background_model = QComboBox()
         self.background_model.addItems(["inherit", *BACKGROUND_MODELS])
         form.addRow("Background model (scope)", self.background_model)
+        self.scope_removal = QComboBox()
+        self.scope_removal.addItems(["inherit", "enabled", "disabled"])
+        form.addRow("Background removal (scope)", self.scope_removal)
         dimensions = QWidget()
         dimensions_layout = QHBoxLayout(dimensions)
         dimensions_layout.setContentsMargins(0, 0, 0, 0)
@@ -152,7 +263,7 @@ class ProcessingDialog(QDialog):
         inherit = QPushButton("Restore inheritance for this scope")
         inherit.clicked.connect(self._inherit)
         form.addRow(inherit)
-        layout.addLayout(form)
+        layout.addWidget(settings_scroll)
         split = QSplitter()
         original = QWidget()
         original_layout = QVBoxLayout(original)
@@ -164,7 +275,10 @@ class ProcessingDialog(QDialog):
         original_layout.addWidget(self.canvas)
         row = QHBoxLayout()
         self.use_crop = QCheckBox("Use crop rectangle for this slot")
-        self.reset = QPushButton("Reset to largest crop")
+        self.reset = QPushButton("↺")
+        self.reset.setAccessibleName("Reset to largest crop")
+        self.reset.setToolTip("Reset to largest crop")
+        self.reset.setMaximumWidth(32)
         self.reset.setEnabled(False)
         self.use_crop.setEnabled(False)
         self.reset.clicked.connect(self.canvas.reset_crop)
@@ -173,20 +287,35 @@ class ProcessingDialog(QDialog):
         original_layout.addLayout(row)
         output = QWidget()
         output_layout = QVBoxLayout(output)
-        self.output = QLabel("Output preview pending")
+        self.output = FitPreview()
         self.output.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.output.setMinimumSize(260, 200)
-        output_layout.addWidget(self.output)
+        output_layout.addWidget(self.output, 1)
         self.output_info = QLabel()
         self.output_info.setWordWrap(True)
-        output_layout.addWidget(self.output_info)
-        self.remove_background = QCheckBox("Remove background for this slot (local optional model)")
+        self.output_info.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        info_scroll = QScrollArea()
+        info_scroll.setWidgetResizable(True)
+        info_scroll.setWidget(self.output_info)
+        info_scroll.setMaximumHeight(80)
+        output_layout.addWidget(info_scroll)
+        self.remove_background = QCheckBox("Slot removal: inherit / enabled / disabled")
+        self.remove_background.setTristate(True)
+        self.remove_background.setToolTip(
+            "Mixed state inherits; checked enables; unchecked disables. "
+            "See effective removal/model above."
+        )
         output_layout.addWidget(self.remove_background)
         self.slot_model = QComboBox()
         self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
         output_layout.addWidget(QLabel("Background model for this slot"))
         output_layout.addWidget(self.slot_model)
-        prepare = QPushButton("Prepare background-removal model…")
+        prepare = QPushButton("⇩")
+        prepare.setAccessibleName("Prepare background-removal model")
+        prepare.setToolTip("Check/install selected background-removal model")
+        prepare.setMaximumWidth(32)
         prepare.clicked.connect(self._prepare_model)
         output_layout.addWidget(prepare)
         split.addWidget(original)
@@ -199,24 +328,26 @@ class ProcessingDialog(QDialog):
         layout.addWidget(self.status)
         cancel_preview = QPushButton("Cancel preview")
         cancel_preview.clicked.connect(self._cancel)
-        layout.addWidget(cancel_preview)
-        refresh_preview = QPushButton("Refresh original and output preview")
-        refresh_preview.clicked.connect(lambda: self.request_preview(original=True))
-        layout.addWidget(refresh_preview)
+        preview_actions = QHBoxLayout()
+        preview_actions.addWidget(cancel_preview)
+        layout.addLayout(preview_actions)
+        refresh_preview = QPushButton("⟳")
+        refresh_preview.setAccessibleName("Refresh output preview")
+        refresh_preview.setToolTip("Refresh output preview explicitly")
+        refresh_preview.setMaximumWidth(32)
+        refresh_preview.clicked.connect(lambda: self.request_preview())
+        preview_actions.addWidget(refresh_preview)
+        preview_actions.addStretch()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.timer = QTimer(self)
-        self.timer.setSingleShot(True)
-        self.timer.setInterval(250)
-        self.timer.timeout.connect(self.request_preview)
         self._load_controls()
         self.building = False
         self.scope.currentIndexChanged.connect(self._load_controls)
-        for control in (self.format, self.resize_mode, self.background_model):
+        for control in (self.format, self.resize_mode, self.background_model, self.scope_removal):
             control.currentIndexChanged.connect(self._settings_changed)
         for control in (self.width, self.height, self.jpeg_quality, self.webp_quality):
             control.valueChanged.connect(self._settings_changed)
@@ -225,10 +356,14 @@ class ProcessingDialog(QDialog):
         self.background.textChanged.connect(self._settings_changed)
         self.canvas.changed.connect(self._crop_changed)
         self.use_crop.toggled.connect(self._slot_changed)
-        self.remove_background.toggled.connect(self._slot_changed)
+        self.remove_background.checkStateChanged.connect(self._slot_changed)
         self.slot_model.currentIndexChanged.connect(self._slot_changed)
         if source is not None:
-            self.request_preview(original=True)
+            cached = OUTPUT_PREVIEWS.get(source, self.recipe())
+            if cached:
+                self._finished(self.serial, False, cached, None, source_signature(source))
+            else:
+                self.request_preview(original=True)
         else:
             self.status.setText("No source assigned. Settings can still be saved.")
 
@@ -280,7 +415,20 @@ class ProcessingDialog(QDialog):
         self.webp_quality.setValue(recipe.webp_quality)
         self.lossless.setChecked(recipe.webp_lossless)
         self.representative.setChecked(recipe.representative)
-        self.remove_background.setChecked(recipe.remove_background)
+        self.scope_removal.setCurrentText(
+            "inherit"
+            if not prefs.get("active") or prefs.get("remove_background") is None
+            else "enabled"
+            if prefs["remove_background"]
+            else "disabled"
+        )
+        self.remove_background.setCheckState(
+            Qt.CheckState.PartiallyChecked
+            if slot.remove_background is None
+            else Qt.CheckState.Checked
+            if slot.remove_background
+            else Qt.CheckState.Unchecked
+        )
         self.use_crop.setChecked(recipe.crop is not None)
         self.canvas.ratio = recipe.width / recipe.height if recipe.width and recipe.height else None
         if recipe.crop:
@@ -291,7 +439,7 @@ class ProcessingDialog(QDialog):
         self.effective.setText(
             f"Effective format: {recipe.format} — from {recipe.format_origin}; "
             f"target {recipe.width or 'unset'} × {recipe.height or 'unset'}; "
-            f"background model: {recipe.background_model}"
+            f"removal: {recipe.remove_background}; model: {recipe.background_model}"
         )
         self.building = previous
 
@@ -309,6 +457,8 @@ class ProcessingDialog(QDialog):
             "webp_lossless": self.lossless.isChecked(),
             "representative": self.representative.isChecked(),
         }
+        if self.scope_removal.currentText() != "inherit":
+            values["remove_background"] = self.scope_removal.currentText() == "enabled"
         if self.background_model.currentText() != "inherit":
             values["background_model"] = self.background_model.currentText()
         if self.width.value():
@@ -341,9 +491,9 @@ class ProcessingDialog(QDialog):
             self.canvas.update()
         self.effective.setText(
             f"Effective format: {recipe.format} - from {recipe.format_origin}; "
-            f"background model: {recipe.background_model}"
+            f"removal: {recipe.remove_background}; model: {recipe.background_model}"
         )
-        self.timer.start()
+        # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _inherit(self):
         self._cancel()
@@ -358,7 +508,7 @@ class ProcessingDialog(QDialog):
             layer.pop("output_format", None)
             layer.pop("processing", None)
         self._load_controls()
-        self.timer.start()
+        # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _crop_changed(self, rect):
         if self.building:
@@ -376,7 +526,11 @@ class ProcessingDialog(QDialog):
             replace(
                 old,
                 crop=self.canvas.crop if self.use_crop.isChecked() else None,
-                remove_background=self.remove_background.isChecked(),
+                remove_background=(
+                    None
+                    if self.remove_background.checkState() == Qt.CheckState.PartiallyChecked
+                    else self.remove_background.isChecked()
+                ),
                 background_model=(
                     self.slot_model.currentText()
                     if self.slot_model.currentText() != "inherit"
@@ -386,17 +540,25 @@ class ProcessingDialog(QDialog):
         )
         self.effective.setText(
             f"Effective format: {self.recipe().format}; "
-            f"background model: {self.recipe().background_model}"
+            f"removal: {self.recipe().remove_background}; model: {self.recipe().background_model}"
         )
-        self.timer.start()
+        # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
-    def _cancel(self):
+    def _cancel(self, cancel_original=False):
         self.serial += 1
         for task in self.tasks:
-            task.cancel.set()
-        self.output.clear()
-        self.output_info.setText("Output preview is not current")
-        self.status.setText("Preview cancelled; no output exported")
+            if cancel_original or not task.original:
+                task.cancel.set()
+        self.output_state = "Stale output"
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.output_info.setText("Stale output — refresh to apply current settings")
+        pending = any(not task.finished for task in self.tasks)
+        self.status.setText(
+            "Cancellation requested; local processing may finish in background"
+            if pending
+            else "Output stale; refresh output preview when ready"
+        )
 
     def request_preview(self, original=False):
         if self.source is None or self.closed:
@@ -422,29 +584,43 @@ class ProcessingDialog(QDialog):
                 webp_quality=90,
                 webp_lossless=False,
             )
-        task = PreviewTask(serial, original, self.source, recipe, self.signals)
+        if not original:
+            cached = OUTPUT_PREVIEWS.get(self.source, recipe)
+            if cached:
+                self._finished(serial, False, cached, None, source_signature(self.source))
+                return
+        task = PreviewTask(serial, original, self.source, recipe)
         self.tasks[:] = [old for old in self.tasks if not old.finished]
         self.tasks.append(task)
-        self.progress.setValue(0)
+        self.output_state = "Original" if original else "Processing"
+        self.progress.setRange(0, 0)
         self.status.setText("Preparing original" if original else "Processing output preview…")
-        self.pool.start(task)
+        self.jobs.start(task, self._finished, self._progress)
 
     @Slot(int, int, str)
     def _progress(self, serial, value, message):
-        if serial == self.serial:
-            self.progress.setValue(value)
+        if not self.closed and serial == self.serial:
+            self.progress.setRange(0, 0 if value < 0 else 100)
+            if value >= 0:
+                self.progress.setValue(value)
             self.status.setText(message)
 
     @Slot(int, bool, object, object, object)
     def _finished(self, serial, original, result, error, signature):
-        if serial != self.serial:
+        if self.closed or (not original and serial != self.serial):
             return
         if source_signature(self.source) != signature:
+            self.output_state = "Stale output"
+            self.progress.setRange(0, 100)
+            self.progress.setValue(0)
+            self.output_info.setText("Stale output — source changed")
             self.status.setText("Source changed; refresh preview")
             return
         if error is not None:
+            self.output_state = "Unavailable/failed output"
+            self.progress.setRange(0, 100)
             self.status.setText(str(error))
-            self.output.clear()
+            self.output_info.setText("Unavailable/failed output — previous image is not current")
             return
         self.canvas.set_image(QImage.fromData(result.original_png), result.original_size)
         self.canvas.setEnabled(True)
@@ -453,17 +629,14 @@ class ProcessingDialog(QDialog):
         if self.recipe().crop is None:
             self.canvas.crop = largest_crop(*result.original_size, self.canvas.ratio)
         if original:
-            self.request_preview()
+            if self.output_state != "Processing":
+                self.progress.setRange(0, 100)
+                self.progress.setValue(100)
+                self.status.setText("Original ready; refresh output preview explicitly")
             return
         image = QImage.fromData(result.output_png)
-        self.output.setPixmap(
-            QPixmap.fromImage(image).scaled(
-                450,
-                360,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        )
+        self.output.set_source_pixmap(QPixmap.fromImage(image))
+        self.output_state = "Current output"
         from isc.core.planning import ExtensionResolution, build_plan
 
         plan = build_plan(self.project, {self.slot: ExtensionResolution(result.result.format)})
@@ -471,12 +644,14 @@ class ProcessingDialog(QDialog):
             (e.destination_preview for e in plan.entries if e.slot == self.slot), None
         )
         self.output_info.setText(
-            f"Output: {result.result.format} · {result.result.width}×{result.result.height}\n"
+            f"Current output: {result.result.format} · "
+            f"{result.result.width}×{result.result.height}\n"
             f"{result.result.representative}\nDestination: {destination or 'Naming unresolved'}\n"
             "Preview uses the inspected representative. Original is available on the left."
             + ("\n" + "\n".join(result.result.warnings) if result.result.warnings else "")
         )
         self.status.setText("Output preview ready; export uses this recipe.")
+        self.progress.setRange(0, 100)
         self.progress.setValue(100)
 
     def _prepare_model(self):
@@ -492,6 +667,34 @@ class ProcessingDialog(QDialog):
                 f"{model.label}: install the optional background-removal extra first; "
                 "see README setup."
             )
+            return
+
+        def check_installed(cancel, progress):
+            try:
+                verified_model(model_path(selected), selected, cancel)
+                return (selected, True)
+            except BackgroundUnavailable:
+                return (selected, False)
+
+        task = PreviewTask(self.serial, False, None, None, operation=check_installed)
+        self.tasks.append(task)
+        self.status.setText(f"Checking {model.label} installation…")
+        self.jobs.start(task, self._model_checked, self._progress)
+
+    @Slot(int, bool, object, object, object)
+    def _model_checked(self, serial, original, result, error, signature):
+        if self.closed:
+            return
+        if error:
+            self.status.setText(str(error))
+            return
+        selected, ready = result
+        model = descriptor(selected)
+        if ready:
+            self.status.setText(f"{model.label}: Already installed and ready")
+            return
+        if selected != self.recipe().background_model:
+            self.status.setText(f"{model.label} not installed; selected model changed")
             return
         text = (
             f"{model.label} (~{model.size / 1_000_000:.1f} MB); {model.terms}\n"
@@ -525,7 +728,7 @@ class ProcessingDialog(QDialog):
                     if self.closed
                     else self.status.setText(str(error))
                     if error
-                    else self.request_preview()
+                    else self.status.setText("Model prepared; refresh output preview when ready")
                 ),
             )
 
@@ -544,11 +747,14 @@ class ProcessingDialog(QDialog):
         self.accept()
 
     def done(self, result):
+        pending = any(not task.finished for task in self.tasks)
+        if pending and self.parent() is not None and hasattr(self.parent(), "statusBar"):
+            self.parent().statusBar().showMessage(
+                "Preview cancelled; pending local ONNX work may finish in background"
+            )
         self.closed = True
-        self.timer.stop()
-        self._cancel()
-        self.pool.clear()
-        self.pool.waitForDone()
+        self._cancel(cancel_original=True)
+        # Jobs/signals belong to the application. Closed/deleted receivers ignore late delivery.
         self.canvas.image = None
         self.output.clear()
         super().done(result)

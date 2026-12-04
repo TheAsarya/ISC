@@ -117,7 +117,7 @@ def _manual_defaults(image_type: ImageType, indices: range) -> list[SlotValue]:
     variable = image_type.type_variable
     if variable is None or variable.default is None:
         return []
-    return [SlotValue(image_type.id, index, variable.default) for index in indices]
+    return [SlotValue(image_type.id, index, variable.default, generated=True) for index in indices]
 
 
 def add_set(project: Project, set_id: str, template_id: str) -> EditResult:
@@ -236,7 +236,9 @@ def assign_asset(project: Project, slot: SlotId, asset_id: str | None) -> EditRe
     return EditResult(True)
 
 
-def change_count(project: Project, set_id: str, image_type_id: str, count: int) -> EditResult:
+def change_count(
+    project: Project, set_id: str, image_type_id: str, count: int, *, confirm=False
+) -> EditResult:
     context = _context(project, set_id)
     if context is None:
         return _reject(
@@ -277,34 +279,47 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
             SlotId(set_id, image_type_id, v.index)
             for v in instance.manual_values or ()
             if v.image_type_id == image_type_id
-            and v.value != ""
+            and v.generated is not True
             and not card.index_origin <= v.index < card.index_origin + count
         }
     )
-    if affected:
+    affected = sorted(
+        set(affected)
+        | {
+            SlotId(set_id, image_type_id, v.index)
+            for v in instance.slot_processing or ()
+            if v.image_type_id == image_type_id
+            and (
+                v.crop is not None
+                or v.remove_background is not None
+                or v.background_model is not None
+            )
+            and not card.index_origin <= v.index < card.index_origin + count
+        }
+    )
+    if affected and not confirm:
         return _reject(
             project,
             "occupied_count_reduction",
-            "Clear images and manual identifiers in affected slots before reducing count",
+            "Confirm removal of assignments, edited identifiers or customised processing",
             set_id=set_id,
             image_type_id=image_type_id,
             affected=affected,
         )
-    processing_affected = [
-        s
-        for s in instance.slot_processing or ()
-        if s.image_type_id == image_type_id
-        and (s.crop is not None or s.remove_background or s.background_model is not None)
-        and not card.index_origin <= s.index < card.index_origin + count
+    # The same operation computes the review and applies a confirmed removal atomically.
+    instance.assignments[:] = [
+        a
+        for a in instance.assignments
+        if a.image_type_id != image_type_id
+        or card.index_origin <= a.index < card.index_origin + count
     ]
-    if processing_affected:
-        return _reject(
-            project,
-            "occupied_count_reduction",
-            "Reset processing choices in removed slots before reducing count",
-            set_id=set_id,
-            image_type_id=image_type_id,
-        )
+    if instance.slot_processing is not None:
+        instance.slot_processing[:] = [
+            v
+            for v in instance.slot_processing
+            if v.image_type_id != image_type_id
+            or card.index_origin <= v.index < card.index_origin + count
+        ]
     if instance.manual_values is not None:
         instance.manual_values[:] = [
             v
@@ -374,7 +389,6 @@ def update_manual_value(project: Project, slot: SlotId, value: FieldValue | None
         for v in instance.manual_values or ()
         if (v.image_type_id, v.index) != (slot.image_type_id, slot.index)
     ]
-    if value is not None:
-        values.append(SlotValue(slot.image_type_id, slot.index, value))
+    values.append(SlotValue(slot.image_type_id, slot.index, value if value is not None else ""))
     instance.manual_values = values
     return EditResult(True)

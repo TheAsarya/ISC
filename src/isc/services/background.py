@@ -72,12 +72,22 @@ def verified_model(path, model_id=DEFAULT_BACKGROUND_MODEL, cancel=None):
 
 
 def download_model(
-    cancel=None, progress=lambda value, message: None, model_id=DEFAULT_BACKGROUND_MODEL
+    cancel=None,
+    progress=lambda value, message: None,
+    model_id=DEFAULT_BACKGROUND_MODEL,
+    force=False,
 ):
     """Only called after disclosure/consent. Stream verification; preserve old file on failure."""
     check_cancel(cancel)
     model = descriptor(model_id)
     target = model_path(model_id)
+    if not force:
+        try:
+            verified_model(target, model_id, cancel)
+            progress(100, f"{model.label}: Already installed and ready")
+            return str(target)
+        except BackgroundUnavailable:
+            pass
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{model.id}-", dir=target.parent)
     temporary = Path(temporary)
@@ -156,13 +166,14 @@ class BackgroundRemover:
                 check_cancel(cancel)
                 return result
             if self.session is None:
-                progress(10, f"Loading {model.label} (CPU)")
+                progress(-1, f"Loading {model.label} (CPU)")
                 self.session = create_session(model, path)
                 self.session_key = session_key
             check_cancel(cancel)
-            progress(20, f"Removing background with {model.label} (CPU)")
-            mask = infer_mask(model, self.session, rgba, cancel)
-            check_cancel(cancel)  # A running ONNX operation is not interruptible.
+            progress(-1, f"Removing background with {model.label} (CPU)")
+            mask = infer_mask(model, self.session, rgba)
+            # Complete shared inference/cache even if this consumer cancelled. Other
+            # queued consumers can reuse it; cancellation only stops this downstream recipe.
             if fingerprint(path) != identity:
                 self.session = None
                 self.session_key = None
@@ -172,11 +183,11 @@ class BackgroundRemover:
             rgba.info.clear()
             rgba.save(output, "PNG")
             payload = output.getvalue()
-            check_cancel(cancel)
             if len(payload) <= self.budget:
                 self.cache[key] = payload
                 while len(self.cache) > 8 or sum(map(len, self.cache.values())) > self.budget:
                     self.cache.popitem(last=False)
+            check_cancel(cancel)
             return rgba
         except Cancelled:
             raise

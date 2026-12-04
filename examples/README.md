@@ -103,7 +103,8 @@ The synthetic pack revision 2.0.0 changes its optional Badge to manual text with
 `default = "01"`. Badge counts still start at zero: increase to 1 to see `01` without
 editing JSON. Its saved synthetic project embeds the identical definition; no values are
 backfilled on opening it. Portrait/expression types keep automatic numbering. The badge
-identifier must be cleared (and any assigned image removed) before reducing count again.
+untouched generated identifier can be removed immediately; edited identifiers, assigned images
+and customised processing require a reviewed confirmation before reduction.
 Text/integer defaults initialise only new slots; multiple new slots receive the same literal,
 with no incrementing or collision fixes. The existing Wesnoth manual frames deliberately
 omit defaults so the researched sequence is not populated with identical filenames.
@@ -132,3 +133,11 @@ U²-NetP is available through processing scope/slot model selectors; selection a
 not enable removal or download anything. Prepare only after reviewing the selected model's
 size/source/location disclosure. See ../docs/background-removal.md for setup and measured
 resource costs. No example artwork or cutouts are bundled, and model quality is owner-reviewed.
+
+Processing previews now refresh explicitly; opening the editor never runs removal. The larger
+pane fits the whole cropped output, and settings/model/reset actions use compact accessible
+controls. Existing explicit removal false stays disabled; omitted Booleans inherit scope
+settings. The model preparation action reuses valid installed weights without downloading.
+Export review resolves recipes/names without rendering; actual generation/identity comparison
+occurs once after confirmation. No example assets or target-application compatibility claims
+are added by these refinements. Stage numbers remain unchanged, pending owner inspection.

@@ -245,7 +245,11 @@ def document(tmp_path, source):
 
 def choices(review):
     return {
-        i.key: "omit" if i.blockers else "replace" if i.existing == "different" else "copy"
+        i.key: "omit"
+        if i.blockers
+        else "replace"
+        if i.existing in {"different", "unknown"}
+        else "copy"
         for i in review.items
     }
 
@@ -290,12 +294,12 @@ def test_processed_export_uses_original_reexport_and_safe_replacement(document, 
     with Image.open(review.items[0].destination) as image:
         assert image.format == "BMP"
     repeated = prepare_export(load_project(document.path))
-    assert not repeated.items[0].blockers and repeated.items[0].existing == "identical"
+    assert not repeated.items[0].blockers and repeated.items[0].existing == "unknown"
     assert execute_export(repeated, choices(repeated)).complete
     assert source.read_bytes() == before
     review.items[0].destination.write_bytes(b"different")
     changed = prepare_export(load_project(document.path))
-    assert changed.items[0].existing == "different"
+    assert changed.items[0].existing == "unknown"
     assert execute_export(changed, choices(changed)).complete
 
 
@@ -369,7 +373,9 @@ def test_processing_failure_cancellation_and_failed_save_keep_originals(
         lambda *a, **k: (_ for _ in ()).throw(ValueError("Remove background unavailable")),
     )
     broken = prepare_export(document)
-    assert "Remove background" in broken.items[0].blockers[0]
+    assert not broken.items[0].blockers
+    failed = execute_export(broken, choices(broken))
+    assert "Remove background" in failed.outcomes[0].message
     assert original.exists()
 
 
@@ -491,7 +497,7 @@ def test_model_recipe_reaches_preview_review_and_export_without_fallback(
     review = prepare_export(document)
     assert review.items[0].recipe.background_model == model_id
     result = execute_export(review, choices(review))
-    assert result.complete and called == [model_id] * 3
+    assert result.complete and called == [model_id] * 2
     with Image.open(review.items[0].destination) as exported:
         assert exported.getchannel("A").getextrema() == (128, 128)
         assert exported.size == (preview.result.width, preview.result.height)

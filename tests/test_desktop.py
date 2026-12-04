@@ -48,6 +48,9 @@ def window(application, monkeypatch, tmp_path):
     monkeypatch.setattr(main, "_existing_choice", lambda path: "overwrite")
     main.messages = []
     monkeypatch.setattr(main, "_message", main.messages.append)
+    from isc.desktop.export_results import ExportResultsDialog
+
+    monkeypatch.setattr(ExportResultsDialog, "exec", lambda self: 0)
     monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
     main.show()
     application.processEvents()

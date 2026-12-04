@@ -323,3 +323,30 @@ switch, revalidate changed files and key bounded results by artifact/pre/post re
 Actual private-input evaluation and measured resource costs are recorded separately; no
 artwork is bundled or quality guarantee inferred. Existing stage numbers/status remain;
 this focused extension is pending owner inspection after passing checks.
+
+**DEC-040 — agreed focused refinements, 2026-12-04:** Crop persistence/application is owner-
+verified; preserve it without redesign. Supersede DEC-037's pre-review generated output hash
+and regeneration design, processing-dialog auto-inference/close joining, and count-default
+protection rules in DEC-013/028/030. Review only scope sources/properties/filenames/claims;
+processed existing identity is unknown. After confirmation generate once, compare actual
+bytes and publish those same verified bytes, preserving prior-source/target state and
+retention protections. Bulk actions remain eligibility/duplicate/overwrite constrained;
+progress and copyable reports distinguish reviewed images from archives/retention.
+
+Open only Original/crop independently; explicit output refresh, current/stale/failure states,
+valid bounded cached thumbnails and larger whole-output fit. Application-owned original/output
+workers close independently of widgets. Completed/in-flight full-image removal can be reused;
+a cancelled consumer cannot invalidate another's inference. One heavyweight session/inference
+remains serialized, no cropped inference or model approximation. InSPyReNet is still the default
+selected model; removal defaults false but now inherits optional Booleans at all existing
+scopes and slot. Explicit saved true/false is preserved; opening controls adds no overrides.
+Preparation verifies installed weights idempotently; download/repair remains explicit and atomic.
+
+`SlotValue.generated=true` records untouched literal initialization; every explicit edit/clear
+is meaningful irrespective of equality and drops that marker. Review count removals before
+mutation; confirmed application removes trailing records atomically, no file deletion. Retain
+stable IDs; + and form counts share the same operation. Omitted provenance denotes an authored/
+edited value, never equality-based inference or a legacy-format branch. Current schema shapes
+are extended directly with no migrations/aliases. No stage renumbering or complete Stage 4
+claim. Optional initial assignment inference is deliberately not implemented. Verification and
+owner acceptance stay separate; this focused pass is pending owner inspection after checks.

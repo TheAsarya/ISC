@@ -30,6 +30,7 @@ inactive groups inherit. Optional fields/defaults:
 | `jpeg_quality` | 90, range 1–100 |
 | `webp_quality` | 90, range 1–100 |
 | `webp_lossless` | false |
+| `remove_background` | false overall; optional Boolean at each active scope and slot, omission inherits |
 | `background_model` | `inspyrenet-base`; optional inherited selection, or `u2netp`; does not enable removal |
 | `representative` | false; explicit consent to single-representative processing |
 
@@ -60,8 +61,9 @@ the full image without a target. Drag inside to move and edges/corners to resize
 Reset uses the largest rectangle again. Canvas resizing never changes coordinates.
 An explicit target-aspect change shrinks an existing crop about its centre to fit the
 new ratio; reset can enlarge it. Changing/clearing an assignment resets its crop only,
-retaining inherited processing and the slot's removal choice. Configured removed slots
-must be reset before reducing counts; no reindexing or image reassignment occurs.
+retaining inherited processing and explicit slot choices. Count reduction reviews configured
+removed slots for confirmation; untouched generated defaults alone need none. No retained-slot
+reindexing or image reassignment occurs.
 
 ## Geometry, previews and encoding
 
@@ -99,14 +101,15 @@ other frames/pages/resolutions are not exported by pixel processing. No animatio
 ## Review, publication and originals
 
 Core owns recipe resolution and slot-specific naming. Services freshly inspect originals
-and generate/verify each proposed encoding before review; collisions use the final suffix.
-Review includes format origin, recipe, actual dimensions, absolute destinations and keep/
+and resolve recipes/final suffixes without generating pixels during review.
+Review includes format origin, requested recipe, source properties, absolute destinations and keep/
 archive/discard actions. Archive/discard refers to the untouched managed original, not
 the derivative. Export available entries remains enabled; warnings do not require overrides.
 
-Generated outputs are hashed for identical comparison, then regenerated (or read from the
-bounded cache) into sibling temporary files, verified against the reviewed digest and source
-state, and safely published. Unchanged paths retain the previous copy2 route. Existing
+Processed existing content is identity unknown at review; authorize potential replacement
+or skip. After confirmation generate once, hash/compare actual bytes, skip identical, then
+publish that same verified payload through a sibling temporary. A differing existing file
+requires authorization; changed source/target states require review again. Unchanged paths retain the previous copy2 route. Existing
 containment/link/alias, duplicate-claim, explicit replacement, cancellation and partial-result
 safeguards remain. Outputs from a failed/cancelled entry do not authorize original removal.
 
@@ -144,7 +147,34 @@ has a separate eight-entry/32 MiB compressed cache and one reusable CPU session.
 operation rechecks dependencies/model instead of hiding unavailability behind a render cache.
 Full-resolution pixel buffers exist only during processing, not in project data or the grid.
 Cancellation is cooperative between phases/files/chunks: a running decoder, encoder, OS
-copy or ONNX kernel may finish before it is observed; closing the editor waits safely.
+copy or ONNX kernel may finish before it is observed. Closing the processing editor immediately
+commits/discards its draft and cancels that consumer, without joining application-owned jobs.
+Late delivery is ignored; any pending ONNX cancellation is explained in the host status bar.
 
 See [background-removal terms/setup](background-removal.md) and
 [actual verification](verification/processing.md). Processing remains pending owner inspection.
+
+## Explicit previews and compact workflow (DEC-040)
+
+Opening the editor prepares only Original/crop controls, never removal inference. Edits mark
+output Stale; press the accessible Refresh output preview icon to process. States explicitly
+identify Original, Current output, Stale output, Processing or Unavailable/failed output.
+A cached exact-recipe output can display immediately. Failed previews do not prevent saving
+settings. Settings start collapsed; compact model/refresh/reset/processing controls leave
+larger side-by-side previews. The complete cropped output fits its current pane on resize;
+there is no fixed 450x360 pixmap or clipped edge. Crop coordinates/application are unchanged.
+
+Application-owned preview jobs use one original-load worker and one output/preparation worker;
+one heavyweight removal inference runs at a time. Original decoding does not queue behind inference. Full-oriented-image removal caches ignore downstream crop/dimensions/encoding,
+so derivatives reuse the same result. Once begun, shared inference may finish/cache after one
+consumer cancels; that consumer cannot apply/export it, while another can reuse it. Model
+preparation verifies existing weights first and reports Already installed and ready without
+network; explicit repair/download is still disclosed and atomic (`force=True` for re-download
+through the service API). No initial assignment inference is implemented.
+
+Export review's selected Action can apply to all eligible scope entries; incompatible/blocked
+entries and duplicate writers stay visible for individual resolution. Selected guidance and
+full paths are wrapped, scrollable and copyable; partial is initially enabled. Execution
+reports Image X/Y across every reviewed image, with actual activities rather than invented
+inference percentages. Results separate primary image reports from archives/retention errors
+and keep Close/Open folder outside the full copyable report.

@@ -63,6 +63,8 @@ def effective_recipe(project, instance, image_type, index):
         ),
         None,
     )
+    if slot and slot.remove_background is not None:
+        settings["remove_background"] = slot.remove_background
     if slot and slot.background_model is not None:
         settings["background_model"] = slot.background_model
     return Recipe(
@@ -70,7 +72,6 @@ def effective_recipe(project, instance, image_type, index):
         origin,
         **settings,
         crop=slot.crop if slot else None,
-        remove_background=slot.remove_background if slot else False,
     )
 
 

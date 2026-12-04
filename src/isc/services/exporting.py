@@ -22,7 +22,7 @@ from isc.core.processing import effective_recipe
 from isc.services.imaging import image_issues, inspect_image
 from isc.services.managed import _check_node, _publish_exclusive, _verify_target
 from isc.services.persistence import ProjectDocument, path_reference, reference_path, save_project
-from isc.services.processing import RENDERS, needs_pixels
+from isc.services.processing import ENCODINGS, RENDERS, needs_pixels, will_process
 from isc.services.web_import import Cancelled, check_cancel
 
 
@@ -203,17 +203,34 @@ class ExportResult:
 
 
 def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, message: None):
-    """Inspect every assigned source freshly, then select scope while retaining cross-set claims."""
+    """Inspect scope only; resolve claims/recipes without generating any output pixels."""
     document = ProjectDocument(deepcopy(document.project), document.path)
     project = document.project
     resolutions, inspections, states, failures = {}, {}, {}, {}
     assets = {asset.id: asset for asset in project.assets}
-    for index, asset in enumerate(project.assets):
+    scoped_assets = {
+        a.asset_id
+        for instance in project.sets
+        if set_ids is None or instance.id in set_ids
+        for a in instance.assignments
+    }
+    selected_assets = [asset for asset in project.assets if asset.id in scoped_assets]
+    # Stored metadata supplies lightweight out-of-scope naming hints, never fresh inspection.
+    for asset in project.assets:
+        if asset.id not in scoped_assets and asset.known_metadata.format:
+            suffix = Path((asset.original_reference or asset.reference).path).suffix
+            hint = ExtensionResolution(asset.known_metadata.format, suffix or None)
+            resolutions[asset.id] = (
+                hint if hint.resolved() else ExtensionResolution(asset.known_metadata.format)
+            )
+    for index, asset in enumerate(selected_assets):
         check_cancel(cancel)
-        progress(int(index * 70 / max(1, len(project.assets))), f"Inspecting {asset.original_name}")
+        progress(
+            int(index * 70 / max(1, len(selected_assets))), f"Inspecting {asset.original_name}"
+        )
         try:
             source = reference_path(asset.original_reference or asset.reference, document.path)
-            result = inspect_image(source).inspection
+            result = inspect_image(source, preview_edge=0).inspection
             if result.status != "ready" or result.extension is None:
                 raise ValueError(result.message or "Source cannot be inspected")
             state = file_state(source)
@@ -230,8 +247,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             )
         except (OSError, ValueError) as error:
             failures[asset.id] = str(error)
-    # Resolve each slot independently: shared originals can have different encodings/crops.
-    rendered_slots, render_failures, output_inspections, render_warnings = {}, {}, {}, {}
+    recipes = {}
     for instance in project.sets:
         template = next(
             (
@@ -250,54 +266,24 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             image_type = next(
                 (t for t in template.image_types if t.id == assignment.image_type_id), None
             )
-            asset = assets.get(assignment.asset_id)
-            if not image_type or not asset or asset.id in failures:
+            inspection = inspections.get(assignment.asset_id)
+            scoped = set_ids is None or instance.id in set_ids
+            if not scoped:
+                asset = assets.get(assignment.asset_id)
+                inspection = asset.known_metadata if asset else None
+            if not image_type or inspection is None or inspection.format is None:
                 continue
             recipe = effective_recipe(project, instance, image_type, assignment.index)
-            try:
-                check_cancel(cancel)
-                if (
-                    asset.is_derivative
-                    and asset.original_reference is None
-                    and needs_pixels(recipe, inspections[asset.id].format)
-                ):
-                    raise ValueError(
-                        "Untouched original was discarded; "
-                        "assign an original before processing again"
-                    )
-                source = reference_path(asset.original_reference or asset.reference, document.path)
-                rendered = RENDERS.render(source, recipe, cancel, progress)
-                render_warnings[slot] = rendered.warnings
-                if rendered.processed:
-                    output_inspections[slot] = replace(
-                        inspections[asset.id],
-                        width=rendered.width,
-                        height=rendered.height,
-                        format=rendered.format,
-                        has_transparency=rendered.has_transparency,
-                    )
-                if file_state(source) != states[asset.id]:
-                    raise ValueError("Source changed during processing review")
-                resolutions[slot] = (
-                    ExtensionResolution(rendered.format)
-                    if rendered.processed
-                    else resolutions[asset.id]
+            processed = (
+                will_process(recipe, inspection.format, inspection.width, inspection.height)
+                if inspection.width and inspection.height
+                else needs_pixels(recipe, inspection.format)
+            )
+            recipes[slot] = (recipe, processed)
+            if processed:
+                resolutions[slot] = ExtensionResolution(
+                    inspection.format if recipe.format == "preserve" else ENCODINGS[recipe.format]
                 )
-                rendered_slots[slot] = (
-                    recipe,
-                    rendered.processed,
-                    hashlib.sha256(rendered.payload).hexdigest()
-                    if rendered.payload
-                    else states[asset.id].digest,
-                    f"{rendered.format} {rendered.width}×{rendered.height}; "
-                    f"{rendered.representative}; format from {recipe.format_origin}; "
-                    f"resize {recipe.resize}; remove background {recipe.remove_background} "
-                    f"({recipe.background_model})",
-                )
-            except Cancelled:
-                raise
-            except Exception as error:
-                render_failures[slot] = str(error)
     plan = build_plan(project, resolutions)
     root = reference_path(project.output.root, document.path)
     instances = {s.id: s for s in project.sets}
@@ -367,16 +353,13 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             item.blockers.append(failures[asset.id])
             continue
         item.source_state = states[asset.id]
-        if entry.slot in render_failures:
-            item.blockers.append(render_failures[entry.slot])
-            continue
-        if entry.slot in rendered_slots:
-            item.warnings.extend(render_warnings.get(entry.slot, ()))
-            item.recipe, item.processed, item.output_digest, item.output_description = (
-                rendered_slots[entry.slot]
+        item.recipe, item.processed = recipes.get(entry.slot, (item.recipe, False))
+        item.output_digest = None if item.processed else item.source_state.digest
+        if asset.is_derivative and asset.original_reference is None and item.processed:
+            item.blockers.append(
+                "Untouched original was discarded; assign an original before processing again"
             )
-        else:
-            item.output_digest = item.source_state.digest
+            continue
         if asset.is_derivative and asset.original_reference is None:
             item.warnings.append(
                 "Untouched original discarded; copying existing derivative without reprocessing"
@@ -389,7 +372,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         item.warnings.extend(
             i.message
             for i in image_issues(
-                output_inspections.get(entry.slot, inspections[asset.id]),
+                inspections[asset.id],
                 image_type.requirements,
                 Location(set_id=instance.id, image_type_id=image_type.id),
             )
@@ -427,14 +410,32 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
             item.destination_state = optional_state(item.destination)
             if item.destination_state:
                 item.existing = (
-                    "identical"
+                    "unknown"
+                    if item.processed
+                    else "identical"
                     if item.destination_state.digest == item.output_digest
                     else "different"
                 )
-            item.duplicate_claim = claims[entry.relative_destination.casefold()] > 1
+            unknown_claims = [
+                e
+                for e in plan.entries
+                if e.asset_id
+                and e.slot != entry.slot
+                and e.relative_destination is None
+                and e.destination_preview
+                and e.destination_preview.endswith(".{ext}")
+            ]
+            possible_claim = any(
+                e.destination_preview[:-6].casefold()
+                == entry.relative_destination.rsplit(".", 1)[0].casefold()
+                for e in unknown_claims
+            )
+            item.duplicate_claim = (
+                claims[entry.relative_destination.casefold()] > 1 or possible_claim
+            )
             if item.duplicate_claim:
                 item.warnings.append(
-                    "Multiple project slots claim this destination; "
+                    "Multiple project slots claim or may claim this destination; "
                     "explicitly select one writer or skip"
                 )
             if (
@@ -465,7 +466,18 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
     return ExportReview(document, root, items, optional_state(document.path))
 
 
-def publish_copy(review, item, destination, relative, expected, *, replace_existing, cancel=None):
+def publish_copy(
+    review,
+    item,
+    destination,
+    relative,
+    expected,
+    *,
+    replace_existing,
+    cancel=None,
+    generated=None,
+    progress=lambda value, message: None,
+):
     """Sibling temporary copy with source/target rechecks and exclusive new-file publication."""
     check_cancel(cancel)
     asset = next(a for a in review.document.project.assets if a.id == item.asset_id)
@@ -497,7 +509,7 @@ def publish_copy(review, item, destination, relative, expected, *, replace_exist
         raise ValueError("Exported source changed since review; review again")
     if current != expected:
         # Sharing a single verified archive across successful assignments is intentional.
-        if current and current.digest == wanted:
+        if not processed and current and current.digest == wanted:
             return "identical"
         raise ValueError("Destination changed since review; review again")
     if current and current.digest == wanted:
@@ -512,10 +524,10 @@ def publish_copy(review, item, destination, relative, expected, *, replace_exist
     os.close(descriptor)
     temporary = Path(temporary)
     try:
+        progress(-1, "Writing verified output")
         if processed:
-            generated = RENDERS.render(item.source, item.recipe, cancel)
-            if not generated.payload or hashlib.sha256(generated.payload).hexdigest() != wanted:
-                raise ValueError("Generated output changed since review; review again")
+            if generated is None or not generated.payload:
+                raise ValueError("Generated output is unavailable")
             with temporary.open("wb") as stream:
                 stream.write(generated.payload)
                 stream.flush()
@@ -659,7 +671,18 @@ def execute_export(
     successful = []
     for index, item in enumerate(review.items):
         decision = decisions.get(item.key, "review")
-        progress(int(index * 100 / max(1, len(review.items))), f"Exporting {item.key}")
+        label = (
+            f"Exporting image {index + 1}/{len(review.items)}\n{item.slot.image_type_id} / "
+            f"{item.destination.name if item.destination else item.key}"
+        )
+
+        def activity(value, message, index=index, label=label):
+            progress(
+                -1 if value < 0 else int(index * 100 / max(1, len(review.items))),
+                label + "\n" + message,
+            )
+
+        activity(-1, "Checking reviewed source and destination")
         if cancel is not None and cancel.is_set():
             outcome = ExportOutcome(
                 item.key, "cancelled", str(item.destination or ""), "Not written"
@@ -684,6 +707,27 @@ def execute_export(
             )
         else:
             try:
+                generated = None
+                if item.processed:
+                    if file_state(item.source) != item.source_state:
+                        raise ValueError("Source changed since review; review again")
+                    if optional_state(item.destination) != item.destination_state:
+                        raise ValueError("Destination changed since review; review again")
+                    generated = RENDERS.render(item.source, item.recipe, cancel, activity)
+                    check_cancel(cancel)
+                    item.processed = generated.processed
+                    item.output_digest = (
+                        hashlib.sha256(generated.payload).hexdigest()
+                        if generated.payload
+                        else item.source_state.digest
+                    )
+                    item.output_description = (
+                        f"{generated.format} {generated.width}x{generated.height}; "
+                        f"{generated.representative}; "
+                        f"resize {item.recipe.resize}; removal {item.recipe.remove_background} "
+                        f"({item.recipe.background_model})"
+                    )
+                    item.warnings.extend(generated.warnings)
                 status = publish_copy(
                     review,
                     item,
@@ -692,6 +736,8 @@ def execute_export(
                     item.destination_state,
                     replace_existing=decision == "replace",
                     cancel=cancel,
+                    generated=generated,
+                    progress=activity,
                 )
                 outcome = ExportOutcome(item.key, status, str(item.destination))
                 if item.archive is not None:
@@ -704,6 +750,9 @@ def execute_export(
                             item.archive_state,
                             replace_existing=False,
                             cancel=cancel,
+                            progress=lambda value, message, activity=activity: activity(
+                                value, "Original archive: " + message
+                            ),
                         )
                         result.outcomes.append(
                             ExportOutcome(
@@ -723,6 +772,10 @@ def execute_export(
                             f"{item.key}: archive incomplete; original retained: {error}"
                         )
                         result.outcomes.append(outcome)
+                        progress(
+                            int((index + 1) * 100 / max(1, len(review.items))),
+                            label + "\nArchive failed",
+                        )
                         continue
                 successful.append(item)
             except Cancelled as error:
@@ -730,6 +783,8 @@ def execute_export(
             except Exception as error:
                 outcome = ExportOutcome(item.key, "failed", str(item.destination), str(error))
         result.outcomes.append(outcome)
+        progress(int((index + 1) * 100 / max(1, len(review.items))), label + "\n" + outcome.status)
+    progress(-1, "Saving verified references / retaining originals")
     apply_retention(review, successful, result)
     progress(100, result.summary())
     return result

@@ -385,10 +385,10 @@ A set optionally stores `manual_values` as a list, for example:
 Each record addresses stable internal slot identity; it is independent of `assignments`.
 Value is string or integer so unfinished/wrong-type integer input can be preserved.
 On loading, omission means no saved values: defaults are never backfilled. Duplicate records for one
-slot, unknown/nonmanual types and inactive stored indices are integrity errors. Empty
-text may be removed by reducing a count; any nonempty text (including invalid text) or
-integer, and any image assignment, protects its slot from count reduction. Clear both
-explicitly before retry. Count increases preserve all data. Duplicate values alone are
+slot, unknown/nonmanual types and inactive stored indices are integrity errors. Untouched
+generated defaults can be removed from unassigned trailing slots without confirmation.
+Explicit identifier edits (including empty clears), image assignments and customised processing
+require reviewed confirmation before count reduction. Count increases preserve all data. Duplicate values alone are
 allowed: resulting case-insensitive destinations determine conflicts. Declaration order
 controls generation and preview ordering; editable identifiers never sort or reindex slots.
 
@@ -457,9 +457,10 @@ apply defaults. Their absence in saved data is authoritative even when the embed
 contains a default. Removed empty slots, if later recreated by increasing count, are newly
 created slots and receive the literal again. No inactive-slot retention is introduced.
 
-Existing values/images retain their stable identities and assignments. A nonempty default
-protects its slot against count reduction, including integer zero. Clear both the value and
-any assigned image before reducing. Automatic numbering remains unchanged. Duplicate literal
+Existing retained values/images keep their stable identities and assignments. Untouched
+literal defaults are marked `generated: true`; they do not alone require reduction confirmation.
+Every explicit identifier edit, even to the same value or empty, omits that marker and requires
+confirmation before removal, as do assigned images and customised processing. Automatic numbering remains unchanged. Duplicate literal
 defaults are allowed; destination collisions remain explicit and are never silently resolved
 by incrementing, renaming or appending counters. The synthetic optional Badge demonstrates
 `default = "01"`; the Wesnoth frame recipe intentionally omits defaults to require distinct
@@ -592,8 +593,32 @@ current shape validation, not version dispatch, determines acceptance.
 `overrides.image_types.<id>.processing.background_model` accept `inspyrenet-base` or `u2netp`.
 As with other processing fields, only active groups overlay supplied values; omission inherits.
 An optional `slot_processing[].background_model` overrides those defaults independently of
-`remove_background` (which remains false by default). Final omitted selection resolves to
+`remove_background` (whose final default remains false). Final omitted selection resolves to
 InSPyReNet Base ONNX, per owner amendment. Restoring slot inheritance omits its selection;
 restoring scope inheritance clears its group. Saving/loading does not require the selected
 backend when unused. No annotation change, migrations, aliases or alternate shapes.
 Full example and current pipeline/lifecycle: processing.md and background-removal.md.
+
+## Removal inheritance and edit provenance (DEC-040)
+
+All processing scopes additionally accept optional Boolean `remove_background`; active groups
+overlay supplied fields only. An optional slot Boolean overrides them: omitted=inherited,
+true=enabled, false=disabled. New slots omit it; saved explicit false stays false. Model choice
+is independent. Opening/editing unrelated controls never inserts a slot override. Example:
+
+```json
+{"output": {"processing": {"active": true, "remove_background": true}},
+ "sets": [{"overrides": {"processing": {"active": true, "remove_background": false}}}]}
+```
+
+This abbreviated fragment illustrates scope values, not a complete project fixture. The slot
+checkbox uses mixed state for inherit, checked for enabled, unchecked for disabled; the effective
+removal/model label explains the result. Scope controls also restore inheritance.
+
+`manual_values[].generated` is optional Boolean provenance: only true means untouched
+core-generated default. Omitted/false means explicit/author-entered; never infer from equality.
+`update_manual_value` stores an explicit clear as empty text (including a None clear request)
+so clearing remains an edit across save/reopen. Plain rendering/loading never marks edits.
+Confirmed count reduction removes only trailing assignments/value/processing records and leaves
+source files and retained slot identities intact. Removed/recreated indices are new slots.
+The current shape is replaced directly: no version dispatch, aliases or migration machinery.

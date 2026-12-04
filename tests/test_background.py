@@ -96,13 +96,17 @@ def test_session_switch_replacement_cache_alpha_and_cancellation(model_files, mo
 
     def cancelled_inference(*args):
         cancel.set()
-        return Image.new("L", image.size, 128)
+        return Image.new("L", args[2].size, 128)
 
     monkeypatch.setattr(background, "infer_mask", cancelled_inference)
-    before = len(backend.cache)
     with pytest.raises(Cancelled):
         backend.remove(Image.new("RGBA", (31, 31), "green"), cancel)
-    assert len(backend.cache) == before
+    # Completed shared inference remains reusable by another consumer.
+    cancel.clear()
+    monkeypatch.setattr(
+        background, "infer_mask", lambda *a: pytest.fail("repeated shared inference")
+    )
+    assert backend.remove(Image.new("RGBA", (31, 31), "green")).size == (31, 31)
 
 
 @pytest.mark.parametrize("model_id", MODELS)
@@ -120,22 +124,22 @@ def test_model_download_explicit_atomic_cancellable_checked(model_files, monkeyp
     cancel = Event()
     cancel.set()
     with pytest.raises(Cancelled):
-        background.download_model(cancel, model_id=model_id)
+        background.download_model(cancel, model_id=model_id, force=True)
     assert not calls
     cancel.clear()
-    background.download_model(model_id=model_id)
+    background.download_model(model_id=model_id, force=True)
     assert calls == [MODELS[model_id].url] and target.read_bytes() == payload
 
     def stop(value, message):
         cancel.set()
 
     with pytest.raises(Cancelled):
-        background.download_model(cancel, stop, model_id=model_id)
+        background.download_model(cancel, stop, model_id=model_id, force=True)
     assert target.read_bytes() == payload and not list(target.parent.glob(f".{model_id}-*"))
     cancel.clear()
     monkeypatch.setitem(MODELS, model_id, replace(MODELS[model_id], checksum="bad"))
     with pytest.raises(BackgroundUnavailable, match="checksum"):
-        background.download_model(model_id=model_id)
+        background.download_model(model_id=model_id, force=True)
     assert target.read_bytes() == payload
 
 
@@ -198,3 +202,83 @@ def test_failed_selected_session_never_falls_back_or_downloads(model_files, monk
     with pytest.raises(BackgroundUnavailable, match="InSPyReNet.*controlled session failure"):
         backend.remove(Image.new("RGBA", (7, 9)))
     assert models == ["inspyrenet-base"] and backend.session is None and not backend.cache
+
+
+def test_model_preparation_is_idempotent_without_network(model_files, monkeypatch):
+    monkeypatch.setattr(
+        background, "urlopen", lambda *a, **k: pytest.fail("installed model downloaded")
+    )
+    messages = []
+    for key, path in model_files.items():
+        assert background.download_model(
+            model_id=key, progress=lambda n, text: messages.append(text)
+        ) == str(path)
+    assert len(messages) == 2 and all("Already installed and ready" in text for text in messages)
+
+
+def test_cancelled_consumer_does_not_invalidate_shared_inflight_inference(model_files, monkeypatch):
+    from threading import Thread
+
+    monkeypatch.setattr(background, "dependencies", lambda key: None)
+    monkeypatch.setattr(background, "create_session", lambda *a: object())
+    entered = Event()
+    release = Event()
+    cancel = Event()
+    calls = []
+    outcomes = []
+
+    def mask(model, session, image):
+        calls.append(model.id)
+        entered.set()
+        release.wait(5)
+        return Image.new("L", image.size, 128)
+
+    monkeypatch.setattr(background, "infer_mask", mask)
+    remover = BackgroundRemover()
+    image = Image.new("RGBA", (23, 29), (30, 40, 50, 128))
+
+    def consume(event):
+        try:
+            outcomes.append(remover.remove(image, event))
+        except Cancelled:
+            outcomes.append("cancelled")
+
+    first = Thread(target=consume, args=(cancel,))
+    second = Thread(target=consume, args=(None,))
+    first.start()
+    assert entered.wait(2)
+    second.start()
+    cancel.set()
+    release.set()
+    first.join(3)
+    second.join(3)
+    assert not first.is_alive() and not second.is_alive()
+    assert calls == ["inspyrenet-base"] and "cancelled" in outcomes
+    result = next(o for o in outcomes if o != "cancelled")
+    assert result.getpixel((0, 0)) == (30, 40, 50, 64)
+
+
+def test_downstream_derivatives_reuse_full_image_inference(model_files, monkeypatch, tmp_path):
+    import isc.services.processing as processing
+    from isc.core.models import CropRect
+    from isc.core.processing import Recipe
+    from isc.services.processing import render_uncached
+
+    monkeypatch.setattr(background, "dependencies", lambda key: None)
+    monkeypatch.setattr(background, "create_session", lambda *a: object())
+    sizes = []
+
+    def mask(model, session, image):
+        sizes.append(image.size)
+        return Image.new("L", image.size, 128)
+
+    monkeypatch.setattr(background, "infer_mask", mask)
+    monkeypatch.setattr(processing, "REMOVER", BackgroundRemover())
+    source = tmp_path / "full.png"
+    Image.new("RGBA", (100, 80), (30, 40, 50, 128)).save(source)
+    original = source.read_bytes()
+    recipe = Recipe(remove_background=True, format="png", crop=CropRect(0.25, 0, 0.5, 1))
+    a = render_uncached(source, recipe)
+    b = render_uncached(source, replace(recipe, format="jpeg", resize="pad", width=50, height=60))
+    assert sizes == [(100, 80)] and a.format == "PNG" and b.format == "JPEG"
+    assert source.read_bytes() == original

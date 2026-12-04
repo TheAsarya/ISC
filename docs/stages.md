@@ -301,3 +301,22 @@ preview/export without removal dependencies passed. Separate final prepared-mode
 2 passed; real Windows CPU evaluation covered both models on the same five inputs including
 three owner-supplied photos. Source originals unchanged; no photos/cutouts/models bundled.
 Extension implemented / pending owner inspection; no Stage 4 completion or quality parity claim.
+
+## Focused GUI, processing and export refinements (DEC-040)
+
+One authorized pass within the existing execution-order amendment; no new numbered stage or
+Stage 4 completion. Crop persistence/application was verified by the owner and is preserved.
+Priority scope: review/execution separation, responsive explicit previews, bulk review/actions,
+copyable guidance/results and Image X/Y progress; shared inference/idempotent preparation;
+inherited removal, compact controls, direct + and provenance-based confirmed count reductions.
+Optional initial assignment inference is not implemented. Current evidence and material limits:
+[GUI/processing/export verification](verification/gui-processing-export.md). Keep owner inspection
+pending independently of implemented/check-passing status.
+
+DEC-040 delivery checks passed: **478 passed / 3 expected skips / 4 existing Qt warnings**;
+Ruff, all 11 example contracts/semantics/template parity/round trips, locked setup, builds and
+isolated installed-wheel preview/export without removal dependencies passed. Separate real
+prepared-model tests passed for both backends. Native Qt layout probes at Windows 100%/150%
+scaling fit all primary controls and populated whole-output previews/reports. Initial stalled/
+failed attempts and subsequent corrections are recorded in the verification report. The pass
+is implemented / pending owner inspection; no Stage 4 completion or extra numbered stage.

@@ -170,7 +170,8 @@ Manual text/integer definitions can optionally provide a literal `default`. Each
 created slot receives that same value, including after increasing Active slot counts;
 it is never incremented or reapplied on load/refresh. Existing/cleared values remain.
 In a new synthetic-template set, increase the optional Badge count to 1 to try default
-text `"01"`. Clear its identifier before reducing the count again. Repeated defaults can
+text `"01"`. Untouched generated defaults can be removed immediately; edited identifiers,
+images or customised processing require a detailed reduction confirmation. Repeated defaults can
 produce collisions, which remain explicit. Wesnoth intentionally omits defaults because
 its frames require distinct 1/2/3 values. See [contract](docs/configuration.md#manual-identifier-defaults-stage-3)
 and [verification](docs/verification/manual-defaults.md). Literal-default semantics remain unchanged in the reviewed export workflow.
@@ -210,7 +211,10 @@ skipped, omitted or cancelled assignments keep their working sources. Local orig
 are never removed. Saving failure retains managed originals and reports incomplete retention.
 Conversion, fit/crop/pad resizing and interactive per-slot cropping are now available in
 Processing… on each card or the settings areas. Original/output comparison stays in that
-compact editor. Untouched files still copy byte-for-byte; source renaming is not implemented.
+editor. Open Processing via the compact processing icon; settings start collapsed. The larger
+output pane fits the whole cropped result. Opening loads only Original/crop controls; edits
+mark output stale. Use **Refresh output preview** explicitly. OK/Cancel close immediately,
+without waiting for inference, and preview failure does not block saving settings. Untouched files still copy byte-for-byte; source renaming is not implemented.
 See [processing settings and limits](docs/processing.md), [optional local background removal](docs/background-removal.md)
 and the [refinement register](docs/refinements.md). New pixel processing remains pending owner inspection.
 
@@ -219,7 +223,9 @@ alongside Stage 6. Stage 4 remains whole/pending, and broader Stage 5 compatibil
 is not marked complete. See the [verification and inspection walkthrough](docs/verification/browser-export.md)
 for actual Windows browser payloads, filesystem guarantees and remaining limitations.
 
-Optional automatic background removal is off per slot by default. Ordinary conversion/resize
+Optional background removal defaults off overall and inherits project → set → type → slot.
+The slot checkbox's mixed state inherits; checked enables and unchecked disables. Model
+selection is independent. Newly assigned slots inherit unless explicitly overridden. Ordinary conversion/resize
 does not require its packages. Install explicitly with:
 
 ```text
@@ -231,3 +237,13 @@ never enables removal. The editor discloses the selected download (about 395 MB 
 InSPyReNet, 4.7 MB for U²-NetP) and application-level storage before
 offering Prepare model. Preview/export do not automatically download. Missing dependencies
 or model block only requested removal; disable it to continue. No image upload/cloud backend.
+
+The export review performs no output rendering. Existing processed-file identity stays
+unknown until execution: authorize potential replacement or skip. Execution generates once,
+compares actual bytes, skips identical and retains changed-file/atomic-publication safeguards.
+Use **Apply selected action to all eligible entries** for bulk Copy/Replace/Skip; blocked or
+duplicate writers remain visible for resolution. The resizable results report is fully
+copyable and separates Image X/Y outcomes from archives/retention. Type-heading **+** and
+Active slot counts share one count operation; retained slots are never renumbered or reassigned.
+Model preparation checks existing weights first and reports **Already installed and ready**
+without downloading. Current verification/status: [focused refinements](docs/verification/gui-processing-export.md).

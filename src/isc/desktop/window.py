@@ -52,7 +52,9 @@ from isc.core.operations import (
 from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
 from isc.core.slots import effective_count, generate_slots
+from isc.desktop.controls import icon_button
 from isc.desktop.export_dialog import ExportReviewDialog
+from isc.desktop.export_results import ExportResultsDialog
 from isc.desktop.preferences import DialogDirectories
 from isc.desktop.slots import SlotCard
 from isc.desktop.workers import BackgroundTask, InspectionTask
@@ -240,7 +242,7 @@ class MainWindow(QMainWindow):
             self.retention.addItem(label, value)
         self.retention.currentIndexChanged.connect(self._retention_changed)
         self.project_form.addRow("Web-original retention", self.retention)
-        processing_defaults = QPushButton("Output format and processing…")
+        processing_defaults = icon_button(self, "Output format and processing")
         processing_defaults.clicked.connect(lambda: self._edit_selected_processing("project"))
         self.project_form.addRow(processing_defaults)
         settings_row = QHBoxLayout()
@@ -723,8 +725,27 @@ class MainWindow(QMainWindow):
 
     def _render_set(self):
         self._building = True
+
+        def retire(item):
+            if item is None:
+                return
+            widget = item.widget()
+            if widget is not None:
+                # Defer native destruction when rebuilding from queued service completion.
+                for child in [widget, *widget.findChildren(QWidget)]:
+                    child.blockSignals(True)
+                widget.hide()
+                widget.deleteLater()
+            elif item.layout() is not None:
+                nested = item.layout()
+                while nested.count():
+                    retire(nested.takeAt(0))
+                nested.deleteLater()
+
         while self.set_form.rowCount():
-            self.set_form.removeRow(0)
+            row = self.set_form.takeRow(0)
+            retire(row.labelItem)
+            retire(row.fieldItem)
         self.field_controls.clear()
         self.field_feedback.clear()
         self.count_controls.clear()
@@ -833,7 +854,7 @@ class MainWindow(QMainWindow):
                 lambda _: self._set_retention_changed(retention.currentData())
             )
             self.set_form.addRow("Web-original retention", retention)
-            set_processing = QPushButton("Output format and processing…")
+            set_processing = icon_button(self, "Output format and processing")
             set_processing.clicked.connect(lambda: self._edit_selected_processing("set"))
             self.set_form.addRow(set_processing)
             self.set_form.addRow("Set output folder", folder)
@@ -862,85 +883,113 @@ class MainWindow(QMainWindow):
         if instance and template:
             try:
                 slots = generate_slots(instance, template)
-                types = {t.id: t for t in template.image_types}
                 row, column = 0, 0
-                previous_type = None
-                for slot in slots:
-                    image_type = types[slot.image_type_id]
-                    if image_type.id != previous_type:
-                        if (
-                            previous_type is not None
-                            and types[previous_type].description
-                            and column
-                        ):
-                            row, column = row + 1, 0
-                        if image_type.description:
-                            if column:
-                                row, column = row + 1, 0
-                            self.grid.addWidget(self._type_information(image_type), row, 0, 1, 3)
-                            row += 1
-                        previous_type = image_type.id
-                    minimum = image_type.cardinality.minimum
-                    context = (
-                        f"Required type · at least {minimum} assigned"
-                        if minimum
-                        else "Optional image type"
-                    )
-                    descriptions = [
-                        f"{definition.label}\n{definition.description}"
-                        for definition in template.fields
-                        if definition.description
-                    ]
-                    if (
-                        image_type.type_variable is not None
-                        and image_type.type_variable.description
-                    ):
-                        variable = image_type.type_variable
-                        descriptions.append(f"{variable.label}\n{variable.description}")
-                    card = SlotCard(
-                        slot,
-                        image_type.label,
-                        context,
-                        description="\n\n".join(descriptions),
-                    )
-                    if image_type.type_variable is not None:
-                        definition = image_type.type_variable
-                        value = next(
-                            (
-                                v.value
-                                for v in instance.manual_values or ()
-                                if (v.image_type_id, v.index) == (slot.image_type_id, slot.index)
-                            ),
-                            "",
-                        )
-                        card.manual_control = QLineEdit(str(value))
-                        card.manual_control.setObjectName(
-                            f"manual-{slot.image_type_id}-{slot.index}"
-                        )
-                        card.manual_control.setAccessibleName(
-                            f"{image_type.label} slot {slot.index}: {definition.label}"
-                        )
-                        card.layout().insertWidget(2, QLabel(definition.label))
-                        card.layout().insertWidget(3, card.manual_control)
-                        card.manual_control.textChanged.connect(
-                            lambda text, identity=slot, kind=definition.kind: self._manual_changed(
-                                identity, kind, text
-                            )
-                        )
-                    card.browse_requested.connect(self._browse_slot)
-                    card.clear_requested.connect(self._clear_slot)
-                    card.file_dropped.connect(self._assign_path)
-                    card.web_dropped.connect(self._import_web)
-                    card.processing_requested.connect(self._edit_processing)
-                    card.drop_rejected.connect(self._message)
-                    self.grid.addWidget(card, row, column)
-                    column += 1
-                    if column == 3:
+                for image_type in template.image_types:
+                    if column:
                         row, column = row + 1, 0
-                    self.slot_cards[slot] = card
+                    heading = QWidget()
+                    heading_layout = QHBoxLayout(heading)
+                    heading_layout.setContentsMargins(0, 0, 0, 0)
+                    heading_layout.addWidget(QLabel(image_type.label))
+                    add = icon_button(
+                        self,
+                        f"Add slot: {image_type.label}",
+                        QStyle.StandardPixmap.SP_FileDialogNewFolder,
+                    )
+                    add.setText("+")
+                    add.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+                    add.setObjectName(f"add-slot-{image_type.id}")
+                    add.setEnabled(
+                        effective_count(instance, image_type) < image_type.cardinality.maximum
+                    )
+                    add.clicked.connect(lambda _, t=image_type.id: self._add_slot(t))
+                    heading_layout.addWidget(add)
+                    defaults = icon_button(self, f"Processing: {image_type.label}")
+                    defaults.clicked.connect(
+                        lambda _, t=image_type.id: self._edit_type_processing(t)
+                    )
+                    heading_layout.addWidget(defaults)
+                    heading_layout.addStretch()
+                    self.grid.addWidget(heading, row, 0, 1, 3)
+                    row += 1
+                    if image_type.description:
+                        self.grid.addWidget(self._type_information(image_type), row, 0, 1, 3)
+                        row += 1
+                    for slot in (s for s in slots if s.image_type_id == image_type.id):
+                        minimum = image_type.cardinality.minimum
+                        context = (
+                            f"Required type · at least {minimum} assigned"
+                            if minimum
+                            else "Optional image type"
+                        )
+                        descriptions = [
+                            f"{definition.label}\n{definition.description}"
+                            for definition in template.fields
+                            if definition.description
+                        ]
+                        if (
+                            image_type.type_variable is not None
+                            and image_type.type_variable.description
+                        ):
+                            variable = image_type.type_variable
+                            descriptions.append(f"{variable.label}\n{variable.description}")
+                        card = SlotCard(
+                            slot,
+                            image_type.label,
+                            context,
+                            description="\n\n".join(descriptions),
+                        )
+                        if image_type.type_variable is not None:
+                            definition = image_type.type_variable
+                            value = next(
+                                (
+                                    v.value
+                                    for v in instance.manual_values or ()
+                                    if (v.image_type_id, v.index)
+                                    == (slot.image_type_id, slot.index)
+                                ),
+                                "",
+                            )
+                            card.manual_control = QLineEdit(str(value))
+                            card.manual_control.setObjectName(
+                                f"manual-{slot.image_type_id}-{slot.index}"
+                            )
+                            card.manual_control.setAccessibleName(
+                                f"{image_type.label} slot {slot.index}: {definition.label}"
+                            )
+                            card.layout().insertWidget(2, QLabel(definition.label))
+                            card.layout().insertWidget(3, card.manual_control)
+                            card.manual_control.textChanged.connect(
+                                lambda text, identity=slot, kind=definition.kind: (
+                                    self._manual_changed(identity, kind, text)
+                                )
+                            )
+                        card.browse_requested.connect(self._browse_slot)
+                        card.clear_requested.connect(self._clear_slot)
+                        card.file_dropped.connect(self._assign_path)
+                        card.web_dropped.connect(self._import_web)
+                        card.processing_requested.connect(self._edit_processing)
+                        card.drop_rejected.connect(self._message)
+                        self.grid.addWidget(card, row, column)
+                        column += 1
+                        if column == 3:
+                            row, column = row + 1, 0
+                        self.slot_cards[slot] = card
             except ValueError as error:
                 self.grid.addWidget(QLabel(str(error)), 0, 0)
         self.update_feedback()
+
+    def _add_slot(self, image_type_id):
+        instance, template = self._selected()
+        image_type = next(t for t in template.image_types if t.id == image_type_id)
+        self._count_changed(image_type_id, effective_count(instance, image_type) + 1)
+
+    def _edit_type_processing(self, image_type_id):
+        instance, template = self._selected()
+        image_type = next(t for t in template.image_types if t.id == image_type_id)
+        self._edit_processing(
+            SlotId(instance.id, image_type_id, image_type.cardinality.index_origin)
+        )
 
     def _type_information(self, image_type):
         """One shared description per declared image type, not one long copy per slot."""
@@ -1006,6 +1055,54 @@ class MainWindow(QMainWindow):
         if self._building:
             return
         result = change_count(self.document.project, self.selected_set_id, image_type_id, value)
+        if not result.accepted and any(i.code == "occupied_count_reduction" for i in result.issues):
+            instance, _ = self._selected()
+            snapshot = deepcopy(instance)
+            details = "\n".join(
+                f"{slot.image_type_id}/{slot.index}: "
+                + "; ".join(
+                    [
+                        f"image={a.asset_id}"
+                        for a in instance.assignments
+                        if (a.image_type_id, a.index) == (slot.image_type_id, slot.index)
+                    ]
+                    + [
+                        f"identifier={v.value!r}"
+                        for v in instance.manual_values or ()
+                        if (v.image_type_id, v.index) == (slot.image_type_id, slot.index)
+                    ]
+                    + [
+                        f"processing={v}"
+                        for v in instance.slot_processing or ()
+                        if (v.image_type_id, v.index) == (slot.image_type_id, slot.index)
+                    ]
+                )
+                for slot in result.affected_slots
+            )
+            if (
+                QMessageBox.question(
+                    self,
+                    "Remove edited slots?",
+                    "Discard these trailing-slot edits and assignments? "
+                    "Source files remain untouched.\n" + details,
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                == QMessageBox.StandardButton.Yes
+            ):
+                current, _ = self._selected()
+                if current == snapshot:
+                    result = change_count(
+                        self.document.project,
+                        self.selected_set_id,
+                        image_type_id,
+                        value,
+                        confirm=True,
+                    )
+                else:
+                    self._message(
+                        "Slot data changed during confirmation; review count reduction again"
+                    )
         if not result.accepted:
             affected = ", ".join(f"{s.image_type_id}/{s.index}" for s in result.affected_slots)
             self._message(
@@ -1019,6 +1116,11 @@ class MainWindow(QMainWindow):
             control.setValue(effective_count(instance, image_type))
             control.blockSignals(False)
             return
+        control = self.count_controls.get(image_type_id)
+        if control:
+            control.blockSignals(True)
+            control.setValue(value)
+            control.blockSignals(False)
         self._changed()
         self._render_slots()
 
@@ -1128,8 +1230,14 @@ class MainWindow(QMainWindow):
         dialog.setAutoClose(False)
         dialog.setAutoReset(False)
         dialog.canceled.connect(task.cancel.set)
-        task.signals.progress.connect(dialog.setValue)
-        task.signals.progress.connect(lambda _, message: dialog.setLabelText(message))
+
+        def show_progress(value, message):
+            dialog.setRange(0, 0 if value < 0 else 100)
+            if value >= 0:
+                dialog.setValue(value)
+            dialog.setLabelText(message)
+
+        task.signals.progress.connect(show_progress)
         self._background_jobs[token] = (task, dialog)
 
         def completed(value, error):
@@ -1248,15 +1356,6 @@ class MainWindow(QMainWindow):
                     return
                 self.set_document(result.document)
                 self._export_result = result
-                report = (
-                    result.summary()
-                    + "\n"
-                    + "\n".join(
-                        f"{o.key}: {o.status} — {o.destination} {o.message}"
-                        for o in result.outcomes
-                    )
-                )
-                report += "\n" + "\n".join(result.retention_errors)
                 from isc.desktop.folders import open_existing_folder
 
                 self._last_export_root = review.root
@@ -1266,7 +1365,7 @@ class MainWindow(QMainWindow):
                     self.open_export_folder.clicked.connect(
                         lambda: open_existing_folder(self._last_export_root)
                     )
-                self._message(report)
+                ExportResultsDialog(review, result, self).exec()
 
             decisions, partial = dialog.decisions(), dialog.partial.isChecked()
             self._run_service(

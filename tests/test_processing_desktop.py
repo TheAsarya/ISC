@@ -110,7 +110,7 @@ def test_processing_controls_crop_persistence_and_template_inheritance(applicati
     dialog.show()
     try:
         wait_until(lambda: dialog.progress.value() == 100)
-        assert not dialog.remove_background.isChecked()
+        assert not dialog.recipe().remove_background
         assert not dialog.project.output.output_format.active
         dialog.format.setCurrentText("png")
         dialog.resize_mode.setCurrentText("pad")
@@ -157,7 +157,6 @@ def test_stale_preview_and_source_changes_never_replace_current_output(
         old_serial = dialog.serial
         dialog.remove_background.setChecked(True)
         assert dialog.serial > old_serial
-        dialog.timer.stop()
         dialog.output_info.setText("new selection")
         release.set()
         wait_until(lambda: all(task.finished for task in dialog.tasks))
@@ -182,7 +181,6 @@ def test_missing_source_preserves_editable_processing_and_omitted_backend(applic
         wait_until(lambda: any(t.finished for t in dialog.tasks))
         application.processEvents()
         dialog.remove_background.setChecked(True)
-        dialog.timer.stop()
         dialog._accept()
         saved = save_project(dialog.project, doc.path)
         restored = load_project(saved.path).project
@@ -259,20 +257,19 @@ def test_model_controls_inherit_persist_and_invalidate_without_enabling(applicat
     try:
         wait_until(lambda: dialog.progress.value() == 100)
         assert dialog.recipe().background_model == "inspyrenet-base"
-        assert not dialog.remove_background.isChecked()
+        assert not dialog.recipe().remove_background
         original_assignments = dialog.instance.assignments[:]
         serial = dialog.serial
         dialog.background_model.setCurrentText("u2netp")
         assert dialog.serial > serial and dialog.recipe().background_model == "u2netp"
         assert "u2netp" in dialog.effective.text()
-        assert not dialog.remove_background.isChecked()
+        assert not dialog.recipe().remove_background
         dialog.slot_model.setCurrentText("inspyrenet-base")
         assert dialog.recipe().background_model == "inspyrenet-base"
         dialog.background_model.setCurrentText("u2netp")
         assert dialog.recipe().background_model == "inspyrenet-base"
         dialog.slot_model.setCurrentText("inherit")
         assert dialog.recipe().background_model == "u2netp"
-        dialog.timer.stop()
         saved = save_project(dialog.project, doc.path)
         restored = load_project(saved.path).project
         assert project_data(restored) == project_data(dialog.project)
@@ -292,6 +289,10 @@ def test_prepare_discloses_effective_selected_model_and_decline_never_downloads(
 
     import isc.desktop.processing_dialog as desktop
 
+    def not_installed(*args):
+        raise desktop.BackgroundUnavailable("Controlled missing model")
+
+    monkeypatch.setattr(desktop, "verified_model", not_installed)
     doc, _ = document
     dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
     seen = []
@@ -307,11 +308,13 @@ def test_prepare_discloses_effective_selected_model_and_decline_never_downloads(
     try:
         assert "inspyrenet-base" in dialog.effective.text()
         dialog._prepare_model()
+        wait_until(lambda: len(seen) == 1)
         assert "InSPyReNet Base ONNX" in seen[-1] and "395.4 MB" in seen[-1]
         assert "inspyrenet_base.onnx" in seen[-1] and "outside projects" in seen[-1]
         dialog.slot_model.setCurrentText("u2netp")
         dialog._prepare_model()
+        wait_until(lambda: len(seen) == 2)
         assert "U2-NetP" in seen[-1] and "4.6 MB" in seen[-1] and "u2netp.onnx" in seen[-1]
-        assert not dialog.remove_background.isChecked()
+        assert not dialog.recipe().remove_background
     finally:
         dialog.reject()

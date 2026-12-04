@@ -31,7 +31,9 @@ class SlotCard(QFrame):
         heading_row = QHBoxLayout()
         heading_row.addWidget(self.heading, 1)
         self.processing_button = QToolButton()
-        self.processing_button.setText("Processing…")
+        self.processing_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView)
+        )
         self.processing_button.setToolTip(
             "Output format, resize, crop and optional background removal"
         )

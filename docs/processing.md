@@ -196,3 +196,41 @@ zero-slot types usable. The removed type-heading processing control duplicated e
 default scope. View → Selected image type processing retains direct type-scope access alongside
 existing project/set/card controls and the processing dialog's scope selector. Operational
 behavior, explicit preview refresh and all processing/export safeguards are unchanged.
+
+
+## Dropdown guidance and safe scrolling (DEC-042)
+
+Expand Processing settings, then **Processing help** for selectable/copyable explanations and
+full current dropdown values. Every dropdown has its own visible label and accessible name.
+Closed controls stay compact; popups show complete options with scrolling when necessary.
+Wheel scrolling over a closed control scrolls settings, even if focused. Open the popup to
+scroll its options, or deliberately use mouse/keyboard selection.
+
+Scope chooses the defaults/override layer being edited, not a different slot. Help identifies
+whether that layer has explicit processing overrides; the resize label marks inheritance or
+a scope override, and help names its stored value separately from the effective mode.
+Resolution uses built-in processing
+values, then project → set → image type in set; slot removal/model/crop are applied afterward.
+Format starts at the template choice (otherwise preserve); explicit project/set/type formats
+override it. Inherit uses that fallback. Controls may show effective values when inherited;
+editing writes the existing scope-wide explicit processing record. Restore inheritance removes
+that scope's format and processing overrides. Selecting a model does not enable removal.
+
+Resize explanations reflect the existing engine, without changing its semantics:
+
+- **None**: no resizing; a selected crop, removal or encoding can still apply.
+- **Fit**: preserve aspect ratio within target dimensions, with no added canvas.
+- **Crop**: resize/crop the selected crop to target aspect; rounding can affect exact ratio.
+- **Pad**: fit and center on an exact target-size canvas with the configured background.
+
+With upscaling disabled, Fit and Crop can remain smaller than requested; Pad still creates
+the entire canvas, while its placed image is not enlarged. Example: a 100 × 200 image targeting
+300 × 300 with no manual crop becomes 100 × 200 (Fit), 100 × 100 (Crop), or 300 × 300 (Pad).
+Allowing upscaling gives 150 × 300 (Fit), 300 × 300 (Crop), and a 300 × 300 canvas containing
+150 × 300 (Pad). None remains 100 × 200. Targets may inherit template recommendations;
+unset targets alone do not request resizing. JPEG/BMP flatten onto the configured background.
+
+Compact workspace cards now include **+** beside image actions for their own type. It uses
+Grouped's existing count operation, disables at the maximum and preserves all existing slot
+data. Toolbar + still covers types with no active card. The refinement remains pending owner
+review and does not complete Stage 4.

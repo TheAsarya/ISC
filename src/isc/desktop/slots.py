@@ -14,6 +14,7 @@ class SlotCard(QFrame):
     file_dropped = Signal(object, object)
     web_dropped = Signal(object, object)
     processing_requested = Signal(object)
+    add_requested = Signal(object)
     drop_rejected = Signal(str)
 
     def __init__(self, slot: SlotId, label: str, context: str, parent=None, *, description=None):
@@ -71,6 +72,14 @@ class SlotCard(QFrame):
             self.description_button.setAccessibleName(f"Show description: {label} {slot.index}")
             heading_row.addWidget(self.description_button)
         heading_row.addWidget(self.processing_button)
+        self.add_button = QToolButton()
+        self.add_button.setText("+")
+        self.add_button.setFixedSize(28, 28)
+        self.add_button.setAccessibleName(f"Add another {label} slot")
+        self.add_button.setToolTip(f"Add another {label} slot")
+        self.add_button.clicked.connect(lambda: self.add_requested.emit(self.slot))
+        self.add_button.hide()
+        heading_row.addWidget(self.add_button)
         layout.addLayout(heading_row)
         self.context = QLabel(context)
         self.context.setWordWrap(True)

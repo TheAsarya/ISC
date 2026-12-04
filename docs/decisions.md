@@ -370,3 +370,19 @@ available width/natural minimum hints. Resize/collapse only update Qt display tr
 crop geometry, recipes, source assignments and worker/cache/export behavior. No schemas, data
 migration, compatibility aliases or new layout framework. This limited layout delivery is not
 full Stage 4 implementation and stays pending owner review after checks.
+
+
+**DEC-042 — selected control refinements, 2026-12-04:** Extend DEC-041 with visible/buddy/
+accessible labels on all processing dropdowns and one optional selectable/copyable Processing
+help box in existing settings scrolling. Show complete selected strings, inherited/explicit
+scope state and accurate engine behavior, especially no-upscale Fit/Crop versus exact Pad
+canvas. Bound closed combos independently of long options; screen-bound full-text popups.
+One desktop combo subclass forwards closed-wheel input to settings scrolling, regardless of
+focus, while explicit popup, mouse and keyboard interaction remain Qt-native. No processing
+semantics or persisted contract changes.
+
+Add a Compact card + next to its actions, targeting that card's type through the existing
+Grouped count operation; disable at maximum and retain type/index order/data. DEC-041's shared
+Type/info/+ toolbar remains, including zero-slot access; per-card addition supplements it.
+Grouped is unchanged. No new framework, schema, aliases, migration or Stage 4 completion.
+Verification is separate from pending owner review: verification/processing-controls.md.

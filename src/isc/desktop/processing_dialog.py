@@ -9,7 +9,6 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -40,6 +39,7 @@ from isc.core.processing import (
     set_slot_processing,
     slot_processing,
 )
+from isc.desktop.controls import ProcessingComboBox
 from isc.desktop.crop import CropCanvas
 from isc.services.background import (
     BackgroundUnavailable,
@@ -222,20 +222,20 @@ class ProcessingDialog(QDialog):
         settings_bar.addWidget(self.settings_toggle)
         settings_bar.addWidget(self.effective, 1)
         layout.addLayout(settings_bar)
-        self.scope = QComboBox()
+        self.scope = ProcessingComboBox()
         self.scope.addItems(["project", "set", "image type in set"])
         self.scope.setCurrentText(scope)
         form.addRow("Defaults / override scope", self.scope)
-        self.format = QComboBox()
+        self.format = ProcessingComboBox()
         self.format.addItems(["inherit", *FORMATS])
         form.addRow("Output format", self.format)
-        self.resize_mode = QComboBox()
+        self.resize_mode = ProcessingComboBox()
         self.resize_mode.addItems(RESIZES)
-        form.addRow("Resize", self.resize_mode)
-        self.background_model = QComboBox()
+        form.addRow("Resize mode", self.resize_mode)
+        self.background_model = ProcessingComboBox()
         self.background_model.addItems(["inherit", *BACKGROUND_MODELS])
         form.addRow("Background model (scope)", self.background_model)
-        self.scope_removal = QComboBox()
+        self.scope_removal = ProcessingComboBox()
         self.scope_removal.addItems(["inherit", "enabled", "disabled"])
         form.addRow("Background removal (scope)", self.scope_removal)
         dimensions = QWidget()
@@ -280,7 +280,7 @@ class ProcessingDialog(QDialog):
             "See effective removal/model above."
         )
         form.addRow(self.remove_background)
-        self.slot_model = QComboBox()
+        self.slot_model = ProcessingComboBox()
         self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
         form.addRow("Background model for this slot", self.slot_model)
         prepare = QPushButton("⇩")
@@ -289,14 +289,21 @@ class ProcessingDialog(QDialog):
         prepare.setMaximumWidth(32)
         prepare.clicked.connect(self._prepare_model)
         form.addRow("Model installation", prepare)
-        self.settings_help = QLabel(
-            "With upscaling off, crop/fit may remain smaller; padding retains the target canvas.\n"
-            "Representative-only processing exports the first displayed frame/page or largest ICO, "
-            "not a complete animation or document.\n"
-            "Slot removal: mixed state inherits, checked enables, unchecked disables. "
-            "Selecting a model never enables removal."
-        )
+        self.help_toggle = QToolButton()
+        self.help_toggle.setText("Processing help")
+        self.help_toggle.setAccessibleName("Show processing options and inheritance help")
+        self.help_toggle.setCheckable(True)
+        self.help_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.help_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        form.addRow(self.help_toggle)
+        self.settings_help = QLabel()
+        self.settings_help.hide()
+        self.help_toggle.toggled.connect(self._toggle_help)
         form.addRow(self.settings_help)
+        for combo in settings.findChildren(ProcessingComboBox):
+            label = form.labelForField(combo)
+            label.setBuddy(combo)
+            combo.setAccessibleName(label.text())
         # Wrap informational labels and bound field hints, never the outer dialog width.
         for label in settings.findChildren(QLabel):
             label.setWordWrap(True)
@@ -307,12 +314,6 @@ class ProcessingDialog(QDialog):
             )
             label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             label.setMinimumWidth(0)
-        for combo in settings.findChildren(QComboBox):
-            combo.setSizeAdjustPolicy(
-                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-            )
-            combo.setMinimumContentsLength(10)
-            combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.settings_scroll)
         self.preview_split = QSplitter()
         self.preview_split.setChildrenCollapsible(False)
@@ -467,6 +468,68 @@ class ProcessingDialog(QDialog):
             return self.instance.overrides.get("image_types", {}).get(self.image_type.id, {})
         return None
 
+    def _toggle_help(self, checked):
+        self.settings_help.setVisible(checked)
+        self.help_toggle.setArrowType(
+            Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
+        )
+
+    def _update_help(self):
+        layer = self._layer()
+        prefs = (
+            asdict(self.project.output.processing) if layer is None else layer.get("processing", {})
+        )
+        state = (
+            "explicit processing overrides"
+            if prefs.get("active")
+            else "inherited processing values"
+        )
+        own_resize = prefs.get("resize") if prefs.get("active") else None
+        resize_state = "scope override" if own_resize is not None else "inherited"
+        label = self.settings_content.layout().labelForField(self.resize_mode)
+        label.setText(f"Resize mode ({resize_state})")
+        self.resize_mode.setAccessibleName(label.text())
+        selections = "; ".join(
+            f"{combo.accessibleName()}: {combo.currentText()}"
+            for combo in self.settings_content.findChildren(ProcessingComboBox)
+        )
+        self.settings_help.setText(
+            f"Current selections — {selections}.\n"
+            f"Selected scope uses {state}. Resize at this scope: "
+            f"{('explicit ' + own_resize) if own_resize is not None else 'inherit'}. "
+            "The resize control shows the selected slot's effective mode, which can include "
+            "more specific overrides. Scope chooses which defaults you edit; "
+            "it does not change the selected slot. Resolution is application defaults → project → "
+            "set → image type in set → slot removal/model/crop. Controls show effective values "
+            "where no override exists; editing a scope writes explicit processing settings there. "
+            "Restore inheritance clears that scope's format and processing overrides.\n"
+            "Output format: inherit uses the parent scope (project falls back to the "
+            "template format, then preserve). "
+            "Preserve keeps the input format; selecting PNG/JPEG/WebP/BMP requests real encoding "
+            "when processing is needed. JPEG/BMP flatten transparency onto the "
+            "configured background.\n"
+            "Resize mode: None does no resizing; removal, selected crop and encoding may "
+            "still apply. "
+            "Fit preserves aspect ratio within the target dimensions. Crop fits/crops to "
+            "the target "
+            "aspect ratio after the selected crop. With upscaling off, Fit and Crop can remain "
+            "smaller than the requested dimensions. Pad fits within an exact target-size "
+            "canvas and "
+            "fills unused space with the configured background; without upscaling the placed image "
+            "is not enlarged. Targets may come from template recommendations; unset targets do not "
+            "cause implicit resizing.\n"
+            "Background removal at scope: inherit follows the parent; enabled/disabled "
+            "are explicit. "
+            "Slot removal: mixed inherits, checked enables, unchecked disables. Background models: "
+            "inherit follows the parent; inspyrenet-base selects InSPyReNet Base ONNX (default); "
+            "u2netp selects the smaller U²-NetP. Model selection alone never enables removal. "
+            "Models require optional local dependencies and separately prepared weights; no silent "
+            "unprocessed substitute is exported. A slot model overrides the scope model.\n"
+            "Representative-only processing exports the first displayed frame/page or largest ICO, "
+            "not a complete animation or document. Refresh output explicitly after "
+            "changing settings."
+        )
+
     def _load_controls(self, *args):
         previous = self.building
         self.building = True
@@ -527,6 +590,7 @@ class ProcessingDialog(QDialog):
             f"target {recipe.width or 'unset'} × {recipe.height or 'unset'}; "
             f"removal: {recipe.remove_background}; model: {recipe.background_model}"
         )
+        self._update_help()
         self.building = previous
 
     def _settings_changed(self, *args):
@@ -579,6 +643,7 @@ class ProcessingDialog(QDialog):
             f"Effective format: {recipe.format} - from {recipe.format_origin}; "
             f"removal: {recipe.remove_background}; model: {recipe.background_model}"
         )
+        self._update_help()
         # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _inherit(self):
@@ -594,6 +659,7 @@ class ProcessingDialog(QDialog):
             layer.pop("output_format", None)
             layer.pop("processing", None)
         self._load_controls()
+        self._update_help()
         # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _crop_changed(self, rect):
@@ -628,6 +694,7 @@ class ProcessingDialog(QDialog):
             f"Effective format: {self.recipe().format}; "
             f"removal: {self.recipe().remove_background}; model: {self.recipe().background_model}"
         )
+        self._update_help()
         # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _cancel(self, cancel_original=False):

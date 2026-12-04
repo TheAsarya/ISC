@@ -447,3 +447,22 @@ vertical arrangement. Settings height is bounded relative to available dialog he
 painting and output pixmap fitting recompute display transforms only; no worker/cache/core
 logic changes and no normalized crop mutation. This uses existing Qt layouts, not a new layout
 framework. Detailed geometry/non-regression evidence is in verification/gui-layout.md.
+
+
+## Processing control presentation (DEC-042)
+
+All six ProcessingDialog dropdowns use desktop.controls.ProcessingComboBox. It bounds closed
+width independently of option text and expands the popup within screen bounds with scrolling
+and unelided text. Visible form labels are buddies and accessible names; the complete selected
+values also appear in selectable/copyable Processing help, opened inside existing settings
+scrolling. Help is read-only presentation, including inherited versus explicit scope state;
+its toggle never mutates the draft or requests pixels. The selected scope controls where edits
+are stored, while the effective recipe remains for the selected slot.
+
+A closed combo forwards a cloned wheel event to the containing scroll area's viewport instead
+of QComboBox's selection handler, including when focused. An explicitly open popup retains Qt's
+normal selection/scrolling. Mouse and keyboard behavior is unchanged. No global input filter.
+Compact SlotCard emits its stable SlotId through add_requested; MainWindow routes its type to
+_add_slot / _count_changed, exactly as Grouped. Reflow only sets visibility; current count/max
+controls enablement. Count addition retains existing safeguards and normal card rebuilding;
+layout/help/wheel changes do not inspect, infer or render. No core/services/schema changes.

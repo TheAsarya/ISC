@@ -337,3 +337,19 @@ focused layout cases, Ruff and all 11 example validations. Native Windows Qt pro
 collapse, unchanged crops/buffers and usable primary controls. Offline builds passed. Scope
 remains layout-only, implemented / pending owner review; schemas/project data and all broader
 stage statuses remain unchanged. Exact evidence/limitations are in the linked layout record.
+
+
+## Focused processing-control supplement (DEC-042)
+
+Visible accessible processing labels, optional copyable inheritance/option guidance, compact
+closed dropdown widths with full popups, safe closed-wheel scrolling and Compact-card + are
+a targeted supplement to DEC-041. Existing engine/crops/export policy and saved contracts are
+unchanged. No new stage, Stage 4 completion or broader acceptance is claimed. Verification is
+recorded in [processing controls](verification/processing-controls.md); owner review is pending.
+
+DEC-042 checks passed: **35 focused Qt cases; 492 passed / 3 expected skips / 4 existing Qt
+warnings** in the full suite, Ruff/formatting and all 11 example validations. Native hidden
+Windows Qt probes at 100%/150% passed compact-width and focused-wheel/draft checks. Offline
+source/wheel builds and README entry/validation commands passed. Implemented / pending owner
+review; processing, saved contracts and broader stage statuses remain unchanged. Exact scope,
+commands, evidence and limitations are in the linked verification record.

@@ -499,3 +499,24 @@ narrow widths when needed. Each image fits its viewport with aspect preserved; u
 display transforms on resize/collapse/reflow, retaining cached/stale/processing states and
 normalized crop coordinates. Keep crop handles usable. No schema/processing/data changes,
 compatibility machinery or new layout framework; owner review remains pending.
+
+
+## Processing controls and compact-card addition (DEC-042)
+
+**REQ-UI-11** Every processing dropdown has a visible label, associated accessible name,
+compact closed width and a full-text popup. On-demand plain, wrapped, selectable/copyable
+Processing help explains scope, effective/inherited versus explicit overrides, output format,
+resize modes, scope removal and scope/slot model choice. Include complete current selections
+so shortened controls remain understandable. None does not resize but permits other selected
+operations; Fit preserves aspect inside targets; Crop fits/crops the selected crop to target
+aspect. Without upscaling Fit/Crop may be smaller than requested. Pad always creates the target
+canvas, fitting/centering the image without enlargement when upscaling is off. Preserve actual
+processing behavior. Closed dropdown wheel input, even with focus, scrolls surrounding settings
+without changing selection, draft, dirty state or previews. Deliberate keyboard/mouse selection
+and wheel scrolling inside an opened popup remain available through one reusable control.
+
+**REQ-UI-12** Compact cards expose a small accessible + beside image actions, targeting their
+own image type through the existing grouped count-change operation. Disable at maximum; add
+immediately in declaration/type/index order, retaining existing assignments, identifiers, crops
+and processing. Grouped controls and zero-slot toolbar addition remain unchanged. No separate
+compact count state, schema change or implicit processing work. Pending owner review.

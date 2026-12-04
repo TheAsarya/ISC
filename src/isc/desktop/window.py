@@ -1040,6 +1040,7 @@ class MainWindow(QMainWindow):
                         card.file_dropped.connect(self._assign_path)
                         card.web_dropped.connect(self._import_web)
                         card.processing_requested.connect(self._edit_processing)
+                        card.add_requested.connect(lambda slot: self._add_slot(slot.image_type_id))
                         card.drop_rejected.connect(self._message)
                         self.slot_cards[slot] = card
             except ValueError as error:
@@ -1154,6 +1155,8 @@ class MainWindow(QMainWindow):
         for column in range(columns):
             self.grid.setColumnStretch(column, 1)
         grouped = state[0] == "grouped"
+        instance, template = self._selected()
+        types = {t.id: t for t in template.image_types} if template else {}
         row, column = 0, 0
         for type_id, headers in self._type_rows.items():
             if grouped:
@@ -1169,6 +1172,11 @@ class MainWindow(QMainWindow):
             for slot, card in self.slot_cards.items():
                 if slot.image_type_id != type_id:
                     continue
+                image_type = types[type_id]
+                card.add_button.setVisible(not grouped)
+                card.add_button.setEnabled(
+                    effective_count(instance, image_type) < image_type.cardinality.maximum
+                )
                 self.grid.addWidget(card, row, column)
                 column += 1
                 if column == columns:

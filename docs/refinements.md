@@ -14,5 +14,6 @@ configuration.md and processing.md.
 | InSPyReNet Base ONNX alongside U²-NetP; InSPyReNet default, removal off (DEC-039) | Implemented; network-independent regressions and real Windows CPU evaluation in verification/inspyrenet.md | Pending owner inspection |
 | Responsive explicit previews, review/execution separation, shared inference, inherited removal, bulk/copyable reports, compact controls and confirmed counts (DEC-040) | Implemented after checks in verification/gui-processing-export.md | Pending owner inspection; previously verified crop behavior preserved |
 | Grouped/Compact workspace and comparable processing panels (DEC-041) | Layout-only supplement; evidence in verification/gui-layout.md | Pending owner review |
+| Processing dropdown guidance/widths, safe wheel scrolling and Compact-card + (DEC-042) | Implemented; evidence in verification/processing-controls.md | Pending owner review |
 | Stage 4 complete desktop editing, broader drag-source/bulk verification, scale/packaging acceptance | Pending within existing stages | Not accepted as implemented |
 | Mask editor, cloud removal, background-image replacement, animation editing, layers and sheets | Deferred, no new numbered stage | Not authorized by this increment |

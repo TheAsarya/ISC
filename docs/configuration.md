@@ -636,3 +636,12 @@ Processing settings collapse, panel orientation and display transforms are deskt
 not new processing options. Reopening settings reuses its widgets and values; layout changes
 serialize no data. Processing scopes, removal/model inheritance, original sources, assignments,
 normalized crops, cache keys and export behavior remain unchanged.
+
+
+## Processing control guidance (DEC-042)
+
+These refinements add no persisted fields or settings. Processing help distinguishes current
+scope overrides from inherited effective values and shows complete dropdown selections.
+The existing format/processing resolution, slot overrides, normalized crops, counts and
+application-only Grouped/Compact preference remain unchanged. Compact-card + uses the same
+count operation and literal initial defaults as Grouped, never separate counters or re-numbering.

@@ -34,7 +34,8 @@ The File menu and toolbar provide New/Open, Load template, Add set, Save/Save As
 Refresh sources. The fixed image-workspace toolbar selects **Grouped / Compact**. Grouped
 starts each image type on its own row; Compact fills a continuous grid in the same slot
 order. Both reflow with available width and retain existing cards/previews. The preference
-is application-level. The toolbar's **Type**, information and **+** controls keep descriptions
+is application-level. Compact cards also have **+** beside image actions, adding their own type
+up to its limit. The toolbar's **Type**, information and **+** controls keep descriptions
 and slot addition accessible even with no type headers or active slots. Image-type processing
 is on each card or **View → Selected image type processing…** (using the toolbar's type). Project output settings are under the collapsed **Project settings** control; fields,
 counts, per-set folders and retention overrides are under **Set settings**. Use **File →
@@ -217,8 +218,10 @@ are never removed. Saving failure retains managed originals and reports incomple
 Conversion, fit/crop/pad resizing and interactive per-slot cropping are now available in
 Processing… on each card or the settings areas. Original/output comparison stays in that
 editor. Open Processing via the compact processing icon; settings start collapsed. Compact
-settings sit above comparable **Original / crop | Processed output** panels. Collapsing settings
-releases its space to both previews; expanding retains current controls without processing.
+settings sit above comparable **Original / crop | Processed output** panels. Every processing
+dropdown has a visible label; **Processing help** provides copyable option/inheritance guidance.
+Closed dropdowns pass wheel input to settings scrolling, even with focus; open their popup
+for deliberate option scrolling. Collapsing settings releases its space to both previews; expanding retains current controls without processing.
 Both images fit their viewport with aspect preserved; narrow windows can stack the panels.
 The output pane fits the whole cropped result. Opening loads only Original/crop controls; edits
 mark output stale. Use **Refresh output preview** explicitly. OK/Cancel close immediately,

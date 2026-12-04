@@ -305,6 +305,7 @@ def test_long_settings_wrap_scroll_copy_and_preserve_values(application, documen
         dialog.settings_toggle.click()
         application.processEvents()
         text = "long_unbroken_information_" * 300 + "\n" + "Readable information " * 100
+        dialog.help_toggle.setChecked(True)
         dialog.settings_help.setText(text)
         application.processEvents()
         assert dialog.size().width() <= 500
@@ -342,3 +343,243 @@ def test_workspace_reflow_reserves_full_landscape_thumbnail_width(window, monkey
             QTest.qWait(20)
             assert card.preview.contentsRect().width() >= preview.width()
             assert card.preview.pixmap().cacheKey() == key
+
+
+@pytest.mark.parametrize("focused", [False, True])
+def test_processing_dropdowns_ignore_closed_wheel_and_scroll_settings(
+    application, document, monkeypatch, focused
+):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtTest import QSignalSpy
+
+    from isc.desktop.controls import ProcessingComboBox
+
+    doc, _ = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
+    dialog.show()
+    dialog.settings_toggle.setChecked(True)
+    dialog.help_toggle.setChecked(True)
+    application.processEvents()
+    try:
+        forbid_image_work(monkeypatch)
+        before = project_data(dialog.project)
+        serial = dialog.serial
+        bar = dialog.settings_scroll.verticalScrollBar()
+        assert bar.maximum() > 0
+        combos = dialog.settings_content.findChildren(ProcessingComboBox)
+        assert len(combos) == 6
+        for combo in combos:
+            if focused:
+                combo.setFocus()
+            else:
+                dialog.help_toggle.setFocus()
+            application.processEvents()
+            assert combo.hasFocus() == focused
+            index = combo.currentIndex()
+            spy = QSignalSpy(combo.currentIndexChanged)
+            bar.setValue(0)
+            point = combo.rect().center()
+            event = QWheelEvent(
+                QPointF(point),
+                QPointF(combo.mapToGlobal(point)),
+                QPoint(),
+                QPoint(0, -120),
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+                Qt.ScrollPhase.NoScrollPhase,
+                False,
+            )
+            QApplication.sendEvent(combo, event)
+            application.processEvents()
+            assert combo.currentIndex() == index and spy.count() == 0
+            assert bar.value() > 0
+        assert project_data(dialog.project) == before and dialog.serial == serial
+    finally:
+        dialog.reject()
+
+
+def test_processing_labels_information_and_bounded_popup_selection(
+    application, document, monkeypatch
+):
+    from isc.desktop.controls import ProcessingComboBox
+
+    doc, _ = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
+    dialog.show()
+    dialog.resize(510, 750)
+    dialog.settings_toggle.setChecked(True)
+    application.processEvents()
+    try:
+        forbid_image_work(monkeypatch)
+        before = project_data(dialog.project)
+        serial = dialog.serial
+        dialog.help_toggle.setChecked(True)
+        application.processEvents()
+        for combo in dialog.settings_content.findChildren(ProcessingComboBox):
+            label = dialog.settings_content.layout().labelForField(combo)
+            assert label.isVisible() and label.text() == combo.accessibleName()
+            assert label.buddy() == combo
+            assert f"{label.text()}: {combo.currentText()}" in dialog.settings_help.text()
+        text = dialog.settings_help.text()
+        dialog.settings_scroll.ensureWidgetVisible(dialog.settings_help)
+        dialog.settings_help.setFocus()
+        dialog.settings_help.setSelection(0, len(text))
+        QTest.keyClick(dialog.settings_help, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        assert QApplication.clipboard().text() == text
+        assert project_data(dialog.project) == before and dialog.serial == serial
+        combo = dialog.scope
+        long_label = "A very long scope label " * 20
+        combo.addItem(long_label)
+        combo.setCurrentIndex(combo.count() - 1)
+        application.processEvents()
+        assert dialog.size().width() <= 510
+        assert combo.width() <= combo.maximumWidth() < dialog.size().width()
+        assert long_label in combo.accessibleDescription()
+        assert long_label in dialog.settings_help.text()
+        dialog.settings_scroll.ensureWidgetVisible(combo)
+        combo.showPopup()
+        application.processEvents()
+        assert combo.view().isVisible()
+        assert combo.view().width() > combo.width()
+        combo.hidePopup()
+        combo.setCurrentText("project")
+        combo.setFocus()
+        QTest.keyClick(combo, Qt.Key.Key_Down)
+        assert combo.currentText() == "set"
+        combo.showPopup()
+        application.processEvents()
+        index = combo.model().index(0, 0)
+        QTest.mouseClick(
+            combo.view().viewport(),
+            Qt.MouseButton.LeftButton,
+            pos=combo.view().visualRect(index).center(),
+        )
+        assert combo.currentText() == "project"
+    finally:
+        dialog.reject()
+
+
+def test_compact_card_add_targets_type_limits_order_and_preserves_data(
+    application, window, monkeypatch, document
+):
+    from isc.core.operations import update_manual_value
+
+    window._add_slot("badge")
+    _, source = document
+    assign_local_image(
+        window.document.project, window.document.path, SlotId("one", "expression", 1), source
+    )
+    instance = window.document.project.sets[0]
+    set_slot_processing(
+        instance,
+        SlotProcessing(
+            "expression",
+            1,
+            CropRect(0.1, 0.1, 0.7, 0.7),
+            remove_background=False,
+            background_model="u2netp",
+        ),
+    )
+    assert update_manual_value(window.document.project, SlotId("one", "badge", 1), "77").accepted
+    set_slot_processing(instance, SlotProcessing("portrait", 1, CropRect(0.1, 0.1, 0.7, 0.7)))
+    window._render_slots()
+    window.workspace_mode.setCurrentIndex(1)
+    application.processEvents()
+    before = project_data(window.document.project)
+    forbid_image_work(monkeypatch, window)
+    portrait = window.slot_cards[SlotId("one", "portrait", 1)]
+    badge = window.slot_cards[SlotId("one", "badge", 1)]
+    assert portrait.add_button.isVisible() and not portrait.add_button.isEnabled()
+    assert not badge.add_button.isEnabled()
+    for count in (6, 7, 8):
+        card = window.slot_cards[SlotId("one", "expression", 1)]
+        assert card.add_button.isEnabled()
+        assert card.add_button.accessibleName() == "Add another Expression slot"
+        card.add_button.click()
+        application.processEvents()
+        assert SlotId("one", "expression", count) in window.slot_cards
+        expected = generate_slots(instance, window.document.project.templates[0].template)
+        assert tuple(window.slot_cards) == expected
+        positions_ = list(positions(window).values())
+        assert positions_ == sorted(positions_)
+    assert not window.slot_cards[SlotId("one", "expression", 8)].add_button.isEnabled()
+    after = project_data(window.document.project)
+    assert after["sets"][0]["repeat_counts"] != before["sets"][0]["repeat_counts"]
+    after["sets"][0]["repeat_counts"] = before["sets"][0]["repeat_counts"]
+    assert after == before
+    for mode in (0, 1, 0):
+        window.workspace_mode.setCurrentIndex(mode)
+        application.processEvents()
+        for card in window.slot_cards.values():
+            assert card.add_button.isVisible() == (mode == 1)
+    assert (
+        project_data(window.document.project)["sets"][0]["manual_values"]
+        == before["sets"][0]["manual_values"]
+    )
+
+
+def test_open_processing_popup_wheel_scrolls_options(application, document, monkeypatch):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+
+    doc, _ = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
+    dialog.show()
+    dialog.settings_toggle.setChecked(True)
+    application.processEvents()
+    try:
+        forbid_image_work(monkeypatch)
+        combo = dialog.scope
+        combo.addItems([f"Long test option {n}" for n in range(100)])
+        dialog.settings_scroll.ensureWidgetVisible(combo)
+        combo.showPopup()
+        application.processEvents()
+        view = combo.view()
+        bar = view.verticalScrollBar()
+        assert view.isVisible() and bar.maximum() > 0
+        before = project_data(dialog.project)
+        serial = dialog.serial
+        bar.setValue(0)
+        viewport = view.viewport()
+        point = viewport.rect().center()
+        event = QWheelEvent(
+            QPointF(point),
+            QPointF(viewport.mapToGlobal(point)),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(viewport, event)
+        application.processEvents()
+        assert bar.value() > 0 and view.isVisible()
+        assert project_data(dialog.project) == before and dialog.serial == serial
+        combo.hidePopup()
+    finally:
+        dialog.reject()
+
+
+def test_processing_help_distinguishes_inherited_and_explicit_scope(application, document):
+    doc, _ = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
+    try:
+        assert "inherited" in dialog.resize_mode.accessibleName()
+        assert "Resize at this scope: inherit" in dialog.settings_help.text()
+        dialog.resize_mode.setCurrentText("fit")
+        assert "scope override" in dialog.resize_mode.accessibleName()
+        assert "Resize at this scope: explicit fit" in dialog.settings_help.text()
+        dialog.background_model.setCurrentText("u2netp")
+        assert "Background model (scope): u2netp" in dialog.settings_help.text()
+        dialog.scope.setCurrentText("set")
+        assert "inherited" in dialog.resize_mode.accessibleName()
+        assert dialog.resize_mode.currentText() == "fit"  # Selected slot retains its type override.
+        dialog.format.setCurrentText("png")
+        assert "Output format: png" in dialog.settings_help.text()
+        dialog._inherit()
+        assert "Resize at this scope: inherit" in dialog.settings_help.text()
+        assert dialog.format.currentText() == "inherit"
+    finally:
+        dialog.reject()

@@ -640,8 +640,25 @@ normalized crops, cache keys and export behavior remain unchanged.
 
 ## Processing control guidance (DEC-042)
 
-These refinements add no persisted fields or settings. Processing help distinguishes current
-scope overrides from inherited effective values and shows complete dropdown selections.
+These refinements add no persisted fields or settings. DEC-043 supersedes the configuration
+Processing help box with persistent adjacent labels and short option tooltips.
 The existing format/processing resolution, slot overrides, normalized crops, counts and
 application-only Grouped/Compact preference remain unchanged. Compact-card + uses the same
 count operation and literal initial defaults as Grouped, never separate counters or re-numbering.
+
+
+## Scope-specific defaults editing (DEC-043)
+
+Project/set/type defaults use the existing output_format and processing preferences only.
+Controls show their own stored override or inherit; a separate effective summary resolves the
+selected scope, not a representative slot. Resize/model/removal/format inherit, mixed Boolean
+states, blank background and zero dimension/quality controls represent omitted preferences;
+these GUI sentinels are never serialized as new values. Inherit dimensions still fall back to
+image-type recommendations when the recipe is used for an image. Project/set summaries cannot
+assert one template's target/format for every type, so identify those per-type fallbacks.
+
+OK applies only that scope's format/processing fields, preserving other defaults, per-slot
+choices and all assignments. Cancel applies nothing. An empty project needs no synthetic set
+or slot. Type defaults work with zero active slots. Individual-image editing changes only its
+crop/removal/model record. Inheritance and current-format round trips use the existing schema;
+no compatibility layer, migration, new property or annotation revision is introduced.

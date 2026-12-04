@@ -36,7 +36,7 @@ class SlotCard(QFrame):
             self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView)
         )
         self.processing_button.setToolTip(
-            "Output format, resize, crop and optional background removal"
+            "Crop, compare output and override removal/model for this image"
         )
         self.processing_button.setAccessibleName(f"Edit output processing: {label} {slot.index}")
         self.processing_button.clicked.connect(lambda: self.processing_requested.emit(self.slot))

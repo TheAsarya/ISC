@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -20,7 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from isc.desktop.controls import fit_screen
+from isc.desktop.controls import ProcessingComboBox, fit_screen
 
 
 class ExportReviewDialog(QDialog):
@@ -36,7 +35,7 @@ class ExportReviewDialog(QDialog):
         self.guidance.setAccessibleName("Complete export guidance")
         self.guidance.setMaximumHeight(110)
         layout.addWidget(self.guidance)
-        self.policy = QComboBox()
+        self.policy = ProcessingComboBox()
         for value in ("review", "skip", "replace"):
             self.policy.addItem("Application collision preference: " + value, value)
         self.policy.setCurrentIndex(self.policy.findData(collision_policy))
@@ -72,7 +71,7 @@ class ExportReviewDialog(QDialog):
             ]
             for column, text in enumerate(texts):
                 table.setItem(row, column, QTableWidgetItem(text))
-            action = QComboBox()
+            action = ProcessingComboBox()
             if item.blockers:
                 action.addItem("Omit (unavailable)", "omit")
                 action.setEnabled(False)

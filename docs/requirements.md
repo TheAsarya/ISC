@@ -503,20 +503,36 @@ compatibility machinery or new layout framework; owner review remains pending.
 
 ## Processing controls and compact-card addition (DEC-042)
 
-**REQ-UI-11** Every processing dropdown has a visible label, associated accessible name,
-compact closed width and a full-text popup. On-demand plain, wrapped, selectable/copyable
-Processing help explains scope, effective/inherited versus explicit overrides, output format,
-resize modes, scope removal and scope/slot model choice. Include complete current selections
-so shortened controls remain understandable. None does not resize but permits other selected
-operations; Fit preserves aspect inside targets; Crop fits/crops the selected crop to target
-aspect. Without upscaling Fit/Crop may be smaller than requested. Pad always creates the target
-canvas, fitting/centering the image without enlargement when upscaling is off. Preserve actual
-processing behavior. Closed dropdown wheel input, even with focus, scrolls surrounding settings
-without changing selection, draft, dirty state or previews. Deliberate keyboard/mouse selection
-and wheel scrolling inside an opened popup remain available through one reusable control.
+**REQ-UI-11** (updated by DEC-043) Every processing dropdown has a persistent conventional
+label immediately beside it, with real rendered width/height, buddy and accessible name.
+Keep labels readable/unclipped during resizing and ordinary Windows scaling; compact controls
+must not collapse their labels. Short control/option tooltips explain choices, replacing the
+superseded Processing help/description-box instruction. Preserve accurate None/Fit/Crop/Pad
+and no-upscale explanations without changing image operations. Closed controls stay bounded;
+popups allow full option text and deliberate keyboard/mouse/popup-wheel interaction.
 
 **REQ-UI-12** Compact cards expose a small accessible + beside image actions, targeting their
 own image type through the existing grouped count-change operation. Disable at maximum; add
 immediately in declaration/type/index order, retaining existing assignments, identifiers, crops
 and processing. Grouped controls and zero-slot toolbar addition remain unchanged. No separate
 compact count state, schema change or implicit processing work. Pending owner review.
+
+## Scope-specific processing configuration (DEC-043)
+
+**REQ-UI-13** Fixed-scope Project processing defaults is visibly labelled beside its compact
+settings button and works in an empty project. Set processing defaults and selected image-type
+defaults clearly identify their target and require no assigned image or active type slot.
+Only applicable shared format/geometry/encoding/removal/model/inheritance controls appear;
+no crops, source/output previews, slot controls or first-slot dependency. Defaults editing
+never inspects images or performs inference. Detached drafts commit only the intended scope
+on OK; Cancel leaves the project unchanged. Existing optional preference fields/activation and
+one effective resolver are reused; inherited fields remain inherited when another field changes.
+Keep crop editing, original/output comparison and slot removal/model overrides in the individual
+image editor, which cannot silently edit a shared defaults layer.
+
+**REQ-UI-14** Apply the one ProcessingComboBox implementation to configuration choices:
+project/set folders, retention, naming choices, layout preference and export collision/actions.
+Closed wheel input, focused or not, must preserve values/settings/dirty state and do no processing;
+scroll the containing panel where present. Keep intentional click/keyboard and open-popup
+scrolling. Do not globally filter unrelated widgets; image-type navigation remains separate.
+No schema changes, aliases, migration machinery or stage expansion.

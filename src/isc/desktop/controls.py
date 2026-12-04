@@ -23,13 +23,21 @@ class ProcessingComboBox(QComboBox):
         self.setMaximumWidth(self.fontMetrics().horizontalAdvance("M") * 25)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.option_help = ""
         self.currentTextChanged.connect(self._describe_selection)
 
+    def set_option_help(self, text, options=None):
+        self.option_help = text
+        for index in range(self.count()):
+            hint = (options or {}).get(self.itemText(index), text)
+            self.setItemData(index, hint, Qt.ItemDataRole.ToolTipRole)
+        self._describe_selection(self.currentText())
+
     def _describe_selection(self, text):
-        self.setToolTip(text)
-        self.setAccessibleDescription(
-            f"Current selection: {text}. See Processing help for options."
-        )
+        hint = self.currentData(Qt.ItemDataRole.ToolTipRole) or self.option_help
+        explanation = f"{text}: {hint}" if hint else text
+        self.setToolTip(explanation)
+        self.setAccessibleDescription(explanation)
 
     def showPopup(self):
         width = (

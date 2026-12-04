@@ -353,3 +353,21 @@ Windows Qt probes at 100%/150% passed compact-width and focused-wheel/draft chec
 source/wheel builds and README entry/validation commands passed. Implemented / pending owner
 review; processing, saved contracts and broader stage statuses remain unchanged. Exact scope,
 commands, evidence and limitations are in the linked verification record.
+
+
+## Processing-configuration GUI correction (DEC-043)
+
+Correct DEC-042's configuration label/explanation presentation and remove first-slot defaults
+editing. Fixed project/set/type forms, including empty projects and zero-active-slot types,
+reuse existing preferences/resolution and detached draft acceptance. Preserve individual crop/
+preview, inherited removal/model settings and export behavior. Shared closed-wheel handling now
+covers configuration elsewhere. No stage is renumbered or started/completed by this pass.
+Implementation checks and direct-inspection limits: [configuration verification](verification/processing-configuration.md).
+Pending owner review; applicable check results are recorded there after completion.
+
+
+DEC-043 checks passed: **46 focused Qt tests; 503 passed / 3 expected skips / 4 existing Qt
+warnings** in the full suite, Ruff/formatting and all 11 example validations. Actual native
+inspection used an isolated empty project; hidden geometry probes covered 100%/150% and
+480-pixel-wide scope forms. Offline builds passed. Implemented / pending owner review, with
+unchanged broader stage statuses; exact evidence and limitations are in the linked record.

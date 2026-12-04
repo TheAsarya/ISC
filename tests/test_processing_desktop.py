@@ -22,7 +22,7 @@ from isc.core.models import CropRect, PathReference, SlotId
 from isc.core.operations import add_set, create_project, register_template
 from isc.core.processing import effective_recipe, largest_crop
 from isc.desktop.crop import CropCanvas
-from isc.desktop.processing_dialog import ProcessingDialog
+from isc.desktop.processing_dialog import ProcessingDefaultsDialog, ProcessingDialog
 from isc.services.assets import assign_local_image
 from isc.services.contracts import load_document
 from isc.services.persistence import load_project, save_project
@@ -106,16 +106,21 @@ def test_crop_drag_resize_aspect_reset_and_preview_scale(application):
 
 def test_processing_controls_crop_persistence_and_template_inheritance(application, document):
     doc, source = document
+    defaults = ProcessingDefaultsDialog(
+        doc, "image type in set", set_id="one", image_type_id="portrait"
+    )
+    defaults.format.setCurrentText("png")
+    defaults.resize_mode.setCurrentText("pad")
+    defaults.width.setValue(72)
+    defaults.height.setValue(72)
+    doc.project = defaults.project
+    defaults.reject()
     dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
     dialog.show()
     try:
         wait_until(lambda: dialog.progress.value() == 100)
         assert not dialog.recipe().remove_background
         assert not dialog.project.output.output_format.active
-        dialog.format.setCurrentText("png")
-        dialog.resize_mode.setCurrentText("pad")
-        dialog.width.setValue(72)
-        dialog.height.setValue(72)
         dialog.canvas.crop = CropRect(0.25, 0, 0.5, 1)
         dialog.use_crop.setChecked(True)
         dialog.remove_background.setChecked(True)
@@ -125,7 +130,14 @@ def test_processing_controls_crop_persistence_and_template_inheritance(applicati
         saved = save_project(dialog.project, doc.path)
         assert project_data(load_project(saved.path).project) == project_data(dialog.project)
         dialog.remove_background.setChecked(False)
-        dialog._inherit()
+        defaults = ProcessingDefaultsDialog(
+            saved, "image type in set", set_id="one", image_type_id="portrait"
+        )
+        defaults._inherit()
+        assert defaults.recipe().format == "preserve"
+        dialog.project = defaults.project
+        dialog.instance = dialog.project.sets[0]
+        defaults.reject()
         assert dialog.recipe().format == "preserve"
         assert dialog.recipe().crop is not None  # Scope inheritance does not erase per-slot crop.
     finally:
@@ -260,13 +272,19 @@ def test_model_controls_inherit_persist_and_invalidate_without_enabling(applicat
         assert not dialog.recipe().remove_background
         original_assignments = dialog.instance.assignments[:]
         serial = dialog.serial
-        dialog.background_model.setCurrentText("u2netp")
+        defaults = ProcessingDefaultsDialog(
+            doc, "image type in set", set_id="one", image_type_id="portrait"
+        )
+        defaults.background_model.setCurrentText("u2netp")
+        dialog.project = defaults.project
+        dialog.instance = dialog.project.sets[0]
+        dialog._cancel()
+        dialog._load_controls()
         assert dialog.serial > serial and dialog.recipe().background_model == "u2netp"
         assert "u2netp" in dialog.effective.text()
         assert not dialog.recipe().remove_background
         dialog.slot_model.setCurrentText("inspyrenet-base")
         assert dialog.recipe().background_model == "inspyrenet-base"
-        dialog.background_model.setCurrentText("u2netp")
         assert dialog.recipe().background_model == "inspyrenet-base"
         dialog.slot_model.setCurrentText("inherit")
         assert dialog.recipe().background_model == "u2netp"
@@ -274,8 +292,12 @@ def test_model_controls_inherit_persist_and_invalidate_without_enabling(applicat
         restored = load_project(saved.path).project
         assert project_data(restored) == project_data(dialog.project)
         assert dialog.instance.assignments == original_assignments
-        dialog._inherit()
-        assert dialog.recipe().background_model == "inspyrenet-base"
+        defaults = ProcessingDefaultsDialog(
+            saved, "image type in set", set_id="one", image_type_id="portrait"
+        )
+        defaults._inherit()
+        assert defaults.recipe().background_model == "inspyrenet-base"
+        defaults.reject()
     finally:
         dialog.reject()
 

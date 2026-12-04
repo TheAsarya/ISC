@@ -36,8 +36,12 @@ starts each image type on its own row; Compact fills a continuous grid in the sa
 order. Both reflow with available width and retain existing cards/previews. The preference
 is application-level. Compact cards also have **+** beside image actions, adding their own type
 up to its limit. The toolbar's **Type**, information and **+** controls keep descriptions
-and slot addition accessible even with no type headers or active slots. Image-type processing
-is on each card or **View → Selected image type processing…** (using the toolbar's type). Project output settings are under the collapsed **Project settings** control; fields,
+and slot addition accessible even with no type headers or active slots. Image-type defaults
+use the labelled workspace settings button or **View → Image-type processing defaults…**
+(using the toolbar's type), including types with zero active slots. **Project settings →
+Project processing defaults** works even in an empty project. **Set settings → Set processing
+defaults** edits only that set. Card processing opens individual crop/preview/removal/model
+controls. Project output settings are under the collapsed **Project settings** control; fields,
 counts, per-set folders and retention overrides are under **Set settings**. Use **File →
 Export selected set / Export project** to prepare a fresh-source review before copying.
 
@@ -219,7 +223,8 @@ Conversion, fit/crop/pad resizing and interactive per-slot cropping are now avai
 Processing… on each card or the settings areas. Original/output comparison stays in that
 editor. Open Processing via the compact processing icon; settings start collapsed. Compact
 settings sit above comparable **Original / crop | Processed output** panels. Every processing
-dropdown has a visible label; **Processing help** provides copyable option/inheritance guidance.
+dropdown has a persistent adjacent label and short option tooltips. Shared defaults have
+separate project/set/type forms without crops, previews or a first-slot dependency.
 Closed dropdowns pass wheel input to settings scrolling, even with focus; open their popup
 for deliberate option scrolling. Collapsing settings releases its space to both previews; expanding retains current controls without processing.
 Both images fit their viewport with aspect preserved; narrow windows can stack the panels.
@@ -259,8 +264,8 @@ Active slot counts share one count operation; retained slots are never renumbere
 Model preparation checks existing weights first and reports **Already installed and ready**
 without downloading. Current verification/status: [focused refinements](docs/verification/gui-processing-export.md).
 
-The redundant type-row processing button was removed: it opened the same image-type-in-set
-scope as the card control. Project/set controls, the dialog scope selector and the View action
-retain all scopes, including zero-active-slot types. Layout changes never request inspection,
+Shared defaults use fixed project/set/type entries; individual-image controls retain crop,
+comparison and slot overrides. This supersedes the first-slot scope selector and Processing
+help box. No assigned images are required to edit defaults, and Cancel leaves them unchanged. Layout changes never request inspection,
 inference or processed-preview regeneration. [Layout verification](docs/verification/gui-layout.md)
 records Windows scaling probes and current pending-owner-review status.

@@ -28,10 +28,18 @@ class Recipe:
     background_model: str = DEFAULT_BACKGROUND_MODEL
 
 
-def effective_recipe(project, instance, image_type, index):
+def effective_recipe(project, instance=None, image_type=None, index=None):
+    """Resolve only the supplied scope; omitted contexts never borrow a real slot."""
     settings = {k: getattr(Recipe(), k) for k in asdict(ProcessingPreferences()) if k != "active"}
-    chosen = image_type.output_format or "preserve"
-    origin = "template" if image_type.output_format else "template (preserve)"
+    template_format = image_type.output_format if image_type else None
+    chosen = template_format or "preserve"
+    origin = (
+        "template"
+        if template_format
+        else "template (preserve)"
+        if image_type
+        else "built-in (preserve)"
+    )
     layers = [
         (
             "project",
@@ -40,8 +48,13 @@ def effective_recipe(project, instance, image_type, index):
                 "processing": asdict(project.output.processing),
             },
         ),
-        ("set", instance.overrides),
-        ("image type in set", instance.overrides.get("image_types", {}).get(image_type.id, {})),
+        ("set", instance.overrides if instance else {}),
+        (
+            "image type in set",
+            instance.overrides.get("image_types", {}).get(image_type.id, {})
+            if instance and image_type
+            else {},
+        ),
     ]
     for label, layer in layers:
         fmt = layer.get("output_format", {})
@@ -52,16 +65,21 @@ def effective_recipe(project, instance, image_type, index):
             settings.update({k: v for k, v in prefs.items() if k != "active" and v is not None})
     settings.pop("active", None)
     # Omitted or zero dimensions use recommendations, not an implicit resize request.
-    requirements = image_type.requirements
+    requirements = image_type.requirements if image_type else None
     settings["width"] = settings.get("width") or (requirements.width if requirements else None)
     settings["height"] = settings.get("height") or (requirements.height if requirements else None)
-    slot = next(
-        (
-            s
-            for s in instance.slot_processing or ()
-            if (s.image_type_id, s.index) == (image_type.id, index)
-        ),
-        None,
+    slot = (
+        next(
+            (
+                s
+                for s in (instance.slot_processing or ())
+                if index is not None
+                if (s.image_type_id, s.index) == (image_type.id, index)
+            ),
+            None,
+        )
+        if instance and image_type
+        else None
     )
     if slot and slot.remove_background is not None:
         settings["remove_background"] = slot.remove_background

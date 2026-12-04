@@ -35,7 +35,6 @@ from isc.core.processing import (
     RESIZES,
     effective_recipe,
     largest_crop,
-    lock_crop,
     set_slot_processing,
     slot_processing,
 )
@@ -167,30 +166,63 @@ class FitPreview(QLabel):
 
 
 class ProcessingDialog(QDialog):
-    def __init__(self, document, slot, source, parent=None, scope="image type in set"):
+    def __init__(
+        self,
+        document,
+        slot=None,
+        source=None,
+        parent=None,
+        *,
+        scope=None,
+        set_id=None,
+        image_type_id=None,
+    ):
         super().__init__(parent)
         self.setWindowTitle("Output processing — original retained according to project policy")
         self.resize(1280, 900)
         self.resize(self.size().boundedTo(self.screen().availableGeometry().size() * 0.94))
         self.project = deepcopy(document.project)
         self.slot, self.source = slot, source
-        self.instance = next(s for s in self.project.sets if s.id == slot.set_id)
+        self.defaults_scope = scope
+        set_id = slot.set_id if slot else set_id
+        image_type_id = slot.image_type_id if slot else image_type_id
+        self.instance = next((s for s in self.project.sets if s.id == set_id), None)
         template = next(
-            t.template
-            for t in self.project.templates
-            if t.template.template_id == self.instance.template_id
+            (
+                t.template
+                for t in self.project.templates
+                if self.instance and t.template.template_id == self.instance.template_id
+            ),
+            None,
         )
-        self.image_type = next(t for t in template.image_types if t.id == slot.image_type_id)
+        self.image_type = (
+            next((t for t in template.image_types if t.id == image_type_id), None)
+            if template
+            else None
+        )
+        titles = {
+            "project": "Project processing defaults",
+            "set": "Set processing defaults",
+            "image type in set": "Image-type processing defaults",
+        }
+        title = titles.get(scope, "Individual image processing")
+        if self.instance:
+            title += f" — {self.instance.display_name}"
+        if self.image_type:
+            title += f" / {self.image_type.label}"
+        if slot:
+            title += f" / {slot.index}"
+        self.setWindowTitle(title)
         self.serial = 0
         self.closed = False
         self.tasks = []
-        self.jobs = processing_jobs()
+        self.jobs = processing_jobs() if scope is None else None
         self.output_state = "Original"
         self.building = True
         layout = QVBoxLayout(self)
         settings = self.settings_content = QGroupBox("Processing settings")
         form = QFormLayout(settings)
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         settings.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.settings_toggle = QToolButton()
@@ -219,102 +251,50 @@ class ProcessingDialog(QDialog):
             | Qt.TextInteractionFlag.TextSelectableByKeyboard
         )
         settings_bar = QHBoxLayout()
-        settings_bar.addWidget(self.settings_toggle)
+        if scope is None:
+            settings_bar.addWidget(self.settings_toggle)
+        else:
+            heading = QLabel(title)
+            heading.setWordWrap(True)
+            settings_bar.addWidget(heading)
+            self.settings_toggle.hide()
         settings_bar.addWidget(self.effective, 1)
         layout.addLayout(settings_bar)
-        self.scope = ProcessingComboBox()
-        self.scope.addItems(["project", "set", "image type in set"])
-        self.scope.setCurrentText(scope)
-        form.addRow("Defaults / override scope", self.scope)
-        self.format = ProcessingComboBox()
-        self.format.addItems(["inherit", *FORMATS])
-        form.addRow("Output format", self.format)
-        self.resize_mode = ProcessingComboBox()
-        self.resize_mode.addItems(RESIZES)
-        form.addRow("Resize mode", self.resize_mode)
-        self.background_model = ProcessingComboBox()
-        self.background_model.addItems(["inherit", *BACKGROUND_MODELS])
-        form.addRow("Background model (scope)", self.background_model)
-        self.scope_removal = ProcessingComboBox()
-        self.scope_removal.addItems(["inherit", "enabled", "disabled"])
-        form.addRow("Background removal (scope)", self.scope_removal)
-        dimensions = QWidget()
-        dimensions_layout = QHBoxLayout(dimensions)
-        dimensions_layout.setContentsMargins(0, 0, 0, 0)
-        self.width = QSpinBox()
-        self.height = QSpinBox()
-        for control in (self.width, self.height):
-            control.setRange(0, 32768)
-            control.setSpecialValueText("Inherit / template target")
-            dimensions_layout.addWidget(control)
-        form.addRow("Target width / height", dimensions)
-        self.upscale = QCheckBox("Allow upscaling")
-        form.addRow(self.upscale)
-        self.background = QLineEdit("#ffffff")
-        form.addRow("Padding / opaque background (#RRGGBB or #RRGGBBAA)", self.background)
-        encoders = QWidget()
-        enc_layout = QHBoxLayout(encoders)
-        enc_layout.setContentsMargins(0, 0, 0, 0)
-        self.jpeg_quality = QSpinBox()
-        self.webp_quality = QSpinBox()
-        self.lossless = QCheckBox("WebP lossless")
-        for label, control in [
-            ("JPEG quality", self.jpeg_quality),
-            ("WebP quality", self.webp_quality),
-        ]:
-            control.setRange(1, 100)
-            control.setValue(90)
-            enc_layout.addWidget(QLabel(label))
-            enc_layout.addWidget(control)
-        enc_layout.addWidget(self.lossless)
-        form.addRow("Encoding", encoders)
-        self.representative = QCheckBox("Allow representative-only processing")
-        form.addRow(self.representative)
-        inherit = QPushButton("Restore inheritance for this scope")
-        inherit.clicked.connect(self._inherit)
-        form.addRow(inherit)
-        self.remove_background = QCheckBox("Slot background removal")
-        self.remove_background.setTristate(True)
-        self.remove_background.setToolTip(
-            "Mixed state inherits; checked enables; unchecked disables. "
-            "See effective removal/model above."
-        )
-        form.addRow(self.remove_background)
-        self.slot_model = ProcessingComboBox()
-        self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
-        form.addRow("Background model for this slot", self.slot_model)
-        prepare = QPushButton("⇩")
-        prepare.setAccessibleName("Prepare background-removal model")
-        prepare.setToolTip("Check/install selected background-removal model")
-        prepare.setMaximumWidth(32)
-        prepare.clicked.connect(self._prepare_model)
-        form.addRow("Model installation", prepare)
-        self.help_toggle = QToolButton()
-        self.help_toggle.setText("Processing help")
-        self.help_toggle.setAccessibleName("Show processing options and inheritance help")
-        self.help_toggle.setCheckable(True)
-        self.help_toggle.setArrowType(Qt.ArrowType.RightArrow)
-        self.help_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        form.addRow(self.help_toggle)
-        self.settings_help = QLabel()
-        self.settings_help.hide()
-        self.help_toggle.toggled.connect(self._toggle_help)
-        form.addRow(self.settings_help)
+        if scope is not None:
+            self._defaults_controls(form)
+        else:
+            self._image_controls(form)
+        # Labels have a real width, independent of bounded field hints.
         for combo in settings.findChildren(ProcessingComboBox):
             label = form.labelForField(combo)
             label.setBuddy(combo)
             combo.setAccessibleName(label.text())
-        # Wrap informational labels and bound field hints, never the outer dialog width.
         for label in settings.findChildren(QLabel):
             label.setWordWrap(True)
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setTextInteractionFlags(
-                Qt.TextInteractionFlag.TextSelectableByMouse
-                | Qt.TextInteractionFlag.TextSelectableByKeyboard
-            )
-            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            label.setMinimumWidth(0)
+            label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+            label.setMinimumWidth(self.fontMetrics().horizontalAdvance("Output format") + 8)
+            label.setMaximumWidth(self.fontMetrics().horizontalAdvance("M") * 17)
         layout.addWidget(self.settings_scroll)
+        if scope is not None:
+            self.settings_scroll.show()
+            self.settings_scroll.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+            )
+            layout.setStretchFactor(self.settings_scroll, 1)
+            self.status = QLabel()
+            self.status.setWordWrap(True)
+            layout.addWidget(self.status)
+            buttons = QDialogButtonBox(
+                QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+            )
+            buttons.accepted.connect(self._accept)
+            buttons.rejected.connect(self.reject)
+            layout.addWidget(buttons)
+            self._load_controls()
+            self.building = False
+            self.resize(620, 680)
+            self.resize(self.size().boundedTo(self.screen().availableGeometry().size() * 0.94))
+            return
         self.preview_split = QSplitter()
         self.preview_split.setChildrenCollapsible(False)
         self._preview_orientation = None
@@ -395,14 +375,6 @@ class ProcessingDialog(QDialog):
         layout.addWidget(buttons)
         self._load_controls()
         self.building = False
-        self.scope.currentIndexChanged.connect(self._load_controls)
-        for control in (self.format, self.resize_mode, self.background_model, self.scope_removal):
-            control.currentIndexChanged.connect(self._settings_changed)
-        for control in (self.width, self.height, self.jpeg_quality, self.webp_quality):
-            control.valueChanged.connect(self._settings_changed)
-        for control in (self.upscale, self.lossless, self.representative):
-            control.toggled.connect(self._settings_changed)
-        self.background.textChanged.connect(self._settings_changed)
         self.canvas.changed.connect(self._crop_changed)
         self.use_crop.toggled.connect(self._slot_changed)
         self.remove_background.checkStateChanged.connect(self._slot_changed)
@@ -454,13 +426,124 @@ class ProcessingDialog(QDialog):
             )
             self.preview_split.setSizes([max(1, extent // 2)] * 2)
 
+    def _combo(self, form, attribute, label, options, tooltip):
+        combo = ProcessingComboBox()
+        combo.addItems(options)
+        combo.set_option_help(tooltip)
+        setattr(self, attribute, combo)
+        form.addRow(label, combo)
+        return combo
+
+    def _defaults_controls(self, form):
+        self._combo(
+            form,
+            "format",
+            "Output format",
+            ["inherit", *FORMATS],
+            "Inherit uses template/parent choices; preserve keeps the input format. "
+            "Other choices encode; JPEG/BMP flatten transparency.",
+        )
+        resize = self._combo(
+            form, "resize_mode", "Resize mode", ["inherit", *RESIZES], "Resize at this scope."
+        )
+        resize.set_option_help(
+            "Resize at this scope.",
+            {
+                "inherit": "Use the parent mode; defaults to no resizing.",
+                "none": "No resizing. Selected crop, removal and encoding may still apply.",
+                "fit": "Keep aspect within targets. Without upscaling the result may be smaller.",
+                "crop": "Fit/crop to target aspect; may remain smaller without upscaling.",
+                "pad": "Fit on target canvas; fill unused space. No-upscale keeps image size.",
+            },
+        )
+        self._combo(
+            form,
+            "scope_removal",
+            "Remove background",
+            ["inherit", "enabled", "disabled"],
+            "Inherit follows the parent (default off). Enabled/disabled override it. "
+            "Requires optional local model support.",
+        )
+        self._combo(
+            form,
+            "background_model",
+            "Background model",
+            ["inherit", *BACKGROUND_MODELS],
+            "Inherit follows the parent. InSPyReNet Base is the default; U²-NetP is smaller. "
+            "Choosing a model does not enable removal or download weights.",
+        )
+        self.width = QSpinBox()
+        self.height = QSpinBox()
+        for control, label in ((self.width, "Target width"), (self.height, "Target height")):
+            control.setRange(0, 32768)
+            control.setSpecialValueText("Inherit / template")
+            form.addRow(label, control)
+        self.background = QLineEdit()
+        self.background.setToolTip(
+            "Blank inherits. Use #RRGGBB or #RRGGBBAA for padding/opaque output."
+        )
+        form.addRow("Background colour", self.background)
+        self.jpeg_quality, self.webp_quality = QSpinBox(), QSpinBox()
+        for control, label in (
+            (self.jpeg_quality, "JPEG quality"),
+            (self.webp_quality, "WebP quality"),
+        ):
+            control.setRange(0, 100)
+            control.setSpecialValueText("Inherit")
+            form.addRow(label, control)
+        for attribute, text in (
+            ("upscale", "Allow upscaling"),
+            ("lossless", "WebP lossless"),
+            ("representative", "Representative only"),
+        ):
+            control = QCheckBox(text)
+            control.setTristate(True)
+            control.setToolTip("Mixed: inherit. Checked: enable. Unchecked: disable.")
+            setattr(self, attribute, control)
+            form.addRow(control)
+        self.representative.setToolTip(
+            "Mixed inherits. Enable to process only the displayed first frame/page or largest ICO."
+        )
+        inherit = QPushButton("Restore inheritance for this scope")
+        inherit.clicked.connect(self._inherit)
+        form.addRow(inherit)
+        for control in (self.format, self.resize_mode, self.background_model, self.scope_removal):
+            control.currentIndexChanged.connect(self._settings_changed)
+        for control in (self.width, self.height, self.jpeg_quality, self.webp_quality):
+            control.valueChanged.connect(self._settings_changed)
+        for control in (self.upscale, self.lossless, self.representative):
+            control.checkStateChanged.connect(self._settings_changed)
+        self.background.textChanged.connect(self._settings_changed)
+
+    def _image_controls(self, form):
+        self.remove_background = QCheckBox("Remove background for this image")
+        self.remove_background.setTristate(True)
+        self.remove_background.setToolTip("Mixed inherits. Checked enables; unchecked disables.")
+        form.addRow(self.remove_background)
+        self._combo(
+            form,
+            "slot_model",
+            "Background model",
+            ["inherit", *BACKGROUND_MODELS],
+            "Inherit uses project/set/type defaults. Select a model to override for this "
+            "image only; selection does not enable removal.",
+        )
+        prepare = QPushButton("⇩")
+        prepare.setAccessibleName("Prepare background-removal model")
+        prepare.setToolTip("Check/install selected background-removal model")
+        prepare.setMaximumWidth(32)
+        prepare.clicked.connect(self._prepare_model)
+        form.addRow("Model installation", prepare)
+
     def recipe(self):
-        return effective_recipe(self.project, self.instance, self.image_type, self.slot.index)
+        return effective_recipe(
+            self.project, self.instance, self.image_type, self.slot.index if self.slot else None
+        )
 
     def _layer(self, create=False):
-        if self.scope.currentText() == "set":
+        if self.defaults_scope == "set":
             return self.instance.overrides
-        if self.scope.currentText() == "image type in set":
+        if self.defaults_scope == "image type in set":
             if create:
                 return self.instance.overrides.setdefault("image_types", {}).setdefault(
                     self.image_type.id, {}
@@ -468,187 +551,133 @@ class ProcessingDialog(QDialog):
             return self.instance.overrides.get("image_types", {}).get(self.image_type.id, {})
         return None
 
-    def _toggle_help(self, checked):
-        self.settings_help.setVisible(checked)
-        self.help_toggle.setArrowType(
-            Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow
-        )
-
-    def _update_help(self):
-        layer = self._layer()
-        prefs = (
-            asdict(self.project.output.processing) if layer is None else layer.get("processing", {})
-        )
-        state = (
-            "explicit processing overrides"
-            if prefs.get("active")
-            else "inherited processing values"
-        )
-        own_resize = prefs.get("resize") if prefs.get("active") else None
-        resize_state = "scope override" if own_resize is not None else "inherited"
-        label = self.settings_content.layout().labelForField(self.resize_mode)
-        label.setText(f"Resize mode ({resize_state})")
-        self.resize_mode.setAccessibleName(label.text())
-        selections = "; ".join(
-            f"{combo.accessibleName()}: {combo.currentText()}"
-            for combo in self.settings_content.findChildren(ProcessingComboBox)
-        )
-        self.settings_help.setText(
-            f"Current selections — {selections}.\n"
-            f"Selected scope uses {state}. Resize at this scope: "
-            f"{('explicit ' + own_resize) if own_resize is not None else 'inherit'}. "
-            "The resize control shows the selected slot's effective mode, which can include "
-            "more specific overrides. Scope chooses which defaults you edit; "
-            "it does not change the selected slot. Resolution is application defaults → project → "
-            "set → image type in set → slot removal/model/crop. Controls show effective values "
-            "where no override exists; editing a scope writes explicit processing settings there. "
-            "Restore inheritance clears that scope's format and processing overrides.\n"
-            "Output format: inherit uses the parent scope (project falls back to the "
-            "template format, then preserve). "
-            "Preserve keeps the input format; selecting PNG/JPEG/WebP/BMP requests real encoding "
-            "when processing is needed. JPEG/BMP flatten transparency onto the "
-            "configured background.\n"
-            "Resize mode: None does no resizing; removal, selected crop and encoding may "
-            "still apply. "
-            "Fit preserves aspect ratio within the target dimensions. Crop fits/crops to "
-            "the target "
-            "aspect ratio after the selected crop. With upscaling off, Fit and Crop can remain "
-            "smaller than the requested dimensions. Pad fits within an exact target-size "
-            "canvas and "
-            "fills unused space with the configured background; without upscaling the placed image "
-            "is not enlarged. Targets may come from template recommendations; unset targets do not "
-            "cause implicit resizing.\n"
-            "Background removal at scope: inherit follows the parent; enabled/disabled "
-            "are explicit. "
-            "Slot removal: mixed inherits, checked enables, unchecked disables. Background models: "
-            "inherit follows the parent; inspyrenet-base selects InSPyReNet Base ONNX (default); "
-            "u2netp selects the smaller U²-NetP. Model selection alone never enables removal. "
-            "Models require optional local dependencies and separately prepared weights; no silent "
-            "unprocessed substitute is exported. A slot model overrides the scope model.\n"
-            "Representative-only processing exports the first displayed frame/page or largest ICO, "
-            "not a complete animation or document. Refresh output explicitly after "
-            "changing settings."
-        )
-
-    def _load_controls(self, *args):
-        previous = self.building
-        self.building = True
+    def _update_summary(self):
         recipe = self.recipe()
-        layer = self._layer()
-        fmt = self.project.output.output_format if layer is None else None
-        if layer is None:
-            chosen = fmt.format if fmt.active else "inherit"
-        else:
-            chosen = (
-                layer.get("output_format", {}).get("format", "preserve")
-                if layer.get("output_format", {}).get("active")
-                else "inherit"
+        prefix = "Effective defaults" if self.defaults_scope else "Effective image settings"
+        self.effective.setText(
+            f"{prefix}: {recipe.format} ({recipe.format_origin}); {recipe.resize}; "
+            f"target {recipe.width or 'inherit/template'} × {recipe.height or 'inherit/template'}; "
+            f"removal {'on' if recipe.remove_background else 'off'}; "
+            f"model {recipe.background_model}"
+        )
+        if self.defaults_scope:
+            self.effective.setText(
+                self.effective.text()
+                + "\n‘inherit’ / mixed / blank fields use parent or built-in values; other values "
+                "are explicit at this scope. Template-specific targets/formats "
+                "apply per image type."
             )
-        self.format.setCurrentText(chosen)
-        self.resize_mode.setCurrentText(recipe.resize)
-        prefs = (
-            asdict(self.project.output.processing) if layer is None else layer.get("processing", {})
-        )
-        self.background_model.setCurrentText(
-            prefs.get("background_model")
-            if prefs.get("active") and prefs.get("background_model")
-            else "inherit"
-        )
-        slot = slot_processing(self.instance, self.slot.image_type_id, self.slot.index)
-        self.slot_model.setCurrentText(slot.background_model or "inherit")
-        self.width.setValue(prefs.get("width") or 0)
-        self.height.setValue(prefs.get("height") or 0)
-        self.upscale.setChecked(recipe.allow_upscale)
-        self.background.setText(recipe.background)
-        self.jpeg_quality.setValue(recipe.jpeg_quality)
-        self.webp_quality.setValue(recipe.webp_quality)
-        self.lossless.setChecked(recipe.webp_lossless)
-        self.representative.setChecked(recipe.representative)
-        self.scope_removal.setCurrentText(
-            "inherit"
-            if not prefs.get("active") or prefs.get("remove_background") is None
-            else "enabled"
-            if prefs["remove_background"]
-            else "disabled"
-        )
-        self.remove_background.setCheckState(
+
+    @staticmethod
+    def _check_state(value):
+        return (
             Qt.CheckState.PartiallyChecked
-            if slot.remove_background is None
+            if value is None
             else Qt.CheckState.Checked
-            if slot.remove_background
+            if value
             else Qt.CheckState.Unchecked
         )
-        self.use_crop.setChecked(recipe.crop is not None)
-        self.canvas.ratio = recipe.width / recipe.height if recipe.width and recipe.height else None
-        if recipe.crop:
-            self.canvas.crop = recipe.crop
+
+    def _load_controls(self):
+        previous, self.building = self.building, True
+        recipe = self.recipe()
+        if self.defaults_scope:
+            layer = self._layer()
+            fmt = (
+                asdict(self.project.output.output_format)
+                if layer is None
+                else layer.get("output_format", {})
+            )
+            prefs = (
+                asdict(self.project.output.processing)
+                if layer is None
+                else layer.get("processing", {})
+            )
+            prefs = prefs if prefs.get("active") else {}
+            self.format.setCurrentText(
+                fmt.get("format", "preserve") if fmt.get("active") else "inherit"
+            )
+            self.resize_mode.setCurrentText(prefs.get("resize") or "inherit")
+            self.background_model.setCurrentText(prefs.get("background_model") or "inherit")
+            removal = prefs.get("remove_background")
+            self.scope_removal.setCurrentText(
+                "inherit" if removal is None else "enabled" if removal else "disabled"
+            )
+            for control, key in (
+                (self.width, "width"),
+                (self.height, "height"),
+                (self.jpeg_quality, "jpeg_quality"),
+                (self.webp_quality, "webp_quality"),
+            ):
+                control.setValue(prefs.get(key) or 0)
+            for control, key in (
+                (self.upscale, "allow_upscale"),
+                (self.lossless, "webp_lossless"),
+                (self.representative, "representative"),
+            ):
+                control.setCheckState(self._check_state(prefs.get(key)))
+            self.background.setText(prefs.get("background") or "")
+            self.background.setPlaceholderText(f"Inherit ({recipe.background})")
         else:
-            self.canvas.crop = largest_crop(*self.canvas.original_size, self.canvas.ratio)
-        self.canvas.update()
-        self.effective.setText(
-            f"Effective format: {recipe.format} — from {recipe.format_origin}; "
-            f"target {recipe.width or 'unset'} × {recipe.height or 'unset'}; "
-            f"removal: {recipe.remove_background}; model: {recipe.background_model}"
-        )
-        self._update_help()
+            slot = slot_processing(self.instance, self.slot.image_type_id, self.slot.index)
+            self.slot_model.setCurrentText(slot.background_model or "inherit")
+            self.remove_background.setCheckState(self._check_state(slot.remove_background))
+            self.use_crop.setChecked(recipe.crop is not None)
+            self.canvas.ratio = (
+                recipe.width / recipe.height if recipe.width and recipe.height else None
+            )
+            self.canvas.crop = recipe.crop or largest_crop(
+                *self.canvas.original_size, self.canvas.ratio
+            )
+            self.canvas.update()
+        self._update_summary()
         self.building = previous
 
     def _settings_changed(self, *args):
         if self.building:
             return
-        self._cancel()
-        values = {
-            "active": True,
-            "resize": self.resize_mode.currentText(),
-            "allow_upscale": self.upscale.isChecked(),
-            "background": self.background.text(),
-            "jpeg_quality": self.jpeg_quality.value(),
-            "webp_quality": self.webp_quality.value(),
-            "webp_lossless": self.lossless.isChecked(),
-            "representative": self.representative.isChecked(),
-        }
+        values = {"active": True}
+        for key, control in (
+            ("resize", self.resize_mode),
+            ("background_model", self.background_model),
+        ):
+            if control.currentText() != "inherit":
+                values[key] = control.currentText()
         if self.scope_removal.currentText() != "inherit":
             values["remove_background"] = self.scope_removal.currentText() == "enabled"
-        if self.background_model.currentText() != "inherit":
-            values["background_model"] = self.background_model.currentText()
-        if self.width.value():
-            values["width"] = self.width.value()
-        if self.height.value():
-            values["height"] = self.height.value()
+        for key, control in (
+            ("allow_upscale", self.upscale),
+            ("webp_lossless", self.lossless),
+            ("representative", self.representative),
+        ):
+            if control.checkState() != Qt.CheckState.PartiallyChecked:
+                values[key] = control.isChecked()
+        for key, control in (
+            ("width", self.width),
+            ("height", self.height),
+            ("jpeg_quality", self.jpeg_quality),
+            ("webp_quality", self.webp_quality),
+        ):
+            if control.value():
+                values[key] = control.value()
+        if self.background.text().strip():
+            values["background"] = self.background.text().strip()
         fmt = FormatPreference(
             self.format.currentText() != "inherit",
             self.format.currentText() if self.format.currentText() != "inherit" else "preserve",
         )
-        if self.scope.currentText() == "project":
+        if self.defaults_scope == "project":
             self.project.output = replace(
                 self.project.output, output_format=fmt, processing=ProcessingPreferences(**values)
             )
         else:
             layer = self._layer(True)
-            layer["output_format"] = {"active": fmt.active, "format": fmt.format}
+            layer["output_format"] = asdict(fmt)
             layer["processing"] = values
-        recipe = self.recipe()
-        new_ratio = recipe.width / recipe.height if recipe.width and recipe.height else None
-        if new_ratio != self.canvas.ratio:
-            self.canvas.ratio = new_ratio
-            if self.use_crop.isChecked():
-                self.canvas.crop = lock_crop(
-                    self.canvas.crop, *self.canvas.original_size, new_ratio
-                )
-                self._slot_changed()
-            else:
-                self.canvas.crop = largest_crop(*self.canvas.original_size, new_ratio)
-            self.canvas.update()
-        self.effective.setText(
-            f"Effective format: {recipe.format} - from {recipe.format_origin}; "
-            f"removal: {recipe.remove_background}; model: {recipe.background_model}"
-        )
-        self._update_help()
-        # Explicit refresh only: edits invalidate output without scheduling pixel work.
+        self._update_summary()
 
     def _inherit(self):
-        self._cancel()
-        if self.scope.currentText() == "project":
+        if self.defaults_scope == "project":
             self.project.output = replace(
                 self.project.output,
                 output_format=FormatPreference(),
@@ -659,8 +688,6 @@ class ProcessingDialog(QDialog):
             layer.pop("output_format", None)
             layer.pop("processing", None)
         self._load_controls()
-        self._update_help()
-        # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _crop_changed(self, rect):
         if self.building:
@@ -694,7 +721,7 @@ class ProcessingDialog(QDialog):
             f"Effective format: {self.recipe().format}; "
             f"removal: {self.recipe().remove_background}; model: {self.recipe().background_model}"
         )
-        self._update_help()
+        self._update_summary()
         # Explicit refresh only: edits invalidate output without scheduling pixel work.
 
     def _cancel(self, cancel_original=False):
@@ -714,7 +741,7 @@ class ProcessingDialog(QDialog):
         )
 
     def request_preview(self, original=False):
-        if self.source is None or self.closed:
+        if self.defaults_scope or self.source is None or self.closed:
             return
         self._cancel()
         serial = self.serial
@@ -906,8 +933,20 @@ class ProcessingDialog(QDialog):
                 "Preview cancelled; pending local ONNX work may finish in background"
             )
         self.closed = True
+        if self.defaults_scope:
+            super().done(result)
+            return
         self._cancel(cancel_original=True)
         # Jobs/signals belong to the application. Closed/deleted receivers ignore late delivery.
         self.canvas.image = None
         self.output.clear()
         super().done(result)
+
+
+class ProcessingDefaultsDialog(ProcessingDialog):
+    """Fixed-scope settings draft with no source, slot, preview or worker dependency."""
+
+    def __init__(self, document, scope, parent=None, *, set_id=None, image_type_id=None):
+        super().__init__(
+            document, parent=parent, scope=scope, set_id=set_id, image_type_id=image_type_id
+        )

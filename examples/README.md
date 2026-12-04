@@ -141,3 +141,12 @@ settings. The model preparation action reuses valid installed weights without do
 Export review resolves recipes/names without rendering; actual generation/identity comparison
 occurs once after confirmation. No example assets or target-application compatibility claims
 are added by these refinements. Stage numbers remain unchanged, pending owner inspection.
+
+
+Shared defaults are edited independently of images: **Project settings → Project processing
+defaults**, **Set settings → Set processing defaults**, or the workspace **Image-type defaults**
+button (using the selected Type). These forms need no assigned image; project defaults work
+before any sets are added. They show explicit/inherited settings with an effective summary.
+The card's processing icon edits that image's crop/removal/model and original/output comparison.
+Short option tooltips replace the former processing help box; authored template descriptions
+remain available through their existing information controls. See [current processing guidance](../docs/processing.md).

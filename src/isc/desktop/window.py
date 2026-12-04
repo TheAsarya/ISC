@@ -54,7 +54,7 @@ from isc.core.operations import (
 from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
 from isc.core.slots import effective_count, generate_slots
-from isc.desktop.controls import icon_button
+from isc.desktop.controls import ProcessingComboBox, icon_button
 from isc.desktop.export_dialog import ExportReviewDialog
 from isc.desktop.export_results import ExportResultsDialog
 from isc.desktop.preferences import DialogDirectories
@@ -222,7 +222,7 @@ class MainWindow(QMainWindow):
         workspace_actions = QHBoxLayout(self.workspace_toolbar)
         workspace_actions.setContentsMargins(0, 0, 0, 0)
         workspace_actions.addWidget(QLabel("Image layout"))
-        self.workspace_mode = QComboBox()
+        self.workspace_mode = ProcessingComboBox()
         self.workspace_mode.setAccessibleName("Image layout: Grouped or Compact")
         self.workspace_mode.addItem("Grouped", "grouped")
         self.workspace_mode.addItem("Compact", "compact")
@@ -254,6 +254,12 @@ class MainWindow(QMainWindow):
             lambda: self._add_slot(self.workspace_type.currentData())
         )
         workspace_actions.addWidget(self.workspace_add)
+        workspace_actions.addWidget(QLabel("Image-type defaults"))
+        self.type_defaults_button = icon_button(
+            self, "Edit selected image-type processing defaults"
+        )
+        self.type_defaults_button.clicked.connect(self._workspace_type_processing)
+        workspace_actions.addWidget(self.type_defaults_button)
         pane_layout.addWidget(self.workspace_toolbar)
         editor_scroll = self.editor_scroll = QScrollArea()
         editor_scroll.setWidgetResizable(True)
@@ -279,7 +285,7 @@ class MainWindow(QMainWindow):
         output_browse.clicked.connect(self._choose_output)
         output_layout.addWidget(output_browse)
         self.project_form.addRow("Output root", output_row)
-        self.default_folder = QComboBox()
+        self.default_folder = ProcessingComboBox()
         self.default_folder.addItem("Subfolder pattern", "pattern")
         self.default_folder.addItem("Shared root", "root")
         self.default_folder.currentIndexChanged.connect(self._default_folder_changed)
@@ -287,7 +293,7 @@ class MainWindow(QMainWindow):
         self.folder_pattern = QLineEdit()
         self.folder_pattern.textChanged.connect(self._default_folder_changed)
         self.project_form.addRow("Folder pattern", self.folder_pattern)
-        self.retention = QComboBox()
+        self.retention = ProcessingComboBox()
         for label, value in [
             ("Keep web originals in project", "keep"),
             ("Archive web originals with exports", "archive"),
@@ -296,9 +302,11 @@ class MainWindow(QMainWindow):
             self.retention.addItem(label, value)
         self.retention.currentIndexChanged.connect(self._retention_changed)
         self.project_form.addRow("Web-original retention", self.retention)
-        processing_defaults = icon_button(self, "Output format and processing")
+        processing_defaults = self.project_processing_button = icon_button(
+            self, "Edit project processing defaults"
+        )
         processing_defaults.clicked.connect(lambda: self._edit_selected_processing("project"))
-        self.project_form.addRow(processing_defaults)
+        self.project_form.addRow("Project processing defaults", processing_defaults)
         settings_row = QHBoxLayout()
         self.project_toggle = QToolButton()
         self.project_toggle.setText("Project settings")
@@ -392,7 +400,7 @@ class MainWindow(QMainWindow):
         self.details_action = view_menu.addAction("Set details…", self.show_set_details)
         self.details_action.setEnabled(False)
         self.type_processing_action = view_menu.addAction(
-            "Selected image type processing…", self._workspace_type_processing
+            "Image-type processing defaults…", self._workspace_type_processing
         )
         self.type_processing_action.setEnabled(False)
 
@@ -817,7 +825,7 @@ class MainWindow(QMainWindow):
             for definition in template.fields:
                 value = instance.fields.get(definition.id)
                 if definition.kind == "choice":
-                    control = QComboBox()
+                    control = ProcessingComboBox()
                     control.addItem("— Unfilled —", None)
                     for choice in definition.choices:
                         control.addItem(choice.label, choice.id)
@@ -881,7 +889,7 @@ class MainWindow(QMainWindow):
                 count_layout.addWidget(control)
                 control.setToolTip(f"Allowed active count: {card.minimum}–{card.maximum}")
             self.set_form.addRow("Active slot counts", count_row)
-            folder = QComboBox()
+            folder = ProcessingComboBox()
             for label, mode in [
                 ("Inherit project policy", "inherit"),
                 ("Shared output root", "root"),
@@ -899,7 +907,7 @@ class MainWindow(QMainWindow):
             folder.currentIndexChanged.connect(self._set_folder_changed)
             self.set_folder_path.textChanged.connect(self._remember_folder_draft)
             self.set_folder_path.editingFinished.connect(self._set_folder_changed)
-            retention = QComboBox()
+            retention = ProcessingComboBox()
             for label, value in [
                 ("Inherit project policy", "inherit"),
                 ("Keep in project", "keep"),
@@ -914,9 +922,9 @@ class MainWindow(QMainWindow):
                 lambda _: self._set_retention_changed(retention.currentData())
             )
             self.set_form.addRow("Web-original retention", retention)
-            set_processing = icon_button(self, "Output format and processing")
+            set_processing = icon_button(self, "Edit set processing defaults")
             set_processing.clicked.connect(lambda: self._edit_selected_processing("set"))
-            self.set_form.addRow(set_processing)
+            self.set_form.addRow("Set processing defaults", set_processing)
             self.set_form.addRow("Set output folder", folder)
             self.set_form.addRow("Custom subfolder", self.set_folder_path)
             self.set_folder_feedback = QLabel(self._folder_draft_problem(instance.id, draft) or "")
@@ -1083,6 +1091,7 @@ class MainWindow(QMainWindow):
             )
         )
         self.type_processing_action.setEnabled(image_type is not None)
+        self.type_defaults_button.setEnabled(image_type is not None)
         self.workspace_type.setToolTip(image_type.label if image_type else "No image type")
 
     def _workspace_type_processing(self):
@@ -1193,11 +1202,7 @@ class MainWindow(QMainWindow):
         self._count_changed(image_type_id, effective_count(instance, image_type) + 1)
 
     def _edit_type_processing(self, image_type_id):
-        instance, template = self._selected()
-        image_type = next(t for t in template.image_types if t.id == image_type_id)
-        self._edit_processing(
-            SlotId(instance.id, image_type_id, image_type.cardinality.index_origin)
-        )
+        self._edit_defaults("image type in set", image_type_id)
 
     def _type_information(self, image_type):
         """One shared description per declared image type, not one long copy per slot."""
@@ -1638,7 +1643,7 @@ class MainWindow(QMainWindow):
         if path:
             self._assign_path(slot, Path(path))
 
-    def _edit_processing(self, slot, scope="image type in set"):
+    def _edit_processing(self, slot):
         if not self.document or self._exclusive_operation:
             return
         from isc.desktop.processing_dialog import ProcessingDialog
@@ -1656,7 +1661,7 @@ class MainWindow(QMainWindow):
         )
         if asset and asset.is_derivative and asset.original_reference is None:
             source = None
-        dialog = ProcessingDialog(self.document, slot, source, self, scope)
+        dialog = ProcessingDialog(self.document, slot, source, self)
         if asset and asset.is_derivative and asset.original_reference is None:
             dialog.status.setText(
                 "Untouched original discarded. Disable processing to copy the "
@@ -1674,17 +1679,46 @@ class MainWindow(QMainWindow):
             self._changed()
 
     def _edit_selected_processing(self, scope):
-        if not self.document:
+        self._edit_defaults(scope)
+
+    def _edit_defaults(self, scope, image_type_id=None):
+        if not self.document or self._exclusive_operation:
             return
-        instance, template = self._selected()
-        if instance and template:
-            slots = generate_slots(instance, template)
-            if slots:
-                self._edit_processing(slots[0], scope)
-                return
-        self._message(
-            "Add a set with an active image slot to edit template-aware processing defaults."
+        from isc.desktop.processing_dialog import ProcessingDefaultsDialog
+
+        instance, _ = self._selected()
+        if scope != "project" and instance is None:
+            return
+        generation = self._generation
+        set_id = instance.id if scope != "project" else None
+        dialog = ProcessingDefaultsDialog(
+            self.document, scope, self, set_id=set_id, image_type_id=image_type_id
         )
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        if accepted:
+            if generation != self._generation:
+                self._message("Project changed; defaults draft was not applied.")
+            elif scope == "project":
+                current = self.document.project
+                current.output = replace(
+                    current.output,
+                    output_format=dialog.project.output.output_format,
+                    processing=dialog.project.output.processing,
+                )
+                self._changed()
+            else:
+                current = next(s for s in self.document.project.sets if s.id == set_id)
+                target = current.overrides
+                if scope == "image type in set":
+                    target = target.setdefault("image_types", {}).setdefault(image_type_id, {})
+                draft = dialog._layer()
+                for key in ("output_format", "processing"):
+                    if key in draft:
+                        target[key] = deepcopy(draft[key])
+                    else:
+                        target.pop(key, None)
+                self._changed()
+        dialog.deleteLater()
 
     def _assign_path(self, slot, path):
         if not self.document or not self._confirm_slot(slot, "Replace"):

@@ -34,10 +34,23 @@ inactive groups inherit. Optional fields/defaults:
 | `background_model` | `inspyrenet-base`; optional inherited selection, or `u2netp`; does not enable removal |
 | `representative` | false; explicit consent to single-representative processing |
 
-The compact selected-slot editor can edit project/set/image-type-in-set scopes without
-filling the grid with encoder controls. Zero target controls mean inherit/template;
-editing another option does not bake the selected type's recommended dimensions into
-project defaults. A group edit stores the form's options; clear that group to inherit again.
+Use **Project settings → Project processing defaults** even before adding sets. The labelled
+compact button edits project-wide format, resizing, encoding, removal enablement and default
+model. **Set settings → Set processing defaults** edits only the selected set. The workspace
+**Image-type defaults** button / **View → Image-type processing defaults…** targets the selected
+type, even with zero active slots. None of these dialogs uses an image, crop, preview or worker.
+
+Controls show the scope's own overrides: inherit choices, mixed Boolean states, blank background
+and zero dimension/quality values use parent/default values. The summary shows effective values
+for this scope; template-specific format/target fallback is applied when used by an image type.
+Editing another field preserves inheritance. Restore inheritance clears the scope's format and
+processing fields. OK commits just that scope; Cancel leaves it untouched.
+
+The card's processing icon opens **Individual image processing**: crop, original/output
+comparison and per-image removal/model overrides. Its settings are not a shared-defaults editor.
+All dropdowns have persistent adjacent labels. Short option tooltips explain choices; the former
+Processing help description box and scope dropdown are removed (DEC-043). Image-type authored
+descriptions still use their own existing information controls.
 
 Per-slot choices are independent of shared assets and defaults:
 
@@ -59,8 +72,8 @@ the complete rectangle must be inside [0,1]². Omitted crop means no manual crop
 canvas initially shows the largest centred rectangle matching the target aspect, or
 the full image without a target. Drag inside to move and edges/corners to resize;
 Reset uses the largest rectangle again. Canvas resizing never changes coordinates.
-An explicit target-aspect change shrinks an existing crop about its centre to fit the
-new ratio; reset can enlarge it. Changing/clearing an assignment resets its crop only,
+Changing shared defaults never rewrites an existing crop. In the individual editor, crop
+handles respect the current target aspect; Reset chooses the largest rectangle for that target. Changing/clearing an assignment resets its crop only,
 retaining inherited processing and explicit slot choices. Count reduction reviews configured
 removed slots for confirmation; untouched generated defaults alone need none. No retained-slot
 reindexing or image reassignment occurs.
@@ -194,27 +207,23 @@ The workspace Grouped/Compact selector is outside the scrolling image area and p
 application state. Type labels stay on cards; a shared Type/info/+ toolbar keeps compact or
 zero-slot types usable. The removed type-heading processing control duplicated each card's
 default scope. View → Selected image type processing retains direct type-scope access alongside
-existing project/set/card controls and the processing dialog's scope selector. Operational
+fixed project/set/type defaults entries and the separate individual-image editor (DEC-043). Operational
 behavior, explicit preview refresh and all processing/export safeguards are unchanged.
 
 
-## Dropdown guidance and safe scrolling (DEC-042)
+## Dropdown guidance and safe scrolling (DEC-042, corrected by DEC-043)
 
-Expand Processing settings, then **Processing help** for selectable/copyable explanations and
-full current dropdown values. Every dropdown has its own visible label and accessible name.
-Closed controls stay compact; popups show complete options with scrolling when necessary.
-Wheel scrolling over a closed control scrolls settings, even if focused. Open the popup to
-scroll its options, or deliberately use mouse/keyboard selection.
+Persistent adjacent labels, short per-option tooltips, bounded closed controls and full-text
+scrollable popups replace the former Processing help box. Wheel input over closed configuration
+dropdowns scrolls settings, even if focused, without changing choices. Deliberate keyboard/mouse
+selection and scrolling inside an opened popup remain available. The shared implementation also
+covers project/set folders, retention, naming choices, layout preference and export review
+policy/actions; it is not applied globally to unrelated widgets or image-type navigation.
 
-Scope chooses the defaults/override layer being edited, not a different slot. Help identifies
-whether that layer has explicit processing overrides; the resize label marks inheritance or
-a scope override, and help names its stored value separately from the effective mode.
-Resolution uses built-in processing
-values, then project → set → image type in set; slot removal/model/crop are applied afterward.
-Format starts at the template choice (otherwise preserve); explicit project/set/type formats
-override it. Inherit uses that fallback. Controls may show effective values when inherited;
-editing writes the existing scope-wide explicit processing record. Restore inheritance removes
-that scope's format and processing overrides. Selecting a model does not enable removal.
+Shared processing scope is chosen by its entry point, not through an image's first slot.
+Resolution still uses built-in processing values, then project → set → image type in set;
+slot removal/model/crop apply afterward. Format starts at the template choice (or preserve),
+then active project/set/type format overrides. Selecting a model never enables removal.
 
 Resize explanations reflect the existing engine, without changing its semantics:
 

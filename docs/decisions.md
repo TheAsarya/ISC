@@ -372,7 +372,7 @@ migration, compatibility aliases or new layout framework. This limited layout de
 full Stage 4 implementation and stays pending owner review after checks.
 
 
-**DEC-042 — selected control refinements, 2026-12-04:** Extend DEC-041 with visible/buddy/
+**DEC-042 — selected control refinements, 2026-12-04 (description-box and slot-scope UI superseded by DEC-043):** Extend DEC-041 with visible/buddy/
 accessible labels on all processing dropdowns and one optional selectable/copyable Processing
 help box in existing settings scrolling. Show complete selected strings, inherited/explicit
 scope state and accurate engine behavior, especially no-upscale Fit/Crop versus exact Pad
@@ -386,3 +386,30 @@ Grouped count operation; disable at maximum and retain type/index order/data. DE
 Type/info/+ toolbar remains, including zero-slot access; per-card addition supplements it.
 Grouped is unchanged. No new framework, schema, aliases, migration or Stage 4 completion.
 Verification is separate from pending owner review: verification/processing-controls.md.
+
+
+**DEC-043 — focused processing-configuration correction, 2026-12-04:** Supersede DEC-042's
+configuration description-box requirement with short per-option tooltips and persistent,
+conventional adjacent labels that receive real rendered layout space. Keep bounded dropdown
+widths and existing authored image-type/field descriptions separate. Accessibility and
+isVisible alone do not prove readable labels: check visible regions, wrap height/width and
+adjacent geometry, including narrow windows and native Windows scaling.
+
+Use the existing ProcessingComboBox for configuration dropdowns elsewhere: folders, retention,
+naming choices, layout preference and reviewed export policy/actions. No global interception
+of unrelated widgets; leave image-type navigation distinct. Closed wheel input scrolls parent
+panels without changing focused selections/drafts/preferences; explicit popup/keyboard/mouse
+selection remains native.
+
+Supersede DEC-037/041/042's first-slot-based project/set/type editor and scope selector with
+fixed-scope labelled defaults forms. Project works without sets/templates/slots/images; set
+and type work without assigned images, and type may have zero active slots. Reuse shared dialog
+controls/detached drafts and the existing effective resolver with optional scope contexts, not
+sentinel slots or a second preference model. Defaults show their own explicit or inherited
+fields and a scope-only effective summary. OK applies only the selected scope's format and
+processing fields after freshness checks; Cancel applies none. Shared-default edits never
+rewrite slot crops (superseding the old simultaneous target/crop adjustment in that workflow).
+Individual-image editing retains only crop/preview and slot removal/model overrides. No
+inference/inspection for defaults, schema/version changes, aliases or migration machinery.
+Existing workers, explicit preview refresh, inheritance, round trips, count controls and export
+safeguards remain. This is a focused supplement pending owner review, not Stage 4 completion.

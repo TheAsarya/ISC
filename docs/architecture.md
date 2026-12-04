@@ -438,7 +438,7 @@ ProcessingDialog retains all controls and preview buffers. One bounded settings 
 is explicitly shown/hidden above a QSplitter; its content remains visible inside it, and
 hiding the entire area removes its layout allocation. Form long-row wrapping, expanding
 fields, minimum-content combo hints and horizontally ignored informational-label hints stop
-long text forcing window width. Long checkbox explanations remain copyable in settings help.
+long text forcing window width. DEC-043 supersedes configuration help boxes with short option tooltips.
 
 Both preview panels contain a compact header and expanding viewport; settings and output/status
 information are outside the panes, so neither loses height to unrelated controls. Splitter
@@ -449,20 +449,38 @@ logic changes and no normalized crop mutation. This uses existing Qt layouts, no
 framework. Detailed geometry/non-regression evidence is in verification/gui-layout.md.
 
 
-## Processing control presentation (DEC-042)
+## Scope-specific configuration presentation (DEC-043)
 
-All six ProcessingDialog dropdowns use desktop.controls.ProcessingComboBox. It bounds closed
-width independently of option text and expands the popup within screen bounds with scrolling
-and unelided text. Visible form labels are buddies and accessible names; the complete selected
-values also appear in selectable/copyable Processing help, opened inside existing settings
-scrolling. Help is read-only presentation, including inherited versus explicit scope state;
-its toggle never mutates the draft or requests pixels. The selected scope controls where edits
-are stored, while the effective recipe remains for the selected slot.
+DEC-043 supersedes DEC-042's shared description-box instruction and the selected-slot scope
+selector. ProcessingDialog retains the original/crop/output workers and detached image draft;
+ProcessingDefaultsDialog uses the same dialog/control builders and draft validation path in a
+fixed-scope mode, creating no canvas, output widgets, image slot, source or worker dependency.
+Project defaults resolve with no set/type/index; set defaults resolve without type/index; image-
+type defaults resolve without an index. core.processing.effective_recipe accepts these omitted
+contexts and uses its existing precedence loop. No sentinel slot/models or second resolver.
 
-A closed combo forwards a cloned wheel event to the containing scroll area's viewport instead
-of QComboBox's selection handler, including when focused. An explicitly open popup retains Qt's
-normal selection/scrolling. Mouse and keyboard behavior is unchanged. No global input filter.
-Compact SlotCard emits its stable SlotId through add_requested; MainWindow routes its type to
-_add_slot / _count_changed, exactly as Grouped. Reflow only sets visibility; current count/max
-controls enablement. Count addition retains existing safeguards and normal card rebuilding;
-layout/help/wheel changes do not inspect, infer or render. No core/services/schema changes.
+Defaults widgets represent own explicit preferences; inherit/mixed/blank/zero sentinel controls
+map to existing omitted/None preference fields, not new serialized values. The effective summary
+is computed for the actual scope, without a more-specific first slot's crop/removal/model.
+Changing one field preserves other inherited choices. MainWindow applies only accepted format/
+processing fields at the chosen project/set/type, after checking document generation; other
+sets/slots/assets and fresh source metadata stay in the current document. Cancel discards the
+detached draft. Image controls retain per-slot removal/model/crop and explicit output refresh.
+Changing defaults does not adjust an existing slot's normalized crop.
+
+QFormLayout keeps two adjacent columns with real Preferred/minimum label hints, wrapping labels
+where needed. Earlier horizontal Ignored label hints allowed zero-width labels despite
+isVisible/accessibility passing; tests now check visible regions, whole-word widths, wrapped
+height and label/control geometry under actual ISC styling. Long field options do not control
+label or dialog width. Short per-option tooltips replace configuration description boxes;
+image-type/field descriptions retain their separate existing presentation.
+
+ProcessingComboBox bounds closed width and expands screen-bound unelided/scrollable popups.
+One closed-wheel handler forwards a cloned event to the containing scroll viewport, even with
+focus. Native deliberate keyboard/mouse/popup behavior remains. The same class is used for
+configuration elsewhere (folders, retention, naming choices, layout preference and export
+policy/actions), not a global event filter; image-type navigation stays a QComboBox.
+
+Compact SlotCard add_requested still routes its stable identity's type to _add_slot /
+_count_changed, exactly as Grouped. This pass does not alter count safeguards, cards/layout
+switching, cache/render/export services or saved contracts. Broader stage status is unchanged.

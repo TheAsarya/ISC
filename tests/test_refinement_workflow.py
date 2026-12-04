@@ -19,6 +19,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
 from isc.core.models import (
+    CropRect,
     FolderPolicy,
     PathReference,
     ProcessingPreferences,
@@ -202,8 +203,8 @@ def test_dialog_close_never_waits_for_running_preview_and_late_delivery_is_safe(
         return real(*args, **kwargs)
 
     monkeypatch.setattr(desktop, "preview_output", blocked)
-    dialog.width.setValue(31)
-    dialog.resize_mode.setCurrentText("fit")
+    dialog.canvas.crop = CropRect(0.1, 0.1, 0.7, 0.7)
+    dialog.use_crop.setChecked(True)
     dialog.request_preview()
     wait(entered.is_set)
     start = time.monotonic()
@@ -236,9 +237,8 @@ def test_explicit_preview_stale_cached_and_whole_output_fit(application, documen
     dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
     wait(lambda: dialog.canvas.isEnabled())
     assert len(calls) == 1 and not calls[0].remove_background and dialog.output_state == "Original"
-    dialog.width.setValue(40)
-    dialog.resize_mode.setCurrentText("fit")
-    dialog.height.setValue(60)
+    dialog.canvas.crop = CropRect(0.1, 0.1, 0.7, 0.7)
+    dialog.use_crop.setChecked(True)
     QTest.qWait(300)
     assert len(calls) == 1 and dialog.output_state == "Stale output"
     dialog.request_preview()

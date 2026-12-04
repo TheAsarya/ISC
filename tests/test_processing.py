@@ -12,7 +12,14 @@ if os.environ.get("ISC_REQUIRE_RUNTIME_TESTS") != "1":
     pytest.importorskip("PIL")
 from PIL import Image, PngImagePlugin
 
-from isc.core.models import CropRect, FormatPreference, PathReference, SlotId, SlotProcessing
+from isc.core.models import (
+    CropRect,
+    FormatPreference,
+    PathReference,
+    ProcessingPreferences,
+    SlotId,
+    SlotProcessing,
+)
 from isc.core.operations import add_set, assign_asset, create_project, register_template
 from isc.core.processing import Recipe, effective_recipe, largest_crop, set_slot_processing
 from isc.services.assets import assign_local_image
@@ -147,7 +154,7 @@ def test_removal_precedes_crop_resize_padding_and_opaque_flattening(source):
     calls = []
 
     class Remove:
-        def remove(self, image, cancel, progress):
+        def remove(self, image, cancel, progress, model_id):
             calls.append(image.size)
             image = Image.new("RGBA", image.size, (200, 0, 0, 0))
             return image
@@ -419,3 +426,90 @@ def test_shared_processed_web_original_respects_other_keep_reference(document, s
         a.is_derivative and a.original_reference.kind == "exported"
         for a in result.document.project.assets
     )
+
+
+def test_model_inheritance_default_slot_override_and_disabled_roundtrip(document):
+    p = document.project
+    s = p.sets[0]
+    t = p.templates[0].template.image_types[0]
+
+    def recipe():
+        return effective_recipe(p, s, t, 1)
+
+    assert recipe().background_model == "inspyrenet-base" and not recipe().remove_background
+    p.output = replace(p.output, processing=ProcessingPreferences(True, background_model="u2netp"))
+    assert recipe().background_model == "u2netp"
+    s.overrides["processing"] = {"active": True, "background_model": "inspyrenet-base"}
+    assert recipe().background_model == "inspyrenet-base"
+    s.overrides["image_types"] = {
+        "portrait": {"processing": {"active": True, "background_model": "u2netp"}}
+    }
+    assert recipe().background_model == "u2netp"
+    crop = CropRect(0.25, 0, 0.5, 1)
+    assignment = s.assignments[:]
+    set_slot_processing(s, SlotProcessing("portrait", 1, crop, False, "inspyrenet-base"))
+    assert recipe().background_model == "inspyrenet-base"
+    assert not recipe().remove_background and recipe().crop == crop and s.assignments == assignment
+    saved = save_project(p, document.path)
+    restored = load_project(saved.path).project
+    assert project_data(restored) == project_data(p)
+    assert effective_recipe(restored, restored.sets[0], t, 1) == recipe()
+    set_slot_processing(s, replace(s.slot_processing[0], background_model=None))
+    assert recipe().background_model == "u2netp" and recipe().crop == crop
+    s.overrides["image_types"]["portrait"]["processing"]["active"] = False
+    assert recipe().background_model == "inspyrenet-base"
+    s.overrides["processing"]["active"] = False
+    assert recipe().background_model == "u2netp"
+
+
+@pytest.mark.parametrize("model_id", ["inspyrenet-base", "u2netp"])
+def test_model_recipe_reaches_preview_review_and_export_without_fallback(
+    document, source, monkeypatch, model_id
+):
+    from types import SimpleNamespace
+
+    import isc.services.processing as processing
+
+    called = []
+
+    def remove(image, cancel, progress, model_id):
+        called.append(model_id)
+        result = image.convert("RGBA")
+        result.putalpha(128)
+        return result
+
+    monkeypatch.setattr(processing, "REMOVER", SimpleNamespace(remove=remove))
+    project = document.project
+    set_slot_processing(
+        project.sets[0],
+        SlotProcessing("portrait", 1, remove_background=True, background_model=model_id),
+    )
+    project.sets[0].overrides["output_format"] = {"active": True, "format": "png"}
+    document = save_project(project, document.path)
+    t = project.templates[0].template.image_types[0]
+    preview = preview_output(source, effective_recipe(project, project.sets[0], t, 1))
+    review = prepare_export(document)
+    assert review.items[0].recipe.background_model == model_id
+    result = execute_export(review, choices(review))
+    assert result.complete and called == [model_id] * 3
+    with Image.open(review.items[0].destination) as exported:
+        assert exported.getchannel("A").getextrema() == (128, 128)
+        assert exported.size == (preview.result.width, preview.result.height)
+    assert source.exists()
+
+
+def test_count_reduction_preserves_independent_model_choice(document):
+    from isc.core.models import Cardinality
+    from isc.core.operations import change_count
+
+    p = document.project
+    entry = p.templates[0]
+    image_type = replace(entry.template.image_types[0], cardinality=Cardinality(0, 4, 1, 1))
+    p.templates[0] = replace(entry, template=replace(entry.template, image_types=(image_type,)))
+    assert change_count(p, "one", "portrait", 2).accepted
+    set_slot_processing(p.sets[0], SlotProcessing("portrait", 2, background_model="u2netp"))
+    assignments = p.sets[0].assignments[:]
+    assert not change_count(p, "one", "portrait", 1).accepted
+    assert p.sets[0].assignments == assignments
+    set_slot_processing(p.sets[0], SlotProcessing("portrait", 2))
+    assert change_count(p, "one", "portrait", 1).accepted

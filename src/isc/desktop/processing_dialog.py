@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from isc.core.models import FormatPreference, ProcessingPreferences
 from isc.core.processing import (
+    BACKGROUND_MODELS,
     FORMATS,
     RESIZES,
     effective_recipe,
@@ -35,7 +36,7 @@ from isc.core.processing import (
     slot_processing,
 )
 from isc.desktop.crop import CropCanvas
-from isc.services.background import MODEL_DESCRIPTION, MODEL_URL, download_model, model_path
+from isc.services.background import descriptor, download_model, model_path
 from isc.services.contracts import describe_validation_error
 from isc.services.imaging import source_signature
 from isc.services.processing import preview_output
@@ -108,6 +109,9 @@ class ProcessingDialog(QDialog):
         self.resize_mode = QComboBox()
         self.resize_mode.addItems(RESIZES)
         form.addRow("Resize", self.resize_mode)
+        self.background_model = QComboBox()
+        self.background_model.addItems(["inherit", *BACKGROUND_MODELS])
+        form.addRow("Background model (scope)", self.background_model)
         dimensions = QWidget()
         dimensions_layout = QHBoxLayout(dimensions)
         dimensions_layout.setContentsMargins(0, 0, 0, 0)
@@ -178,6 +182,10 @@ class ProcessingDialog(QDialog):
         output_layout.addWidget(self.output_info)
         self.remove_background = QCheckBox("Remove background for this slot (local optional model)")
         output_layout.addWidget(self.remove_background)
+        self.slot_model = QComboBox()
+        self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
+        output_layout.addWidget(QLabel("Background model for this slot"))
+        output_layout.addWidget(self.slot_model)
         prepare = QPushButton("Prepare background-removal model…")
         prepare.clicked.connect(self._prepare_model)
         output_layout.addWidget(prepare)
@@ -208,7 +216,7 @@ class ProcessingDialog(QDialog):
         self._load_controls()
         self.building = False
         self.scope.currentIndexChanged.connect(self._load_controls)
-        for control in (self.format, self.resize_mode):
+        for control in (self.format, self.resize_mode, self.background_model):
             control.currentIndexChanged.connect(self._settings_changed)
         for control in (self.width, self.height, self.jpeg_quality, self.webp_quality):
             control.valueChanged.connect(self._settings_changed)
@@ -218,6 +226,7 @@ class ProcessingDialog(QDialog):
         self.canvas.changed.connect(self._crop_changed)
         self.use_crop.toggled.connect(self._slot_changed)
         self.remove_background.toggled.connect(self._slot_changed)
+        self.slot_model.currentIndexChanged.connect(self._slot_changed)
         if source is not None:
             self.request_preview(original=True)
         else:
@@ -256,6 +265,13 @@ class ProcessingDialog(QDialog):
         prefs = (
             asdict(self.project.output.processing) if layer is None else layer.get("processing", {})
         )
+        self.background_model.setCurrentText(
+            prefs.get("background_model")
+            if prefs.get("active") and prefs.get("background_model")
+            else "inherit"
+        )
+        slot = slot_processing(self.instance, self.slot.image_type_id, self.slot.index)
+        self.slot_model.setCurrentText(slot.background_model or "inherit")
         self.width.setValue(prefs.get("width") or 0)
         self.height.setValue(prefs.get("height") or 0)
         self.upscale.setChecked(recipe.allow_upscale)
@@ -274,7 +290,8 @@ class ProcessingDialog(QDialog):
         self.canvas.update()
         self.effective.setText(
             f"Effective format: {recipe.format} — from {recipe.format_origin}; "
-            f"target {recipe.width or 'unset'} × {recipe.height or 'unset'}"
+            f"target {recipe.width or 'unset'} × {recipe.height or 'unset'}; "
+            f"background model: {recipe.background_model}"
         )
         self.building = previous
 
@@ -292,6 +309,8 @@ class ProcessingDialog(QDialog):
             "webp_lossless": self.lossless.isChecked(),
             "representative": self.representative.isChecked(),
         }
+        if self.background_model.currentText() != "inherit":
+            values["background_model"] = self.background_model.currentText()
         if self.width.value():
             values["width"] = self.width.value()
         if self.height.value():
@@ -320,7 +339,10 @@ class ProcessingDialog(QDialog):
             else:
                 self.canvas.crop = largest_crop(*self.canvas.original_size, new_ratio)
             self.canvas.update()
-        self.effective.setText(f"Effective format: {recipe.format} — from {recipe.format_origin}")
+        self.effective.setText(
+            f"Effective format: {recipe.format} - from {recipe.format_origin}; "
+            f"background model: {recipe.background_model}"
+        )
         self.timer.start()
 
     def _inherit(self):
@@ -355,7 +377,16 @@ class ProcessingDialog(QDialog):
                 old,
                 crop=self.canvas.crop if self.use_crop.isChecked() else None,
                 remove_background=self.remove_background.isChecked(),
+                background_model=(
+                    self.slot_model.currentText()
+                    if self.slot_model.currentText() != "inherit"
+                    else None
+                ),
             ),
+        )
+        self.effective.setText(
+            f"Effective format: {self.recipe().format}; "
+            f"background model: {self.recipe().background_model}"
         )
         self.timer.start()
 
@@ -451,15 +482,27 @@ class ProcessingDialog(QDialog):
     def _prepare_model(self):
         from importlib.util import find_spec
 
-        if find_spec("rembg") is None:
+        selected = self.recipe().background_model
+        model = descriptor(selected)
+        required = (
+            ("numpy", "onnxruntime", "rembg") if selected == "u2netp" else ("numpy", "onnxruntime")
+        )
+        if any(find_spec(name) is None for name in required):
             self.status.setText(
-                "Install the optional background-removal extra first; see README setup."
+                f"{model.label}: install the optional background-removal extra first; "
+                "see README setup."
             )
             return
         text = (
-            f"{MODEL_DESCRIPTION}\nDownload from {MODEL_URL}\n"
-            f"Store outside projects: {model_path()}\n"
-            "See docs/background-removal.md for model/software terms. Download now?"
+            f"{model.label} (~{model.size / 1_000_000:.1f} MB); {model.terms}\n"
+            f"Download from {model.url}\n"
+            f"Store outside projects: {model_path(selected)}\n"
+            + (
+                "CPU inference measured several GB of process memory; U2-NetP is lighter.\n"
+                if selected == "inspyrenet-base"
+                else ""
+            )
+            + "See docs/background-removal.md for model/software terms. Download now?"
         )
         if (
             QMessageBox.question(
@@ -475,8 +518,8 @@ class ProcessingDialog(QDialog):
         # Reuse the host's background service adapter for downloads, never GUI-thread I/O.
         if self.parent() is not None and hasattr(self.parent(), "_run_service"):
             self.parent()._run_service(
-                "Download U2-NetP",
-                lambda cancel, progress: download_model(cancel, progress),
+                f"Download {model.label}",
+                lambda cancel, progress: download_model(cancel, progress, model_id=selected),
                 lambda value, error: (
                     None
                     if self.closed

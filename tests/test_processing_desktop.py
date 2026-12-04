@@ -250,3 +250,68 @@ def test_main_window_applies_processing_only_to_same_project_assignment(
         window.dirty = False
         window.close()
         application.processEvents()
+
+
+def test_model_controls_inherit_persist_and_invalidate_without_enabling(application, document):
+    doc, source = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
+    dialog.show()
+    try:
+        wait_until(lambda: dialog.progress.value() == 100)
+        assert dialog.recipe().background_model == "inspyrenet-base"
+        assert not dialog.remove_background.isChecked()
+        original_assignments = dialog.instance.assignments[:]
+        serial = dialog.serial
+        dialog.background_model.setCurrentText("u2netp")
+        assert dialog.serial > serial and dialog.recipe().background_model == "u2netp"
+        assert "u2netp" in dialog.effective.text()
+        assert not dialog.remove_background.isChecked()
+        dialog.slot_model.setCurrentText("inspyrenet-base")
+        assert dialog.recipe().background_model == "inspyrenet-base"
+        dialog.background_model.setCurrentText("u2netp")
+        assert dialog.recipe().background_model == "inspyrenet-base"
+        dialog.slot_model.setCurrentText("inherit")
+        assert dialog.recipe().background_model == "u2netp"
+        dialog.timer.stop()
+        saved = save_project(dialog.project, doc.path)
+        restored = load_project(saved.path).project
+        assert project_data(restored) == project_data(dialog.project)
+        assert dialog.instance.assignments == original_assignments
+        dialog._inherit()
+        assert dialog.recipe().background_model == "inspyrenet-base"
+    finally:
+        dialog.reject()
+
+
+def test_prepare_discloses_effective_selected_model_and_decline_never_downloads(
+    application, document, monkeypatch
+):
+    import importlib.util
+
+    from PySide6.QtWidgets import QMessageBox
+
+    import isc.desktop.processing_dialog as desktop
+
+    doc, _ = document
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), None)
+    seen = []
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
+    monkeypatch.setattr(
+        desktop, "download_model", lambda *a, **k: pytest.fail("download without consent")
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda parent, title, text, *args: seen.append(text) or QMessageBox.StandardButton.No,
+    )
+    try:
+        assert "inspyrenet-base" in dialog.effective.text()
+        dialog._prepare_model()
+        assert "InSPyReNet Base ONNX" in seen[-1] and "395.4 MB" in seen[-1]
+        assert "inspyrenet_base.onnx" in seen[-1] and "outside projects" in seen[-1]
+        dialog.slot_model.setCurrentText("u2netp")
+        dialog._prepare_model()
+        assert "U2-NetP" in seen[-1] and "4.6 MB" in seen[-1] and "u2netp.onnx" in seen[-1]
+        assert not dialog.remove_background.isChecked()
+    finally:
+        dialog.reject()

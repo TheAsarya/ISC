@@ -419,3 +419,19 @@ original. Disclose model terms/download/size/application storage before download
 session and bound cached results; inference off-thread with cooperative cancellation and
 stale-result rejection. Missing dependency/model or failed inference must not substitute
 untreated output silently. No cloud API, mask editor or replacement-background feature.
+
+## Background-model extension (DEC-039)
+
+**REQ-BG-02** Keep removal disabled; default omitted model selection to `inspyrenet-base`,
+with explicit `u2netp` alternative. Active project/set/image-type-in-set settings and per-slot
+model override inherit without changing assignments/crops or enabling removal. Persist
+choices even when dependencies/models are unavailable and removal is disabled.
+**REQ-BG-03** Use only the pinned Base ONNX artifact, fixed batch-one 1024 preprocessing,
+full-resolution soft-mask reconstruction and existing-alpha multiplication. Never repeat
+graph normalization, threshold edges or silently substitute another model/untreated pixels.
+No claim of upstream dynamic-resolution or PyTorch parity without measurement.
+**REQ-BG-04** Explicit disclosed/checksummed streamed model preparation only; no download
+on loading/preview/export. Model-aware fingerprint/revision cache, at most one heavyweight
+session, serialized cancellable inference and changed-file invalidation. Retain U²-NetP's
+verified local rembg integration; optional runtime imports and direct numeric dependencies.
+Separate mocked correctness tests from real local CPU timing/memory/quality evidence.

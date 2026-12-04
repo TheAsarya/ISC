@@ -294,7 +294,7 @@ def change_count(project: Project, set_id: str, image_type_id: str, count: int) 
         s
         for s in instance.slot_processing or ()
         if s.image_type_id == image_type_id
-        and (s.crop is not None or s.remove_background)
+        and (s.crop is not None or s.remove_background or s.background_model is not None)
         and not card.index_origin <= s.index < card.index_origin + count
     ]
     if processing_affected:

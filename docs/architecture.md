@@ -369,3 +369,18 @@ original only after output verification and project save. Shared retained refere
 protect managed content. An original-discarded derivative is identified and cannot be fed
 back through processing implicitly. No generic plugin system, backend server, Undo framework,
 mask editor or cloud integration is introduced. Exact current data/limits: processing.md.
+
+## Two-model background-removal extension
+
+`services.background_models` contains two immutable descriptors and model-specific session,
+preprocessing and full-resolution mask inference functions; no external plugin/adapters.
+`services.background` owns explicit preparation, streamed integrity checks, unchanged-file
+verification reuse, one serialized CPU session, bounded cross-model compressed cache,
+cancellation/errors and shared alpha composition. InSPyReNet imports only numpy/ORT/Pillow;
+U²-NetP retains the lazy rembg LocalSession that prevents automatic model downloading.
+Model IDs in pure effective recipes resolve project/set/type then slot override. Default
+is InSPyReNet, independent of the still-disabled removal choice. Artifact identity/checksum
+and pre/postprocessing revision are part of session/result keys. Switching releases the old
+session; cancellation while queued or after ONNX returns rejects obsolete results. Desktop
+uses the existing async/detached-draft lifecycle and selected-model download consent.
+See background-removal.md for the exact contract, terms, optional setup and measured limits.

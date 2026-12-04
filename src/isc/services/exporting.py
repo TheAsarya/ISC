@@ -291,7 +291,8 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
                     else states[asset.id].digest,
                     f"{rendered.format} {rendered.width}×{rendered.height}; "
                     f"{rendered.representative}; format from {recipe.format_origin}; "
-                    f"resize {recipe.resize}; remove background {recipe.remove_background}",
+                    f"resize {recipe.resize}; remove background {recipe.remove_background} "
+                    f"({recipe.background_model})",
                 )
             except Cancelled:
                 raise
@@ -330,7 +331,8 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         item.recipe = effective_recipe(project, instance, image_type, entry.slot.index)
         item.output_description = (
             f"Requested format {item.recipe.format} ({item.recipe.format_origin}); "
-            f"resize {item.recipe.resize}; remove background {item.recipe.remove_background}"
+            f"resize {item.recipe.resize}; remove background {item.recipe.remove_background} "
+            f"({item.recipe.background_model})"
         )
         item.warnings = list(
             dict.fromkeys(

@@ -1,9 +1,86 @@
-# Optional automatic background removal
+# Optional local background removal
 
-Selected 2026-12-03: **rembg 2.0.88**, CPU ONNX Runtime, explicit **U²-NetP**. No
-cloud API, default-model auto-selection, mask editor or replacement-background feature.
-Images stay local. Model output is a best-effort salient-object mask; the small model
-can miss hair/transparent objects or keep the wrong subject. Owner inspection is required.
+Current selection (2026-12-04, DEC-039): **InSPyReNet Base ONNX is the default model**.
+Removal remains **off** per slot. **U²-NetP/rembg 2.0.88** remains an explicit alternative.
+This owner amendment supersedes the attachment's evaluation-only U²-NetP default.
+Images stay local; no cloud API, mask editor, background replacement or implicit fallback.
+
+## Model selection and preparation
+
+Install the optional extra, then restart ISC:
+
+```text
+uv sync --locked --extra desktop --extra imaging --extra background-removal
+```
+
+Ordinary ISC/core/processing needs no removal dependencies or model. The extra declares
+numpy and CPU ONNX Runtime directly, alongside rembg. No PyTorch, torchvision or
+transparent-background runtime installation is needed. InSPyReNet never imports rembg.
+Windows may need the Visual C++ 2019-or-newer runtime. This is development CPU verification,
+not every-Windows-version or packaged-release certification.
+
+Optional `background_model` values are `inspyrenet-base` and `u2netp`. Active project
+`output.processing`, set `overrides.processing`, then image-type-in-set processing
+settings supply defaults; optional `slot_processing[].background_model` overrides them.
+Omission inherits and ultimately resolves to InSPyReNet. Selection never enables removal.
+The editor shows the effective model, scope and slot selectors with `inherit`, plus the
+existing Restore inheritance action. Choices save even with removal off/missing dependencies.
+No version dispatch, aliases, migration or alternate representations are added.
+
+Prepare model acts on the effective selected model. A default-No confirmation discloses
+identity, terms, source, approximate size and exact local destination **before** downloading:
+
+| Model | Actual pinned size | Application model filename |
+| --- | --- | --- |
+| InSPyReNet Base ONNX v1.0.0 | 395,399,874 bytes (~395.4 MB / 377.1 MiB) | `inspyrenet_base.onnx` |
+| U²-NetP | 4,574,861 bytes (~4.57 MB / 4.36 MiB) | `u2netp.onnx` |
+
+Windows storage: `%LOCALAPPDATA%\ISC\models\`; non-Windows fallback:
+`~/.local/share/ISC/models/`. Models never live in projects or thumbnail caches.
+Optional Python packages add their own installation size. InSPyReNet is substantially
+heavier than U²-NetP (several GB of process memory measured); see the evaluation record.
+
+Streaming downloads are size-bounded, cancellable, checked in chunks, and atomically
+published from a temporary file. Failure preserves an existing model. Opening, previewing
+and exporting never download. Missing/corrupt models, dependencies or inference failures
+produce model-specific actionable errors: prepare/install or disable removal. No silent
+model fallback or untreated export. Source files remain unchanged.
+
+## InSPyReNet sources, terms and fixed-input contract
+
+Primary sources checked 2026-12-04:
+
+- [Published export and attribution](https://github.com/yashmishra12/inspyrenet-onnx):
+  unmodified upstream Base weights repackaged as ONNX, MIT terms; references checkpoint
+  from transparent-background 1.2.12. This is documentary attribution, not an ISC training claim.
+- [Release v1.0.0](https://github.com/yashmishra12/inspyrenet-onnx/releases/tag/v1.0.0)
+  and [GitHub release metadata](https://api.github.com/repos/yashmishra12/inspyrenet-onnx/releases/tags/v1.0.0):
+  asset size and SHA-256 verified against actual downloaded bytes. Pinned artifact:
+  https://github.com/yashmishra12/inspyrenet-onnx/releases/download/v1.0.0/inspyrenet_base.onnx
+- SHA-256: `31b7b16a77407d0c4a0d00c6c0e2790a53dacf8c0baf0eaa8ab0cc094951d016`.
+- [Export script](https://github.com/yashmishra12/inspyrenet-onnx/blob/main/export_onnx.py):
+  opset 17, named input/output, fixed 1024 square, dynamic batch. Actual graph inspection
+  confirmed opset/input and terminal sigmoid/min/max normalization operations. ORT metadata
+  declares symbolic output spatial dimensions; actual output is checked as `[1,1,1024,1024]`.
+- [Upstream inference](https://github.com/plemeri/transparent-background/blob/1.2.12/transparent_background/InSPyReNet.py)
+  applies sigmoid then min/max normalization; ISC does neither again.
+- [Upstream preprocessing/restoration](https://github.com/plemeri/transparent-background/blob/1.2.12/transparent_background/Remover.py)
+  and [utilities](https://github.com/plemeri/transparent-background/blob/1.2.12/transparent_background/utils.py):
+  RGB, bilinear fixed resize, /255, ImageNet means/std, tensor layout; restoration uses
+  bilinear `align_corners=True`. ISC implements the fixed-input case only. Upstream's
+  normal Base path can use dynamic resolution; **no equivalence/parity is claimed**.
+- MIT copyright/permission notices retained in
+  [export notice](../src/isc/notices/inspyrenet-onnx-MIT.txt) and
+  [upstream notice](../src/isc/notices/transparent-background-MIT.txt), included in the wheel.
+  No licence for ISC itself is selected; release redistribution still needs its own review.
+
+ISC uses RGB bilinear resize to 1024x1024, float32 /255, means [0.485,0.456,0.406],
+standard deviations [0.229,0.224,0.225], contiguous batch-one NCHW. The full-resolution
+soft foreground mask is reconstructed by endpoint-aligned bilinear interpolation without
+PyTorch or thresholding; malformed shapes, nonfinite or out-of-range values fail clearly.
+Shared code multiplies this mask with existing alpha while leaving RGB content unchanged.
+Order stays orientation -> removal -> crop -> resize/pad -> final encoding. PNG/WebP
+preserve alpha; JPEG/BMP flatten with the configured colour. Original/output comparison stays.
 
 ## Sources and terms checked
 
@@ -19,40 +96,29 @@ weights. ISC does not bundle model weights and does not select a licence for ISC
 Dataset and redistribution obligations need release-specific review; no paid/cloud model
 terms are implicitly accepted. BRIA/default rembg or third-party hosted API models are not used.
 
-## Setup and first use
+## Shared lifecycle and verification
 
-Ordinary processing needs only desktop/imaging extras. Optional removal setup:
+A small built-in descriptor registry and model-specific session/mask functions serve only
+these two models. Shared preparation, lifecycle, errors, alpha composition and cache live
+in `services.background`; model details live in `services.background_models`. Core resolves
+only serializable identifiers/recipes and has no numeric runtime or I/O imports.
 
-```text
-uv sync --locked --extra desktop --extra imaging --extra background-removal
-```
+Inference is serialized with cancellable lock waiting. Retain at most one heavyweight CPU
+session; release it before switching models. File identity includes path, size, timestamps
+and file identity; successful integrity verification is reused only while unchanged. After
+changes, rehash/reload before use. Source content, artifact identity/checksum, model ID and
+pre/postprocessing revision distinguish cached results across models. Compressed cache is
+bounded to eight entries / 32 MiB globally across models, independent of the derived cache.
+Checksummed model reads stream in 1 MiB chunks; never load the whole artifact just to hash it.
 
-Restart ISC after installing dependencies. Windows may also need Microsoft's Visual C++
-runtime noted above. No GPU/CUDA installation is required. The locked Windows verification
-used ONNX Runtime 1.32.0; this is not packaged-release or every-Windows-version certification.
-The optional extra includes ONNX Runtime and scientific Python dependencies; their install
-downloads/disk usage are additional to the model-weight size disclosed below.
+Inference/download work is off the GUI thread. Cancellation is checked while waiting and
+between phases/chunks. A running ONNX operation may finish before cancellation takes effect;
+its cancelled/stale result cannot update the preview or authorize export. Model selection
+invalidates pending previews without changing assignments/crops/other settings. File changes
+during inference fail rather than publishing results from a superseded model.
 
-The per-slot Remove background checkbox is off by default. It runs before crop/resize/pad
-and final encoding, preserves existing alpha, and is saved independently of shared sources.
-Original and output are shown separately in the selected-slot editor. PNG/WebP preserve
-the mask's alpha; JPEG/BMP flatten against the configured RGB background.
-
-Prepare model discloses the model, terms, source, approximate 4.7 MB download and destination
-before offering a default-No confirmation. Actual ONNX size verified: 4,574,861 bytes
-(about 4.57 MB / 4.36 MiB). Source:
-[rembg U2-NetP ONNX release](https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx).
-Windows storage is `%LOCALAPPDATA%\ISC\models\u2netp.onnx`; non-Windows fallback is
-`~/.local/share/ISC/models/u2netp.onnx`. It is application data, separate from project
-originals and evictable thumbnails. Download uses a verified temporary file and atomic
-publication, size bound and cancellation; it does not overwrite a good model on failure.
-
-Opening a project, previewing or exporting never downloads a model. Missing/corrupt model,
-missing optional package/runtime or inference failure produces an operation-specific error;
-disable removal to proceed without it. ISC never substitutes an untreated export silently.
-The local session adapter returns only the verified selected file and prevents rembg's
-automatic download/default selection. One CPU session is reused; compressed results are
-bounded. A running ONNX kernel is not interruptible; cancellation prevents its result from
-being applied or exported after the kernel returns. Normal tests use fake dependencies/
-masks and controlled download bytes. Real inference verification is opt-in and does not
-download within the test; see [verification](verification/processing.md).
+Normal tests use small controlled bytes and mocked inference: no network or heavy model
+loads. Separate real Windows CPU results, memory definitions, source dimensions and missing
+PyTorch comparison are in [InSPyReNet evaluation](verification/inspyrenet.md). The earlier
+[U²-NetP processing checkpoint](verification/processing.md) is historical evidence.
+The extension is implemented / pending owner inspection only after delivery checks pass.

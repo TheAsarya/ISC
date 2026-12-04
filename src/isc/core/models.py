@@ -204,6 +204,7 @@ class SlotProcessing:
     index: int
     crop: CropRect | None = None
     remove_background: bool = False
+    background_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +239,7 @@ class ProcessingPreferences:
     webp_quality: int | None = None
     webp_lossless: bool | None = None
     representative: bool | None = None
+    background_model: str | None = None
 
 
 @dataclass(frozen=True)

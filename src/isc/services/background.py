@@ -1,4 +1,4 @@
-"""Optional local U2-NetP inference. No automatic download on preview/export."""
+"""Explicit preparation and shared local mask lifecycle; never implicit network I/O."""
 
 import hashlib
 import io
@@ -9,58 +9,99 @@ from pathlib import Path
 from threading import Lock
 from urllib.request import urlopen
 
+from isc.core.processing import DEFAULT_BACKGROUND_MODEL
+from isc.services.background_models import MODELS, create_session, dependencies, infer_mask
 from isc.services.web_import import Cancelled, check_cancel
-
-MODEL_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
-MODEL_MD5 = "8e83ca70e441ab06c318d82300c84806"
-MODEL_DESCRIPTION = "U2-NetP (~4.7 MB), Apache-2.0; local CPU inference, rembg (MIT)."
-
-
-def model_path():
-    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
-    return base / "ISC" / "models" / "u2netp.onnx"
 
 
 class BackgroundUnavailable(ValueError):
     pass
 
 
-def verified_model(path):
-    if not path.is_file():
-        raise BackgroundUnavailable(
-            f"Remove background needs U2-NetP at {path}. Use Prepare model, or disable removal."
-        )
-    if path.stat().st_size > 8 * 1024 * 1024:
-        raise BackgroundUnavailable("Unexpected background model size; prepare it again")
-    if hashlib.md5(path.read_bytes()).hexdigest() != MODEL_MD5:
-        raise BackgroundUnavailable(
-            "Background model checksum is invalid; prepare it again or disable removal"
-        )
-    return path
+def descriptor(model_id):
+    try:
+        return MODELS[model_id]
+    except KeyError as error:
+        raise BackgroundUnavailable(f"Unknown background model: {model_id}") from error
 
 
-def download_model(cancel=None, progress=lambda value, message: None):
-    """Called only after GUI disclosure/approval, never by inference."""
+def model_path(model_id=DEFAULT_BACKGROUND_MODEL):
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
+    return base / "ISC" / "models" / descriptor(model_id).filename
+
+
+_VERIFIED = OrderedDict()
+_VERIFY_LOCK = Lock()
+
+
+def fingerprint(path):
+    stat = path.stat()
+    return (str(path.resolve()), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
+
+
+def verified_model(path, model_id=DEFAULT_BACKGROUND_MODEL, cancel=None):
+    model = descriptor(model_id)
+    try:
+        identity = fingerprint(path)
+        with _VERIFY_LOCK:
+            if _VERIFIED.get((model_id, identity)) == model.checksum:
+                return identity
+        if identity[1] != model.size:
+            raise BackgroundUnavailable(
+                f"{model.label} model size/checksum is invalid; Prepare model again"
+            )
+        digest = hashlib.new(model.algorithm)
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                check_cancel(cancel)
+                digest.update(chunk)
+        if digest.hexdigest() != model.checksum or fingerprint(path) != identity:
+            raise BackgroundUnavailable(
+                f"{model.label} checksum is invalid or file changed; Prepare model again"
+            )
+        check_cancel(cancel)
+        with _VERIFY_LOCK:
+            _VERIFIED[(model_id, identity)] = model.checksum
+            while len(_VERIFIED) > 8:
+                _VERIFIED.popitem(last=False)
+        return identity
+    except OSError as error:
+        raise BackgroundUnavailable(
+            f"{model.label} unavailable at {path}. Use Prepare model, or disable removal: {error}"
+        ) from error
+
+
+def download_model(
+    cancel=None, progress=lambda value, message: None, model_id=DEFAULT_BACKGROUND_MODEL
+):
+    """Only called after disclosure/consent. Stream verification; preserve old file on failure."""
     check_cancel(cancel)
-    target = model_path()
+    model = descriptor(model_id)
+    target = model_path(model_id)
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".u2netp-", dir=target.parent)
+    fd, temporary = tempfile.mkstemp(prefix=f".{model.id}-", dir=target.parent)
     temporary = Path(temporary)
     try:
-        with os.fdopen(fd, "wb") as stream, urlopen(MODEL_URL, timeout=10) as response:
-            size = int(response.headers.get("Content-Length", 0))
+        with os.fdopen(fd, "wb") as stream, urlopen(model.url, timeout=10) as response:
             total = 0
             while chunk := response.read(64 * 1024):
                 check_cancel(cancel)
                 total += len(chunk)
-                if total > 8 * 1024 * 1024:
-                    raise ValueError("Unexpected model size; download cancelled")
+                if total > model.size:
+                    raise BackgroundUnavailable(f"{model.label}: unexpected model download size")
                 stream.write(chunk)
-                progress(min(99, int(total * 100 / size)) if size else 0, "Downloading U2-NetP")
+                progress(min(99, int(total * 100 / model.size)), f"Downloading {model.label}")
+            stream.flush()
+            os.fsync(stream.fileno())
         check_cancel(cancel)
-        verified_model(temporary)
+        verified_model(temporary, model_id, cancel)
+        check_cancel(cancel)
         os.replace(temporary, target)
         return str(target)
+    except Cancelled:
+        raise
+    except Exception as error:
+        raise BackgroundUnavailable(f"{model.label} preparation failed: {error}") from error
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -69,62 +110,81 @@ class BackgroundRemover:
     def __init__(self, budget=32 * 1024 * 1024):
         self.lock = Lock()
         self.session = None
+        self.session_key = None
         self.cache = OrderedDict()
         self.budget = budget
 
-    def remove(self, image, cancel=None, progress=lambda value, message: None):
+    def remove(
+        self,
+        image,
+        cancel=None,
+        progress=lambda value, message: None,
+        model_id=DEFAULT_BACKGROUND_MODEL,
+    ):
         from PIL import Image, ImageChops
 
         check_cancel(cancel)
-        try:
-            import onnxruntime as ort
-            from rembg.sessions.u2netp import U2netpSession
-        except (ImportError, OSError) as error:
-            raise BackgroundUnavailable(
-                "Remove background is unavailable. Install ISC's background-removal extra "
-                "(uv sync --extra desktop --extra imaging --extra background-removal), "
-                f"and the Windows Visual C++ runtime, or disable removal. {error}"
-            ) from error
-        path = verified_model(model_path())
-        # Compressed results only; the oriented full-resolution input is released by caller.
-        key = (image.size, hashlib.sha256(image.tobytes()).digest(), path.stat().st_mtime_ns)
+        model = descriptor(model_id)
         while not self.lock.acquire(timeout=0.1):
             check_cancel(cancel)
         try:
             check_cancel(cancel)
+            if self.session_key and self.session_key[0] != model_id:
+                self.session = None
+                self.session_key = None
+            try:
+                dependencies(model_id)
+            except (ImportError, OSError) as error:
+                raise BackgroundUnavailable(
+                    f"{model.label} unavailable. Install ISC's background-removal extra "
+                    "(uv sync --extra desktop --extra imaging --extra background-removal) "
+                    f"and Windows Visual C++ runtime, or disable removal. {error}"
+                ) from error
+            path = model_path(model_id)
+            identity = verified_model(path, model_id, cancel)
+            session_key = (model_id, identity, model.checksum, model.revision)
+            # Release the previous heavyweight model before creating another one.
+            if self.session_key != session_key:
+                self.session = None
+                self.session_key = None
+            rgba = image.convert("RGBA")
+            key = (session_key, rgba.size, hashlib.sha256(rgba.tobytes()).digest())
+            check_cancel(cancel)
             if key in self.cache:
                 self.cache.move_to_end(key)
-                return Image.open(io.BytesIO(self.cache[key])).convert("RGBA")
+                result = Image.open(io.BytesIO(self.cache[key])).convert("RGBA")
+                check_cancel(cancel)
+                return result
             if self.session is None:
-
-                class LocalSession(U2netpSession):
-                    @classmethod
-                    def download_models(cls, *args, **kwargs):
-                        return str(path)  # Deliberately prevents rembg's automatic download.
-
-                options = ort.SessionOptions()
-                options.intra_op_num_threads = 2
-                options.inter_op_num_threads = 1
-                self.session = LocalSession("u2netp", options, providers=["CPUExecutionProvider"])
-            progress(20, "Removing background locally (CPU)")
-            mask = self.session.predict(image)[0]
-            check_cancel(cancel)  # A running ONNX kernel is not interruptible.
-            result = image.convert("RGBA")
-            result.putalpha(ImageChops.multiply(result.getchannel("A"), mask.convert("L")))
+                progress(10, f"Loading {model.label} (CPU)")
+                self.session = create_session(model, path)
+                self.session_key = session_key
+            check_cancel(cancel)
+            progress(20, f"Removing background with {model.label} (CPU)")
+            mask = infer_mask(model, self.session, rgba, cancel)
+            check_cancel(cancel)  # A running ONNX operation is not interruptible.
+            if fingerprint(path) != identity:
+                self.session = None
+                self.session_key = None
+                raise BackgroundUnavailable(f"{model.label} file changed during inference; retry")
+            rgba.putalpha(ImageChops.multiply(rgba.getchannel("A"), mask))
             output = io.BytesIO()
-            result.info.clear()
-            result.save(output, "PNG")
+            rgba.info.clear()
+            rgba.save(output, "PNG")
             payload = output.getvalue()
+            check_cancel(cancel)
             if len(payload) <= self.budget:
                 self.cache[key] = payload
                 while len(self.cache) > 8 or sum(map(len, self.cache.values())) > self.budget:
                     self.cache.popitem(last=False)
-            return result
+            return rgba
         except Cancelled:
             raise
         except Exception as error:
+            self.session = None
+            self.session_key = None
             raise BackgroundUnavailable(
-                f"Remove background failed; disable removal to continue without it: {error}"
+                f"{model.label} removal failed; prepare the model or disable removal: {error}"
             ) from error
         finally:
             self.lock.release()

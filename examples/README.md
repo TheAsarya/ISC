@@ -123,3 +123,12 @@ copy full paths from its details panel; unresolved conflicts still need an expli
 Current processing support and metadata/retention limits are defined in
 [processing.md](../docs/processing.md). Template outputs are default recommendations for ISC encoding,
 not evidence of successful game integration. Original and processed references remain distinct.
+
+## Optional removal model comparison
+
+Current removal controls default to the selected InSPyReNet Base model but remain off.
+These empty-assignment examples inherit that default without requiring model preparation.
+U²-NetP is available through processing scope/slot model selectors; selection alone does
+not enable removal or download anything. Prepare only after reviewing the selected model's
+size/source/location disclosure. See ../docs/background-removal.md for setup and measured
+resource costs. No example artwork or cutouts are bundled, and model quality is owner-reviewed.

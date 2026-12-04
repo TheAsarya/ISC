@@ -585,3 +585,15 @@ formats, existing preference activation/precedence, encoder options, RGBA backgr
 crop/removal records, output/original references and safe retention. It supersedes earlier
 preserve-only/future-processing descriptions. Both schema annotations remain informational;
 current shape validation, not version dispatch, determines acceptance.
+
+## Optional background-model selection (current)
+
+`output.processing.background_model`, set `overrides.processing.background_model`, and
+`overrides.image_types.<id>.processing.background_model` accept `inspyrenet-base` or `u2netp`.
+As with other processing fields, only active groups overlay supplied values; omission inherits.
+An optional `slot_processing[].background_model` overrides those defaults independently of
+`remove_background` (which remains false by default). Final omitted selection resolves to
+InSPyReNet Base ONNX, per owner amendment. Restoring slot inheritance omits its selection;
+restoring scope inheritance clears its group. Saving/loading does not require the selected
+backend when unused. No annotation change, migrations, aliases or alternate shapes.
+Full example and current pipeline/lifecycle: processing.md and background-removal.md.

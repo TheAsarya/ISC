@@ -147,7 +147,9 @@ def render_uncached(
         image = oriented.convert("RGBA")
         check_cancel(cancel)
         if recipe.remove_background:
-            image = (remover or REMOVER).remove(image, cancel, progress)
+            image = (remover or REMOVER).remove(
+                image, cancel, progress, model_id=recipe.background_model
+            )
         if recipe.crop:
             image = _crop(image, recipe.crop)
         check_cancel(cancel)

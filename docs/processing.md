@@ -30,6 +30,7 @@ inactive groups inherit. Optional fields/defaults:
 | `jpeg_quality` | 90, range 1–100 |
 | `webp_quality` | 90, range 1–100 |
 | `webp_lossless` | false |
+| `background_model` | `inspyrenet-base`; optional inherited selection, or `u2netp`; does not enable removal |
 | `representative` | false; explicit consent to single-representative processing |
 
 The compact selected-slot editor can edit project/set/image-type-in-set scopes without
@@ -43,9 +44,14 @@ Per-slot choices are independent of shared assets and defaults:
 "slot_processing": [
   {"image_type_id": "portrait", "index": 1,
    "crop": {"x": 0.1, "y": 0.0, "width": 0.8, "height": 1.0},
-   "remove_background": false}
+   "remove_background": false, "background_model": "inspyrenet-base"}
 ]
 ```
+
+Omitted slot `background_model` inherits active project/set/image-type-in-set settings,
+then the InSPyReNet default. Scope/slot selectors restore inheritance independently of
+removal. Model changes preserve crop, assignments and unrelated choices. See
+[model lifecycle and terms](background-removal.md).
 
 Crop coordinates are normalized to the EXIF-oriented original. Width/height are positive;
 the complete rectangle must be inside [0,1]². Omitted crop means no manual crop. The

@@ -309,3 +309,17 @@ Removal is off per slot by default, before geometry and encoding. Reuse session 
 compressed cache; unavailable/error/cancelled/stale results do not silently become untreated
 exports. Real inference evidence is separate from network-independent mocked integration.
 No mask editor, background-image replacement or animation editing.
+
+**DEC-039 — selected extension, 2026-12-04:** Add only InSPyReNet Base ONNX v1.0.0 beside
+existing U²-NetP. The owner's latest instruction supersedes both DEC-038's U²-NetP default
+and the attachment's evaluation-only default: omitted selection now resolves to InSPyReNet;
+removal remains off. Active project/set/type processing fields and independent optional slot
+model selection inherit without source/crop changes. Use a small built-in descriptor registry,
+model-specific sessions/masks and shared preparation/lifecycle/alpha/cache. Pin actual release
+size/SHA-256; retain MIT upstream notices. No PyTorch/transparent-background runtime or
+implicit downloads/fallback. Fixed 1024 input and align-corners reconstruction do not assert
+parity with upstream dynamic-resolution/PyTorch. Keep one heavyweight CPU session, release on
+switch, revalidate changed files and key bounded results by artifact/pre/post revision.
+Actual private-input evaluation and measured resource costs are recorded separately; no
+artwork is bundled or quality guarantee inferred. Existing stage numbers/status remain;
+this focused extension is pending owner inspection after passing checks.

@@ -226,6 +226,8 @@ does not require its packages. Install explicitly with:
 uv sync --locked --extra desktop --extra imaging --extra background-removal
 ```
 
-The editor discloses a roughly 4.7 MB U²-NetP download and application-level storage before
+InSPyReNet Base ONNX is the default selected model; U²-NetP remains available. Selection
+never enables removal. The editor discloses the selected download (about 395 MB for
+InSPyReNet, 4.7 MB for U²-NetP) and application-level storage before
 offering Prepare model. Preview/export do not automatically download. Missing dependencies
 or model block only requested removal; disable it to continue. No image upload/cloud backend.

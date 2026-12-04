@@ -284,3 +284,20 @@ normal-suite real-model opt-in. Ruff, all 11 example contracts/semantic/parity/r
 source/wheel builds and installed encoders/GUI processing without rembg passed. Actual local
 CPU removal produced transparent PNG and flattened JPEG while preserving original bytes;
 this is not game/photographic quality or packaged-release certification.
+
+## Focused InSPyReNet extension (DEC-039)
+
+Add pinned InSPyReNet Base ONNX alongside U²-NetP and make it the selected-model default
+per the owner's final instruction, while leaving removal off. Only background backend,
+selection/inheritance, preparation/lifecycle and verification scope is added. No Stage 4
+completion, broader drag-source/scale/packaging acceptance or numbered stage change.
+Delivery checks and real Windows CPU measurements are recorded in
+[InSPyReNet verification](verification/inspyrenet.md); implementation remains pending owner
+inspection, separate from the accepted browser/export baseline.
+
+DEC-039 delivery checks passed: **463 passed / 3 skipped / 4 existing Qt warnings**;
+Ruff, all 11 examples, locked setup, builds/archive inspection and isolated installed-wheel
+preview/export without removal dependencies passed. Separate final prepared-model tests:
+2 passed; real Windows CPU evaluation covered both models on the same five inputs including
+three owner-supplied photos. Source originals unchanged; no photos/cutouts/models bundled.
+Extension implemented / pending owner inspection; no Stage 4 completion or quality parity claim.

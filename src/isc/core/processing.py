@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass, replace
 from isc.core.models import CropRect, ProcessingPreferences, SlotProcessing
 
 FORMATS = ("preserve", "png", "jpeg", "webp", "bmp")
+BACKGROUND_MODELS = ("inspyrenet-base", "u2netp")
+DEFAULT_BACKGROUND_MODEL = "inspyrenet-base"
 RESIZES = ("none", "fit", "crop", "pad")
 
 
@@ -23,6 +25,7 @@ class Recipe:
     representative: bool = False
     crop: CropRect | None = None
     remove_background: bool = False
+    background_model: str = DEFAULT_BACKGROUND_MODEL
 
 
 def effective_recipe(project, instance, image_type, index):
@@ -60,6 +63,8 @@ def effective_recipe(project, instance, image_type, index):
         ),
         None,
     )
+    if slot and slot.background_model is not None:
+        settings["background_model"] = slot.background_model
     return Recipe(
         chosen,
         origin,

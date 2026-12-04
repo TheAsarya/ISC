@@ -584,6 +584,12 @@
             },
             "representative": {
               "type": "boolean"
+            },
+            "background_model": {
+              "enum": [
+                "inspyrenet-base",
+                "u2netp"
+              ]
             }
           },
           "additionalProperties": false
@@ -1033,6 +1039,12 @@
                         },
                         "representative": {
                           "type": "boolean"
+                        },
+                        "background_model": {
+                          "enum": [
+                            "inspyrenet-base",
+                            "u2netp"
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -1095,6 +1107,12 @@
                   },
                   "representative": {
                     "type": "boolean"
+                  },
+                  "background_model": {
+                    "enum": [
+                      "inspyrenet-base",
+                      "u2netp"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -1182,6 +1200,12 @@
                 },
                 "remove_background": {
                   "type": "boolean"
+                },
+                "background_model": {
+                  "enum": [
+                    "inspyrenet-base",
+                    "u2netp"
+                  ]
                 }
               },
               "required": [

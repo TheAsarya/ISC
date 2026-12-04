@@ -480,3 +480,22 @@ uses the same count-change operation as settings, shows added slots immediately 
 at maximum. Reviewed reductions identify discarded data, cancel unchanged, confirm atomically,
 preserve retained identities and never delete sources. Compact accessible secondary controls
 prioritize previews. These are one authorized focused pass, not new numbered stages.
+
+## Focused presentation supplement (DEC-041)
+
+**REQ-UI-09** Fixed workspace toolbar Grouped/Compact preference belongs to the application,
+not projects. Grouped starts each declared type on a separate row; Compact uses a continuous
+width-responsive grid. Preserve template/slot order and type labels on cards. Reuse card and
+preview objects when switching/reflowing; issue no inspection/inference/render requests.
+Retain focus/selection and clamp scroll position to the new range where feasible. Keep type
+descriptions, processing and + available without repeated compact-mode headers. Remove the
+redundant type-row processing shortcut while retaining project/set/type/slot access.
+**REQ-UI-10** Compact scrollable settings above comparable Original/crop and Processed output
+panels; hiding settings releases all its layout space to both previews, not an empty frame.
+Reopening shows existing values without draft changes or processing. Wrap/constrain long
+labels and information, keep information selectable/copyable, and keep the dialog resizable
+and initially screen-constrained. Use side-by-side panels where space permits, stacking on
+narrow widths when needed. Each image fits its viewport with aspect preserved; update only
+display transforms on resize/collapse/reflow, retaining cached/stale/processing states and
+normalized crop coordinates. Keep crop handles usable. No schema/processing/data changes,
+compatibility machinery or new layout framework; owner review remains pending.

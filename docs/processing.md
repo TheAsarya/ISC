@@ -178,3 +178,21 @@ full paths are wrapped, scrollable and copyable; partial is initially enabled. E
 reports Image X/Y across every reviewed image, with actual activities rather than invented
 inference percentages. Results separate primary image reports from archives/retention errors
 and keep Close/Open folder outside the full copyable report.
+
+## Current presentation supplement (DEC-041)
+
+The processing settings toggle controls one bounded scrollable region above two comparable
+preview panels. Its content and entered values remain intact while hidden. Collapsing removes
+the entire region from layout and gives both viewports the released space. Slot removal/model
+controls are settings, not space taken from Processed output. Read-only result/status details
+are below both panels. Long labels/help wrap and scroll without increasing the dialog width;
+help remains selectable/copyable. Default side-by-side panels can stack where natural minimum
+widths require it. Original/crop painting and processed-pixmap fit update on geometry changes
+without image work, cache invalidation or normalized crop changes.
+
+The workspace Grouped/Compact selector is outside the scrolling image area and persists as
+application state. Type labels stay on cards; a shared Type/info/+ toolbar keeps compact or
+zero-slot types usable. The removed type-heading processing control duplicated each card's
+default scope. View → Selected image type processing retains direct type-scope access alongside
+existing project/set/card controls and the processing dialog's scope selector. Operational
+behavior, explicit preview refresh and all processing/export safeguards are unchanged.

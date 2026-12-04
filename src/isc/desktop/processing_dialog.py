@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QSplitter,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -139,7 +140,7 @@ class FitPreview(QLabel):
         super().__init__("Original loaded; refresh output preview")
         self.full_pixmap = None
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setMinimumSize(250, 240)
+        self.setMinimumSize(160, 160)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
 
     def set_source_pixmap(self, pixmap):
@@ -187,23 +188,40 @@ class ProcessingDialog(QDialog):
         self.output_state = "Original"
         self.building = True
         layout = QVBoxLayout(self)
-        settings = QGroupBox("Processing settings")
+        settings = self.settings_content = QGroupBox("Processing settings")
         form = QFormLayout(settings)
-        self.settings_toggle = QPushButton("⚙")
-        self.settings_toggle.setMaximumWidth(32)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        settings.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.settings_toggle = QToolButton()
+        self.settings_toggle.setText("Processing settings")
+        self.settings_toggle.setCheckable(True)
+        self.settings_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.settings_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.settings_toggle.setAccessibleName("Show processing settings")
         self.settings_toggle.setToolTip("Show/hide output, model and scope settings")
-        self.settings_toggle.clicked.connect(lambda: settings.setVisible(not settings.isVisible()))
-        layout.addWidget(self.settings_toggle)
-        settings_scroll = QScrollArea()
-        settings_scroll.setWidgetResizable(True)
-        settings_scroll.setWidget(settings)
-        settings_scroll.setMaximumHeight(300)
-        settings_scroll.setVisible(False)
-        self.settings_toggle.clicked.disconnect()
-        self.settings_toggle.clicked.connect(
-            lambda: settings_scroll.setVisible(not settings_scroll.isVisible())
+        self.settings_scroll = QScrollArea()
+        self.settings_scroll.setWidgetResizable(True)
+        self.settings_scroll.setWidget(settings)
+        settings.show()
+        self.settings_scroll.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
+        self.settings_scroll.setMinimumSize(0, 0)
+        self.settings_scroll.setVisible(False)
+        self.settings_toggle.toggled.connect(self._toggle_settings)
+        self.effective = QLabel()
+        self.effective.setWordWrap(True)
+        self.effective.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.effective.setTextFormat(Qt.TextFormat.PlainText)
+        self.effective.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        settings_bar = QHBoxLayout()
+        settings_bar.addWidget(self.settings_toggle)
+        settings_bar.addWidget(self.effective, 1)
+        layout.addLayout(settings_bar)
         self.scope = QComboBox()
         self.scope.addItems(["project", "set", "image type in set"])
         self.scope.setCurrentText(scope)
@@ -211,9 +229,6 @@ class ProcessingDialog(QDialog):
         self.format = QComboBox()
         self.format.addItems(["inherit", *FORMATS])
         form.addRow("Output format", self.format)
-        self.effective = QLabel()
-        self.effective.setWordWrap(True)
-        form.addRow(self.effective)
         self.resize_mode = QComboBox()
         self.resize_mode.addItems(RESIZES)
         form.addRow("Resize", self.resize_mode)
@@ -233,9 +248,7 @@ class ProcessingDialog(QDialog):
             control.setSpecialValueText("Inherit / template target")
             dimensions_layout.addWidget(control)
         form.addRow("Target width / height", dimensions)
-        self.upscale = QCheckBox(
-            "Allow upscaling (otherwise crop/fit can remain smaller; pad keeps canvas size)"
-        )
+        self.upscale = QCheckBox("Allow upscaling")
         form.addRow(self.upscale)
         self.background = QLineEdit("#ffffff")
         form.addRow("Padding / opaque background (#RRGGBB or #RRGGBBAA)", self.background)
@@ -255,92 +268,127 @@ class ProcessingDialog(QDialog):
             enc_layout.addWidget(control)
         enc_layout.addWidget(self.lossless)
         form.addRow("Encoding", encoders)
-        self.representative = QCheckBox(
-            "Allow only the representative for pixel processing "
-            "(first displayed frame/page or largest ICO; not complete animation/document)"
-        )
+        self.representative = QCheckBox("Allow representative-only processing")
         form.addRow(self.representative)
         inherit = QPushButton("Restore inheritance for this scope")
         inherit.clicked.connect(self._inherit)
         form.addRow(inherit)
-        layout.addWidget(settings_scroll)
-        split = QSplitter()
-        original = QWidget()
-        original_layout = QVBoxLayout(original)
-        original_layout.addWidget(
-            QLabel("Oriented original — move crop inside; drag edges/corners to resize")
+        self.remove_background = QCheckBox("Slot background removal")
+        self.remove_background.setTristate(True)
+        self.remove_background.setToolTip(
+            "Mixed state inherits; checked enables; unchecked disables. "
+            "See effective removal/model above."
         )
-        self.canvas = CropCanvas()
-        self.canvas.setEnabled(False)
-        original_layout.addWidget(self.canvas)
-        row = QHBoxLayout()
-        self.use_crop = QCheckBox("Use crop rectangle for this slot")
+        form.addRow(self.remove_background)
+        self.slot_model = QComboBox()
+        self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
+        form.addRow("Background model for this slot", self.slot_model)
+        prepare = QPushButton("⇩")
+        prepare.setAccessibleName("Prepare background-removal model")
+        prepare.setToolTip("Check/install selected background-removal model")
+        prepare.setMaximumWidth(32)
+        prepare.clicked.connect(self._prepare_model)
+        form.addRow("Model installation", prepare)
+        self.settings_help = QLabel(
+            "With upscaling off, crop/fit may remain smaller; padding retains the target canvas.\n"
+            "Representative-only processing exports the first displayed frame/page or largest ICO, "
+            "not a complete animation or document.\n"
+            "Slot removal: mixed state inherits, checked enables, unchecked disables. "
+            "Selecting a model never enables removal."
+        )
+        form.addRow(self.settings_help)
+        # Wrap informational labels and bound field hints, never the outer dialog width.
+        for label in settings.findChildren(QLabel):
+            label.setWordWrap(True)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+                | Qt.TextInteractionFlag.TextSelectableByKeyboard
+            )
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            label.setMinimumWidth(0)
+        for combo in settings.findChildren(QComboBox):
+            combo.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            combo.setMinimumContentsLength(10)
+            combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self.settings_scroll)
+        self.preview_split = QSplitter()
+        self.preview_split.setChildrenCollapsible(False)
+        self._preview_orientation = None
+        self.original_panel = QWidget()
+        original_layout = QVBoxLayout(self.original_panel)
+        original_layout.setContentsMargins(0, 0, 0, 0)
+        original_header = QHBoxLayout()
+        original_title = QLabel("Original / crop")
+        original_title.setWordWrap(True)
+        original_header.addWidget(original_title, 1)
+        self.use_crop = QCheckBox("Use crop")
         self.reset = QPushButton("↺")
         self.reset.setAccessibleName("Reset to largest crop")
         self.reset.setToolTip("Reset to largest crop")
         self.reset.setMaximumWidth(32)
         self.reset.setEnabled(False)
         self.use_crop.setEnabled(False)
-        self.reset.clicked.connect(self.canvas.reset_crop)
-        row.addWidget(self.use_crop)
-        row.addWidget(self.reset)
-        original_layout.addLayout(row)
-        output = QWidget()
-        output_layout = QVBoxLayout(output)
-        self.output = FitPreview()
-        self.output.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        output_layout.addWidget(self.output, 1)
-        self.output_info = QLabel()
-        self.output_info.setWordWrap(True)
-        self.output_info.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-            | Qt.TextInteractionFlag.TextSelectableByKeyboard
-        )
-        info_scroll = QScrollArea()
-        info_scroll.setWidgetResizable(True)
-        info_scroll.setWidget(self.output_info)
-        info_scroll.setMaximumHeight(80)
-        output_layout.addWidget(info_scroll)
-        self.remove_background = QCheckBox("Slot removal: inherit / enabled / disabled")
-        self.remove_background.setTristate(True)
-        self.remove_background.setToolTip(
-            "Mixed state inherits; checked enables; unchecked disables. "
-            "See effective removal/model above."
-        )
-        output_layout.addWidget(self.remove_background)
-        self.slot_model = QComboBox()
-        self.slot_model.addItems(["inherit", *BACKGROUND_MODELS])
-        output_layout.addWidget(QLabel("Background model for this slot"))
-        output_layout.addWidget(self.slot_model)
-        prepare = QPushButton("⇩")
-        prepare.setAccessibleName("Prepare background-removal model")
-        prepare.setToolTip("Check/install selected background-removal model")
-        prepare.setMaximumWidth(32)
-        prepare.clicked.connect(self._prepare_model)
-        output_layout.addWidget(prepare)
-        split.addWidget(original)
-        split.addWidget(output)
-        layout.addWidget(split, 1)
-        self.progress = QProgressBar()
-        layout.addWidget(self.progress)
-        self.status = QLabel()
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status)
-        cancel_preview = QPushButton("Cancel preview")
-        cancel_preview.clicked.connect(self._cancel)
-        preview_actions = QHBoxLayout()
-        preview_actions.addWidget(cancel_preview)
-        layout.addLayout(preview_actions)
+        self.reset.clicked.connect(lambda: self.canvas.reset_crop())
+        original_header.addWidget(self.use_crop)
+        original_header.addWidget(self.reset)
+        original_layout.addLayout(original_header)
+        self.canvas = CropCanvas()
+        self.canvas.setMinimumSize(160, 160)
+        self.canvas.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.canvas.setEnabled(False)
+        original_layout.addWidget(self.canvas, 1)
+        self.output_panel = QWidget()
+        output_layout = QVBoxLayout(self.output_panel)
+        output_layout.setContentsMargins(0, 0, 0, 0)
+        output_header = QHBoxLayout()
+        output_title = QLabel("Processed output")
+        output_title.setWordWrap(True)
+        output_header.addWidget(output_title, 1)
         refresh_preview = QPushButton("⟳")
         refresh_preview.setAccessibleName("Refresh output preview")
         refresh_preview.setToolTip("Refresh output preview explicitly")
         refresh_preview.setMaximumWidth(32)
         refresh_preview.clicked.connect(lambda: self.request_preview())
-        preview_actions.addWidget(refresh_preview)
-        preview_actions.addStretch()
+        output_header.addWidget(refresh_preview)
+        output_layout.addLayout(output_header)
+        self.output = FitPreview()
+        output_layout.addWidget(self.output, 1)
+        for panel in (self.original_panel, self.output_panel):
+            panel.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+            self.preview_split.addWidget(panel)
+        self.preview_split.setStretchFactor(0, 1)
+        self.preview_split.setStretchFactor(1, 1)
+        layout.addWidget(self.preview_split, 1)
+        self.progress = QProgressBar()
+        layout.addWidget(self.progress)
+        self.output_info = QLabel()
+        self.status = QLabel()
+        info = QWidget()
+        info_layout = QVBoxLayout(info)
+        info_layout.setContentsMargins(0, 0, 0, 0)
+        for label in (self.output_info, self.status):
+            label.setWordWrap(True)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+                | Qt.TextInteractionFlag.TextSelectableByKeyboard
+            )
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            info_layout.addWidget(label)
+        self.info_scroll = QScrollArea()
+        self.info_scroll.setWidgetResizable(True)
+        self.info_scroll.setWidget(info)
+        self.info_scroll.setMinimumHeight(0)
+        self.info_scroll.setMaximumHeight(self.fontMetrics().height() * 4 + 16)
+        layout.addWidget(self.info_scroll)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        cancel_preview = buttons.addButton("Cancel preview", QDialogButtonBox.ButtonRole.ActionRole)
+        cancel_preview.clicked.connect(self._cancel)
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -366,6 +414,44 @@ class ProcessingDialog(QDialog):
                 self.request_preview(original=True)
         else:
             self.status.setText("No source assigned. Settings can still be saved.")
+
+    def _toggle_settings(self, expanded):
+        self.settings_scroll.setVisible(expanded)
+        self.settings_toggle.setArrowType(
+            Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+        )
+        self.settings_toggle.setAccessibleName(
+            "Hide processing settings" if expanded else "Show processing settings"
+        )
+        self.layout().invalidate()
+        self.layout().activate()
+        self._arrange_previews()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "preview_split"):
+            self.settings_scroll.setMaximumHeight(max(0, self.contentsRect().height() // 3))
+            self._arrange_previews()
+
+    def _arrange_previews(self):
+        minimum = max(
+            self.original_panel.minimumSizeHint().width(),
+            self.output_panel.minimumSizeHint().width(),
+        )
+        orientation = (
+            Qt.Orientation.Horizontal
+            if self.preview_split.width() >= minimum * 2 + self.preview_split.handleWidth()
+            else Qt.Orientation.Vertical
+        )
+        if orientation != self._preview_orientation:
+            self._preview_orientation = orientation
+            self.preview_split.setOrientation(orientation)
+            extent = (
+                self.preview_split.width()
+                if orientation == Qt.Orientation.Horizontal
+                else self.preview_split.height()
+            )
+            self.preview_split.setSizes([max(1, extent // 2)] * 2)
 
     def recipe(self):
         return effective_recipe(self.project, self.instance, self.image_type, self.slot.index)

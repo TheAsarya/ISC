@@ -350,3 +350,23 @@ edited value, never equality-based inference or a legacy-format branch. Current 
 are extended directly with no migrations/aliases. No stage renumbering or complete Stage 4
 claim. Optional initial assignment inference is deliberately not implemented. Verification and
 owner acceptance stay separate; this focused pass is pending owner inspection after checks.
+
+**DEC-041 — selected presentation supplement, 2026-12-04:** Add fixed-toolbar Grouped/Compact
+using application QSettings `workspace/image_layout`; keep declaration/slot order and reuse
+existing cards/previews during width-driven reflow. Grouped retains type rows; Compact removes
+those rows, with type description/+ on the toolbar and existing processing access. Inspection,
+inference and preview generation are not layout work. Preserve focus and feasible scroll state.
+
+Inspection found the additional type-heading processing button invoked _edit_type_processing
+on the first index, duplicating the card's image-type-in-set entry point. Remove it; preserve
+project/set/card/scope-selector controls and add View → Selected image type processing for the
+selected toolbar type, including zero active slots. No repeated processing button above cards.
+
+Refine DEC-040's presentation only: explicit scroll-area visibility removes collapsed settings
+space; compact retained controls above comparable Original/crop and Processed output panels.
+Move slot/model settings out of the output pane; share status/details below both. Wrap/bound
+settings hints and copyable information. Expand both viewports and choose orientation using
+available width/natural minimum hints. Resize/collapse only update Qt display transforms; keep
+crop geometry, recipes, source assignments and worker/cache/export behavior. No schemas, data
+migration, compatibility aliases or new layout framework. This limited layout delivery is not
+full Stage 4 implementation and stays pending owner review after checks.

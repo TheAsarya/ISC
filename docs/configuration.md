@@ -622,3 +622,17 @@ so clearing remains an edit across save/reopen. Plain rendering/loading never ma
 Confirmed count reduction removes only trailing assignments/value/processing records and leaves
 source files and retained slot identities intact. Removed/recreated indices are new slots.
 The current shape is replaced directly: no version dispatch, aliases or migration machinery.
+
+## Desktop layout preference (DEC-041)
+
+The current workspace selector persists `workspace/image_layout` in the same injectable
+QSettings store used for dialog locations/collision preference. Values are `grouped` (default)
+and `compact`; this is application presentation state, absent from project JSON and template
+TOML. Tests use temporary INI stores instead of the owner's settings. No application/schema
+property, version annotation change, automatic TOML-settings discovery or migration is added.
+The existing authored interface fixture remains structurally unchanged.
+
+Processing settings collapse, panel orientation and display transforms are desktop geometry,
+not new processing options. Reopening settings reuses its widgets and values; layout changes
+serialize no data. Processing scopes, removal/model inheritance, original sources, assignments,
+normalized crops, cache keys and export behavior remain unchanged.

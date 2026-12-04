@@ -320,3 +320,20 @@ prepared-model tests passed for both backends. Native Qt layout probes at Window
 scaling fit all primary controls and populated whole-output previews/reports. Initial stalled/
 failed attempts and subsequent corrections are recorded in the verification report. The pass
 is implemented / pending owner inspection; no Stage 4 completion or extra numbered stage.
+
+## Focused GUI layout supplement (DEC-041)
+
+Presentation-only supplement to existing processing/export work: fixed Grouped/Compact
+workspace mode with retained cards and application preference, removal of a redundant
+processing shortcut, bounded collapsible processing settings and comparable expanding preview
+panels. No project/schema/processing behavior changes, new stage or full Stage 4 completion.
+The narrow layout subset is brought forward; Undo/filtering/recovery/lazy-scale work remains
+pending. Tests and Windows scaling evidence: [GUI layout verification](verification/gui-layout.md).
+Mark this supplement implemented only after applicable checks pass, and pending owner review.
+
+DEC-041 checks passed: **486 passed / 3 expected skips / 4 existing Qt warnings**, eight
+focused layout cases, Ruff and all 11 example validations. Native Windows Qt probes at
+100% and 150% with inherited ISC styling verified comparable panels, real space recovery on
+collapse, unchanged crops/buffers and usable primary controls. Offline builds passed. Scope
+remains layout-only, implemented / pending owner review; schemas/project data and all broader
+stage statuses remain unchanged. Exact evidence/limitations are in the linked layout record.

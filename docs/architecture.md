@@ -420,3 +420,30 @@ marks untouched literal initialization; every explicit edit/clear removes that m
 if the value equals its original default. + and count forms share this operation. Form rebuilds
 retire widgets asynchronously rather than synchronously destroying native controls in queued
 export-completion callbacks. Core still has no Qt/filesystem logic.
+
+## Presentation-only workspace and processing panels (DEC-041)
+
+The existing QGridLayout repositions retained SlotCard widgets when viewport width or the
+Grouped/Compact choice changes. It does not rebuild cards, call update_feedback or request
+inspection/rendering. Type-row widgets are retained/hidden in Compact and restored in Grouped;
+slot order and signal connections stay unchanged. A coalesced viewport-resize callback updates
+column count; deferred scroll restoration clamps the prior position to the resulting range.
+The toolbar is a sibling of the editor scroll area, so it remains visible. Type selection,
+read-only description popup and + preserve zero-slot/type access. The duplicate heading
+processing button called the same type-in-set action as a card and is removed. Project/set
+controls and View's selected-type processing action retain all scopes without a new button
+above the cards. QSettings owns the layout preference, never the project model.
+
+ProcessingDialog retains all controls and preview buffers. One bounded settings scroll area
+is explicitly shown/hidden above a QSplitter; its content remains visible inside it, and
+hiding the entire area removes its layout allocation. Form long-row wrapping, expanding
+fields, minimum-content combo hints and horizontally ignored informational-label hints stop
+long text forcing window width. Long checkbox explanations remain copyable in settings help.
+
+Both preview panels contain a compact header and expanding viewport; settings and output/status
+information are outside the panes, so neither loses height to unrelated controls. Splitter
+stretch factors start with comparable allocation; natural minimum hints choose horizontal or
+vertical arrangement. Settings height is bounded relative to available dialog height. Original
+painting and output pixmap fitting recompute display transforms only; no worker/cache/core
+logic changes and no normalized crop mutation. This uses existing Qt layouts, not a new layout
+framework. Detailed geometry/non-regression evidence is in verification/gui-layout.md.

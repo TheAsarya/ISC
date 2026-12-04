@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from jsonschema import ValidationError
-from PySide6.QtCore import QSize, Qt, QThreadPool, QTimer, Slot
+from PySide6.QtCore import QEvent, QSize, Qt, QThreadPool, QTimer, Slot
 from PySide6.QtGui import QAction, QColor, QImage, QKeySequence, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -24,9 +24,11 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QProgressDialog,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QStackedWidget,
@@ -109,6 +111,15 @@ class MainWindow(QMainWindow):
         self.selected_set_id: str | None = None
         self._folder_drafts: dict[str, FolderDraft] = {}
         self.slot_cards: dict[SlotId, SlotCard] = {}
+        self._type_rows = {}
+        self._layout_state = None
+        self._reflow_timer = QTimer(self)
+        self._reflow_timer.setSingleShot(True)
+        self._reflow_timer.timeout.connect(self._reflow_slots)
+        self._scroll_restore = QTimer(self)
+        self._scroll_restore.setSingleShot(True)
+        self._scroll_restore.timeout.connect(self._restore_workspace_scroll)
+        self._saved_scroll = 0
         self.type_descriptions = {}
         self.type_description_buttons = {}
         self.field_controls = {}
@@ -204,8 +215,51 @@ class MainWindow(QMainWindow):
         navigation_actions.addWidget(self.rename_button)
         navigation.addLayout(navigation_actions)
         splitter.addWidget(left)
-        editor_scroll = QScrollArea()
+        editor_pane = QWidget()
+        pane_layout = QVBoxLayout(editor_pane)
+        pane_layout.setContentsMargins(0, 0, 0, 0)
+        self.workspace_toolbar = QWidget()
+        workspace_actions = QHBoxLayout(self.workspace_toolbar)
+        workspace_actions.setContentsMargins(0, 0, 0, 0)
+        workspace_actions.addWidget(QLabel("Image layout"))
+        self.workspace_mode = QComboBox()
+        self.workspace_mode.setAccessibleName("Image layout: Grouped or Compact")
+        self.workspace_mode.addItem("Grouped", "grouped")
+        self.workspace_mode.addItem("Compact", "compact")
+        preferred = self.dialog_directories.settings.value("workspace/image_layout", "grouped")
+        self.workspace_mode.setCurrentIndex(max(0, self.workspace_mode.findData(preferred)))
+        workspace_actions.addWidget(self.workspace_mode)
+        workspace_actions.addStretch()
+        workspace_actions.addWidget(QLabel("Type"))
+        self.workspace_type = QComboBox()
+        self.workspace_type.setAccessibleName("Image type actions")
+        self.workspace_type.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.workspace_type.setMinimumContentsLength(10)
+        self.workspace_type.setMaximumWidth(220)
+        workspace_actions.addWidget(self.workspace_type)
+        self.workspace_info = icon_button(
+            self,
+            "Show selected image-type description",
+            QStyle.StandardPixmap.SP_MessageBoxInformation,
+        )
+        self.workspace_info.clicked.connect(self._show_workspace_type_description)
+        workspace_actions.addWidget(self.workspace_info)
+        self.workspace_add = QToolButton()
+        self.workspace_add.setText("+")
+        self.workspace_add.setAccessibleName("Add slot to selected image type")
+        self.workspace_add.setToolTip("Add slot to selected image type")
+        self.workspace_add.clicked.connect(
+            lambda: self._add_slot(self.workspace_type.currentData())
+        )
+        workspace_actions.addWidget(self.workspace_add)
+        pane_layout.addWidget(self.workspace_toolbar)
+        editor_scroll = self.editor_scroll = QScrollArea()
         editor_scroll.setWidgetResizable(True)
+        editor_scroll.viewport().installEventFilter(self)
+        self.workspace_mode.currentIndexChanged.connect(self._workspace_mode_changed)
+        self.workspace_type.currentIndexChanged.connect(self._workspace_type_changed)
         editor = QWidget()
         self.editor_layout = QVBoxLayout(editor)
         self.project_box = QGroupBox("Project")
@@ -288,11 +342,13 @@ class MainWindow(QMainWindow):
         self.editor_layout.addWidget(self.feedback)
         self.editor_layout.addStretch()
         editor_scroll.setWidget(editor)
-        splitter.addWidget(editor_scroll)
+        pane_layout.addWidget(editor_scroll, 1)
+        splitter.addWidget(editor_pane)
         splitter.setSizes([180, 1030])
         splitter.setStretchFactor(1, 1)
         self.pages.addWidget(splitter)
         self.setCentralWidget(workspace)
+        self._workspace_type_changed()
         self._update_title()
 
     def _make_actions(self):
@@ -335,6 +391,10 @@ class MainWindow(QMainWindow):
         view_menu = self.menuBar().addMenu("&View")
         self.details_action = view_menu.addAction("Set details…", self.show_set_details)
         self.details_action.setEnabled(False)
+        self.type_processing_action = view_menu.addAction(
+            "Selected image type processing…", self._workspace_type_processing
+        )
+        self.type_processing_action.setEnabled(False)
 
     def _message(self, text: str):
         # Do not keep an accessibility setter or a valueChanged callback blocked in
@@ -872,25 +932,42 @@ class MainWindow(QMainWindow):
         self._render_slots()
 
     def _render_slots(self):
+        retired = set(self.slot_cards.values()) | {
+            widget for rows in self._type_rows.values() for widget in rows
+        }
         while self.grid.count():
             item = self.grid.takeAt(0)
             if item.widget():
-                item.widget().deleteLater()
+                retired.add(item.widget())
+        for widget in retired:
+            widget.deleteLater()
+        self._grid_error = None
         self.slot_cards.clear()
         self.type_descriptions.clear()
         self.type_description_buttons.clear()
+        self._type_rows.clear()
+        self._layout_state = None
         instance, template = self._selected()
+        previous_type = self.workspace_type.currentData()
+        self.workspace_type.blockSignals(True)
+        self.workspace_type.clear()
+        if template:
+            for image_type in template.image_types:
+                self.workspace_type.addItem(image_type.label, image_type.id)
+            self.workspace_type.setCurrentIndex(max(0, self.workspace_type.findData(previous_type)))
+        self.workspace_type.blockSignals(False)
+        self._workspace_type_changed()
         if instance and template:
             try:
                 slots = generate_slots(instance, template)
-                row, column = 0, 0
                 for image_type in template.image_types:
-                    if column:
-                        row, column = row + 1, 0
                     heading = QWidget()
                     heading_layout = QHBoxLayout(heading)
                     heading_layout.setContentsMargins(0, 0, 0, 0)
-                    heading_layout.addWidget(QLabel(image_type.label))
+                    label = QLabel(image_type.label)
+                    label.setWordWrap(True)
+                    label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                    heading_layout.addWidget(label)
                     add = icon_button(
                         self,
                         f"Add slot: {image_type.label}",
@@ -904,17 +981,11 @@ class MainWindow(QMainWindow):
                     )
                     add.clicked.connect(lambda _, t=image_type.id: self._add_slot(t))
                     heading_layout.addWidget(add)
-                    defaults = icon_button(self, f"Processing: {image_type.label}")
-                    defaults.clicked.connect(
-                        lambda _, t=image_type.id: self._edit_type_processing(t)
-                    )
-                    heading_layout.addWidget(defaults)
                     heading_layout.addStretch()
-                    self.grid.addWidget(heading, row, 0, 1, 3)
-                    row += 1
+                    rows = [heading]
                     if image_type.description:
-                        self.grid.addWidget(self._type_information(image_type), row, 0, 1, 3)
-                        row += 1
+                        rows.append(self._type_information(image_type))
+                    self._type_rows[image_type.id] = rows
                     for slot in (s for s in slots if s.image_type_id == image_type.id):
                         minimum = image_type.cardinality.minimum
                         context = (
@@ -970,14 +1041,143 @@ class MainWindow(QMainWindow):
                         card.web_dropped.connect(self._import_web)
                         card.processing_requested.connect(self._edit_processing)
                         card.drop_rejected.connect(self._message)
-                        self.grid.addWidget(card, row, column)
-                        column += 1
-                        if column == 3:
-                            row, column = row + 1, 0
                         self.slot_cards[slot] = card
             except ValueError as error:
-                self.grid.addWidget(QLabel(str(error)), 0, 0)
+                self._grid_error = QLabel(str(error))
+        self._reflow_slots()
         self.update_feedback()
+
+    def eventFilter(self, watched, event):
+        if (
+            hasattr(self, "editor_scroll")
+            and watched is self.editor_scroll.viewport()
+            and event.type() == QEvent.Type.Resize
+        ):
+            self._reflow_timer.start(0)
+        return super().eventFilter(watched, event)
+
+    def _workspace_mode_changed(self):
+        self.dialog_directories.settings.setValue(
+            "workspace/image_layout", self.workspace_mode.currentData()
+        )
+        self.dialog_directories.settings.sync()
+        self._layout_state = None
+        self._reflow_slots()
+
+    def _workspace_type_changed(self):
+        instance, template = self._selected()
+        image_type = (
+            next(
+                (t for t in template.image_types if t.id == self.workspace_type.currentData()), None
+            )
+            if template
+            else None
+        )
+        self.workspace_info.setEnabled(bool(image_type and image_type.description))
+        self.workspace_add.setEnabled(
+            bool(
+                image_type
+                and instance
+                and effective_count(instance, image_type) < image_type.cardinality.maximum
+            )
+        )
+        self.type_processing_action.setEnabled(image_type is not None)
+        self.workspace_type.setToolTip(image_type.label if image_type else "No image type")
+
+    def _workspace_type_processing(self):
+        if self.workspace_type.currentData() is not None:
+            self._edit_type_processing(self.workspace_type.currentData())
+
+    def _show_workspace_type_description(self):
+        _, template = self._selected()
+        image_type = (
+            next(
+                (t for t in template.image_types if t.id == self.workspace_type.currentData()), None
+            )
+            if template
+            else None
+        )
+        if image_type is None or not image_type.description:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(image_type.label)
+        layout = QVBoxLayout(dialog)
+        description = QPlainTextEdit()
+        description.setReadOnly(True)
+        description.setPlainText(image_type.description)
+        description.setAccessibleName("Image-type description")
+        layout.addWidget(description)
+        close = QPushButton("Close")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.resize(self.size() * 0.5)
+        dialog.exec()
+
+    def _restore_workspace_scroll(self):
+        self.editor_scroll.verticalScrollBar().setValue(self._saved_scroll)
+
+    def _reflow_slots(self):
+        if not hasattr(self, "grid"):
+            return
+        available = (
+            self.editor_scroll.viewport().width()
+            - self.editor_layout.contentsMargins().left()
+            - self.editor_layout.contentsMargins().right()
+        )
+        spacing = max(0, self.grid.horizontalSpacing())
+        minimum = max(
+            (
+                max(
+                    card.minimumWidth(),
+                    self.cache.preview_edge
+                    + card.layout().contentsMargins().left()
+                    + card.layout().contentsMargins().right()
+                    + card.frameWidth() * 2,
+                )
+                for card in self.slot_cards.values()
+            ),
+            default=240,
+        )
+        margins = self.grid.contentsMargins()
+        columns = max(
+            1, (available - margins.left() - margins.right() + spacing) // (minimum + spacing)
+        )
+        state = (self.workspace_mode.currentData(), columns)
+        if self._layout_state == state:
+            return
+        self._layout_state = state
+        self._saved_scroll = self.editor_scroll.verticalScrollBar().value()
+        while self.grid.count():
+            self.grid.takeAt(0)  # Keep widgets, focus, previews and their signal connections.
+        for column in range(self.grid.columnCount()):
+            self.grid.setColumnStretch(column, 0)
+        for column in range(columns):
+            self.grid.setColumnStretch(column, 1)
+        grouped = state[0] == "grouped"
+        row, column = 0, 0
+        for type_id, headers in self._type_rows.items():
+            if grouped:
+                if column:
+                    row, column = row + 1, 0
+                for header in headers:
+                    header.show()
+                    self.grid.addWidget(header, row, 0, 1, columns)
+                    row += 1
+            else:
+                for header in headers:
+                    header.hide()
+            for slot, card in self.slot_cards.items():
+                if slot.image_type_id != type_id:
+                    continue
+                self.grid.addWidget(card, row, column)
+                column += 1
+                if column == columns:
+                    row, column = row + 1, 0
+        if getattr(self, "_grid_error", None) is not None:
+            self.grid.addWidget(self._grid_error, row + 1, 0, 1, columns)
+        self.grid.invalidate()
+        self.grid.activate()
+        self._scroll_restore.start(0)
 
     def _add_slot(self, image_type_id):
         instance, template = self._selected()
@@ -997,7 +1197,10 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        header.addWidget(QLabel(image_type.label))
+        title = QLabel(image_type.label)
+        title.setWordWrap(True)
+        title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        header.addWidget(title)
         button = QToolButton()
         button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxInformation))
         button.setObjectName(f"type-description-toggle-{image_type.id}")

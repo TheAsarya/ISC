@@ -31,7 +31,12 @@ uv run isc
 ```
 
 The File menu and toolbar provide New/Open, Load template, Add set, Save/Save As and
-Refresh sources. Project output settings are under the collapsed **Project settings** control; fields,
+Refresh sources. The fixed image-workspace toolbar selects **Grouped / Compact**. Grouped
+starts each image type on its own row; Compact fills a continuous grid in the same slot
+order. Both reflow with available width and retain existing cards/previews. The preference
+is application-level. The toolbar's **Type**, information and **+** controls keep descriptions
+and slot addition accessible even with no type headers or active slots. Image-type processing
+is on each card or **View → Selected image type processing…** (using the toolbar's type). Project output settings are under the collapsed **Project settings** control; fields,
 counts, per-set folders and retention overrides are under **Set settings**. Use **File →
 Export selected set / Export project** to prepare a fresh-source review before copying.
 
@@ -211,8 +216,11 @@ skipped, omitted or cancelled assignments keep their working sources. Local orig
 are never removed. Saving failure retains managed originals and reports incomplete retention.
 Conversion, fit/crop/pad resizing and interactive per-slot cropping are now available in
 Processing… on each card or the settings areas. Original/output comparison stays in that
-editor. Open Processing via the compact processing icon; settings start collapsed. The larger
-output pane fits the whole cropped result. Opening loads only Original/crop controls; edits
+editor. Open Processing via the compact processing icon; settings start collapsed. Compact
+settings sit above comparable **Original / crop | Processed output** panels. Collapsing settings
+releases its space to both previews; expanding retains current controls without processing.
+Both images fit their viewport with aspect preserved; narrow windows can stack the panels.
+The output pane fits the whole cropped result. Opening loads only Original/crop controls; edits
 mark output stale. Use **Refresh output preview** explicitly. OK/Cancel close immediately,
 without waiting for inference, and preview failure does not block saving settings. Untouched files still copy byte-for-byte; source renaming is not implemented.
 See [processing settings and limits](docs/processing.md), [optional local background removal](docs/background-removal.md)
@@ -247,3 +255,9 @@ copyable and separates Image X/Y outcomes from archives/retention. Type-heading 
 Active slot counts share one count operation; retained slots are never renumbered or reassigned.
 Model preparation checks existing weights first and reports **Already installed and ready**
 without downloading. Current verification/status: [focused refinements](docs/verification/gui-processing-export.md).
+
+The redundant type-row processing button was removed: it opened the same image-type-in-set
+scope as the card control. Project/set controls, the dialog scope selector and the View action
+retain all scopes, including zero-active-slot types. Layout changes never request inspection,
+inference or processed-preview regeneration. [Layout verification](docs/verification/gui-layout.md)
+records Windows scaling probes and current pending-owner-review status.

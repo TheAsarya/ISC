@@ -359,3 +359,17 @@ input pixels/size plus model/backend/parameters: crop-before edits change those 
 crop-after edits preserve reusable full-image stages. Changes selecting identical actual
 pixels may reuse a valid result. Crop/size/encoding edits after those stages do not invalidate
 them. See verification/crop-order.md for deterministic, GUI and real-model evidence.
+
+## Review and output findings (DEC-051)
+
+Export review uses effective image_status/shared geometry without rendering, including AI scale,
+manual crop/order, Fit/Crop/Pad, upscaling permission and encoding. Original dimensions/transparency
+and their recommendation mismatches are neutral source observations. Predictions are advisory;
+alpha stays unknown where processing may change it. The existing encode/decode verification reads
+actual encoded dimensions, format and alpha (including opaque flattening), rather than assuming
+transparency from removal or format capability. Untouched output uses content/state-verified
+source inspection. Replace predicted findings with actual output findings after successful writing
+or identical verification. Corrected source dimensions do not count as final warnings; genuine
+remaining aspect/size/alpha, unknown required alpha, unexpected geometry and effective-resolution
+enlargement concerns remain advisory. Unrelated encoder/domain warnings are preserved. No pipeline
+change or new conformance blocker. See export.md for result classification and safety guarantees.

@@ -14,12 +14,13 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from isc.core.image_status import image_status
 from isc.core.issues import Location
 from isc.core.models import AssetReference
 from isc.core.paths import relative_problem
 from isc.core.planning import ExtensionResolution, build_plan
-from isc.core.processing import effective_recipe
-from isc.services.imaging import image_issues, inspect_image, source_signature
+from isc.core.processing import effective_recipe, processing_geometry
+from isc.services.imaging import Inspection, image_issues, inspect_image, source_signature
 from isc.services.managed import _check_node, _publish_exclusive, _verify_target
 from isc.services.persistence import ProjectDocument, path_reference, reference_path, save_project
 from isc.services.processing import ENCODINGS, RENDERS, needs_pixels, will_process
@@ -87,47 +88,94 @@ def same_path(left, right):
         return False
 
 
-def checked_destination(root, relative, document, *, exported_source=None, exported_output=None):
-    if problem := relative_problem(relative, allow_dot=False):
-        raise ValueError(problem)
+def destination_context(document, item, *, primary=True):
+    """The same ownership exception at review, preflight and final publication."""
+    if not primary:
+        return {}
+    asset = next(a for a in document.project.assets if a.id == item.asset_id)
+    return {
+        "owner_asset_id": asset.id,
+        "exported_source": item.source
+        if asset.reference.kind == "exported" and asset.original_reference is None
+        else None,
+        "exported_output": reference_path(asset.reference, document.path)
+        if asset.is_derivative and asset.original_reference
+        else None,
+    }
+
+
+def checked_destination(
+    root, relative, document, *, owner_asset_id=None, exported_source=None, exported_output=None
+):
     root = root.absolute()
     target = root / relative
-    reject_links(target)
+
+    def conflict(category, path, detail=""):
+        raise ValueError(
+            f"Conflict [{category}]\nDestination: {target.absolute()}"
+            f"\nConflicting path: {path.absolute()}" + (f"\n{detail}" if detail else "")
+        )
+
+    if problem := relative_problem(relative, allow_dot=False):
+        conflict("unsafe destination", root, problem)
+    try:
+        reject_links(target)
+    except ValueError as error:
+        conflict("link/reparse point", target, str(error))
     resolved_root, resolved = root.resolve(strict=False), target.resolve(strict=False)
     if not resolved.is_relative_to(resolved_root) or resolved == resolved_root:
-        raise ValueError("Destination escapes the output root")
+        conflict("outside output root", root)
     managed = document.path.parent / "assets"
-    if resolved.is_relative_to(managed.resolve(strict=False)):
-        raise ValueError("Export must not overwrite project managed storage")
+    managed_root = managed.resolve(strict=False)
+    if resolved.is_relative_to(managed_root):
+        conflict("project-managed storage", managed)
     if same_path(target, document.path):
-        raise ValueError("Destination aliases a source or project file")
+        conflict("project file", document.path)
+    assignments = defaultdict(list)
+    for instance in document.project.sets:
+        for assignment in instance.assignments:
+            assignments[assignment.asset_id].append(
+                f"{instance.id}/{assignment.image_type_id}/{assignment.index}"
+            )
     for asset in document.project.assets:
         for ref in (asset.reference, asset.original_reference):
-            if ref is not None:
-                source = reference_path(ref, document.path)
-                if same_path(target, source):
+            if ref is None:
+                continue
+            source = reference_path(ref, document.path)
+            owned_storage = source.resolve(strict=False).is_relative_to(managed_root)
+            if asset.id not in assignments and not owned_storage:
+                continue  # Historical metadata does not reserve unrelated output paths.
+            if not same_path(target, source):
+                continue
+            same_owner = asset.id == owner_asset_id and not owned_storage
+            if same_owner and ref is asset.reference and ref.kind == "exported":
+                # Exact owned paths only, never a hardlink alias or another asset's source.
+                exact = str(target.absolute()).casefold() == str(source.absolute()).casefold()
+                if exact and asset.is_derivative and asset.original_reference and exported_output:
                     if (
-                        ref is asset.reference
-                        and ref.kind == "exported"
-                        and asset.original_reference is not None
-                        and exported_output is not None
-                        and str(target.absolute()).casefold()
+                        str(target.absolute()).casefold()
                         == str(exported_output.absolute()).casefold()
-                        == str(source.absolute()).casefold()
-                    ):
-                        continue  # Explicitly reviewed replacement of an owned derivative.
-                    # A rebound exported original may already be its exact destination.
-                    # This exception authorises verification/skip only, never a write.
-                    if (
-                        ref is asset.reference
-                        and ref.kind == "exported"
-                        and exported_source is not None
-                        and str(target.absolute()).casefold()
-                        == str(source.absolute()).casefold()
-                        == str(exported_source.absolute()).casefold()
                     ):
                         continue
-                    raise ValueError("Destination aliases a source or project file")
+                if exact and asset.original_reference is None and exported_source:
+                    if (
+                        str(target.absolute()).casefold()
+                        == str(exported_source.absolute()).casefold()
+                    ):
+                        continue  # Verification/identical skip only; publisher forbids writes.
+            category = (
+                "project-managed storage alias"
+                if owned_storage
+                else "retained original"
+                if ref is asset.original_reference
+                else "assigned source"
+            )
+            conflict(
+                category,
+                source,
+                f"Asset: {asset.id}; "
+                f"slots: {', '.join(assignments[asset.id]) or 'managed ownership'}",
+            )
     return target
 
 
@@ -158,6 +206,16 @@ class ExportItem:
     output_digest: str | None = None
     output_description: str = "Untouched complete original"
     information: list[str] = field(default_factory=list)
+
+    output_warnings: list[str] = field(default_factory=list)
+    output_information: list[str] = field(default_factory=list)
+    requirements: object | None = None
+    source_inspection: object | None = None
+    predicted_size: tuple[int, int] | None = None
+
+    @property
+    def all_warnings(self):
+        return tuple(dict.fromkeys([*self.warnings, *self.output_warnings]))
 
     @property
     def key(self):
@@ -403,14 +461,44 @@ def prepare_export(
             for t in templates[instance.template_id].image_types
             if t.id == entry.slot.image_type_id
         )
-        item.warnings.extend(
-            i.message
+        inspection = item.source_inspection = inspections[asset.id]
+        item.requirements = image_type.requirements
+        item.information.append(
+            f"Source observation: {inspection.width}×{inspection.height} {inspection.format}; "
+            f"transparency: {inspection.has_transparency}; {inspection.representative}"
+        )
+        item.information.extend(
+            "Source observation: " + i.message
             for i in image_issues(
-                inspections[asset.id],
-                image_type.requirements,
+                inspection,
+                item.requirements,
                 Location(set_id=instance.id, image_type_id=image_type.id),
             )
         )
+        status = image_status(
+            inspection.width,
+            inspection.height,
+            inspection.format,
+            inspection.has_transparency,
+            item.recipe,
+            item.requirements,
+        )
+        item.output_warnings = list(status.warnings)
+        item.output_information = ["Prediction: " + status.details]
+        try:
+            geometry = processing_geometry(inspection.width, inspection.height, item.recipe)
+            item.predicted_size = geometry.output_size
+            if any(
+                final > working
+                for final, working in zip(geometry.resized_size, geometry.cropped_size, strict=True)
+            ):
+                item.warnings.append(
+                    "Insufficient effective source resolution: final resizing enlarges "
+                    f"{geometry.cropped_size[0]}×{geometry.cropped_size[1]} working pixels to "
+                    f"{geometry.resized_size[0]}×{geometry.resized_size[1]}."
+                )
+        except ValueError:
+            pass  # The existing hard-limit/geometry blocker already explains this.
         if entry.relative_destination is None:
             item.blockers.append("A required filename/folder substitution is unresolved")
             continue
@@ -432,14 +520,12 @@ def prepare_export(
             item.blockers.extend(unsafe)
             continue
         try:
+            item.destination = root.absolute() / entry.relative_destination
             item.destination = checked_destination(
                 root,
                 entry.relative_destination,
                 document,
-                exported_source=item.source if asset.reference.kind == "exported" else None,
-                exported_output=reference_path(asset.reference, document.path)
-                if asset.is_derivative and asset.original_reference
-                else None,
+                **destination_context(document, item),
             )
             item.destination_state = optional_state(item.destination)
             if item.destination_state:
@@ -514,22 +600,13 @@ def publish_copy(
 ):
     """Sibling temporary copy with source/target rechecks and exclusive new-file publication."""
     check_cancel(cancel)
-    asset = next(a for a in review.document.project.assets if a.id == item.asset_id)
     processed = item.processed and destination == item.destination
     wanted = item.output_digest if processed else item.source_state.digest
-    exported_output = (
-        reference_path(asset.reference, review.document.path)
-        if asset.is_derivative and asset.original_reference
-        else None
-    )
-    exported_source = item.source if asset.reference.kind == "exported" else None
-    checked = checked_destination(
-        review.root,
-        relative,
-        review.document,
-        exported_source=exported_source,
-        exported_output=exported_output,
-    )
+    context = destination_context(review.document, item, primary=destination == item.destination)
+    exported_source = context.get("exported_source")
+    checked = checked_destination(review.root, relative, review.document, **context)
+    if optional_state(review.document.path) != review.project_state:
+        raise ValueError("Project file changed since review; review again")
     if checked != destination:
         raise ValueError("Destination changed")
     current = optional_state(destination)
@@ -551,7 +628,7 @@ def publish_copy(
     if current is not None and not replace_existing:
         raise ValueError("Different existing content requires explicit replacement")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    checked_destination(review.root, relative, review.document, exported_output=exported_output)
+    checked_destination(review.root, relative, review.document, **context)
     descriptor, temporary = tempfile.mkstemp(
         prefix=".isc-export-", suffix=".tmp", dir=destination.parent
     )
@@ -571,9 +648,11 @@ def publish_copy(
         check_cancel(cancel)
         if file_state(temporary).digest != wanted or file_state(item.source) != item.source_state:
             raise ValueError("Source changed or copied bytes failed verification")
-        checked_destination(review.root, relative, review.document, exported_output=exported_output)
+        checked_destination(review.root, relative, review.document, **context)
         if optional_state(destination) != expected:
             raise ValueError("Destination changed during copying")
+        if optional_state(review.document.path) != review.project_state:
+            raise ValueError("Project file changed during export; review again")
         if expected is None:
             _publish_exclusive(temporary, destination)
         else:
@@ -583,6 +662,53 @@ def publish_copy(
         return "written"
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def record_output_findings(item, properties):
+    """Use verified renderer properties, or content-verified unchanged source inspection."""
+    requirements = item.requirements
+    known_alpha = properties.has_transparency
+    dimension_requirements = (
+        replace(requirements, transparency=None)
+        if requirements and known_alpha is None
+        else requirements
+    )
+    output = Inspection(
+        "ready",
+        format=properties.format,
+        width=properties.width,
+        height=properties.height,
+        has_transparency=known_alpha,
+    )
+    findings = [
+        "Output: " + issue.message
+        for issue in image_issues(
+            output,
+            dimension_requirements,
+            Location(),
+        )
+    ]
+    if requirements:
+        if (
+            requirements.width
+            and requirements.height
+            and (output.width * requirements.height != output.height * requirements.width)
+        ):
+            findings.append("Output aspect ratio differs from the recommendation.")
+        if known_alpha is None and requirements.transparency in {"required", "forbidden"}:
+            findings.append("Output transparency could not be verified against the recommendation.")
+    if item.predicted_size and (output.width, output.height) != item.predicted_size:
+        findings.append(
+            f"Unexpected output geometry {output.width}×{output.height}; "
+            f"predicted {item.predicted_size[0]}×{item.predicted_size[1]}."
+        )
+    item.output_warnings = findings  # Replace predictions, never unrelated/encoder warnings.
+    item.output_information = [
+        f"Verified output: {output.width}×{output.height} {output.format}; "
+        f"transparency: {'unknown' if known_alpha is None else known_alpha}",
+    ]
+    if requirements and not findings:
+        item.output_information.append("Verified output meets template image recommendations.")
 
 
 def apply_retention(review, successful, result):
@@ -748,6 +874,14 @@ def execute_export(
         else:
             try:
                 generated = None
+                checked_destination(
+                    review.root,
+                    item.relative,
+                    review.document,
+                    **destination_context(review.document, item),
+                )
+                if optional_state(review.document.path) != review.project_state:
+                    raise ValueError("Project file changed since review; review again")
                 if item.processed:
                     if file_state(item.source) != item.source_state:
                         raise ValueError("Source changed since review; review again")
@@ -783,6 +917,11 @@ def execute_export(
                     generated=generated,
                     progress=activity,
                 )
+                properties = (
+                    generated if generated and generated.processed else item.source_inspection
+                )
+                if properties is not None:
+                    record_output_findings(item, properties)
                 outcome = ExportOutcome(item.key, status, str(item.destination))
                 if item.archive is not None:
                     try:

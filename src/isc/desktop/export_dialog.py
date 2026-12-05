@@ -1,5 +1,7 @@
 """Compact scope review with complete copyable paths and explicit conflict choices."""
 
+from collections import Counter
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (
@@ -66,7 +68,7 @@ class ExportReviewDialog(QDialog):
                 + ("\nOriginal archive: " + str(item.archive) if item.archive else "")
                 + "\nRetention: "
                 + item.retention,
-                item.output_description + "\n" + "\n".join(item.warnings),
+                item.output_description + "\n" + "\n".join(item.all_warnings),
                 "\n".join(item.blockers) or item.existing,
             ]
             for column, text in enumerate(texts):
@@ -104,7 +106,13 @@ class ExportReviewDialog(QDialog):
         table.setMinimumHeight(140)
         layout.addWidget(table, 1)
         bulk = QHBoxLayout()
-        self.apply_all = QPushButton("Apply selected action to all eligible entries")
+        bulk.addWidget(QLabel("Bulk action"))
+        self.bulk_action = ProcessingComboBox()
+        self.bulk_action.setAccessibleName("Bulk export action")
+        for label, value in (("Copy", "copy"), ("Replace", "replace"), ("Skip", "skip")):
+            self.bulk_action.addItem(label, value)
+        bulk.addWidget(self.bulk_action)
+        self.apply_all = QPushButton("Apply to eligible entries")
         self.apply_all.clicked.connect(self._apply_all)
         bulk.addWidget(self.apply_all)
         layout.addLayout(bulk)
@@ -133,6 +141,10 @@ class ExportReviewDialog(QDialog):
         layout.addWidget(open_folder)
         self.feedback = QLabel("")
         self.feedback.setWordWrap(True)
+        self.feedback.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
         layout.addWidget(self.feedback)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -194,8 +206,10 @@ class ExportReviewDialog(QDialog):
     def _action_changed(self, row):
         self._update_status(row)
         if not self.applying:
-            self.table.setCurrentCell(row, 0)
+            horizontal = self.table.horizontalScrollBar().value()
+            self.table.setCurrentCell(row, 5)
             self._update_details()
+            self.table.horizontalScrollBar().setValue(horizontal)
 
     def _update_details(self):
         row = self.table.currentRow()
@@ -212,7 +226,9 @@ class ExportReviewDialog(QDialog):
             "Replace authorises only the reviewed file.\n\n"
             + item.output_description
             + "\n"
-            + "\n".join(item.warnings + item.blockers)
+            + "\n".join(
+                [*item.information, *item.output_information, *item.all_warnings, *item.blockers]
+            )
         )
         self.source_path.setPlainText(str(item.source) if item.source else "No source assigned")
         self.destination_path.setPlainText(
@@ -226,32 +242,63 @@ class ExportReviewDialog(QDialog):
         self.entry_status.setPlainText(self._status(row))
 
     def _apply_all(self):
-        row = self.table.currentRow()
-        if row < 0:
-            return
-        value = self.actions[self.review.items[row].key].currentData()
-        if value not in {"copy", "replace", "skip"}:
-            self.feedback.setText("Select Copy, Replace or Skip on an eligible entry first.")
-            return
+        value = self.bulk_action.currentData()
+        row, column = self.table.currentRow(), self.table.currentColumn()
+        horizontal = self.table.horizontalScrollBar().value()
+        vertical = self.table.verticalScrollBar().value()
+        destinations = Counter(
+            str(item.destination).casefold() for item in self.review.items if item.destination
+        )
+        changed = already = 0
+        excluded = Counter()
         self.applying = True
-        skipped = 0
-        claimed = set()
-        for item in self.review.items:
-            control = self.actions[item.key]
-            index = control.findData(value)
-            key = str(item.destination).casefold()
-            if item.blockers or index < 0 or (value != "skip" and key in claimed):
-                skipped += 1
-                continue
-            control.setCurrentIndex(index)
-            if value != "skip":
-                claimed.add(key)
-        self.applying = False
-        self.table.setCurrentCell(row, 0)
+        try:
+            for index, item in enumerate(self.review.items):
+                control = self.actions[item.key]
+                choice = control.findData(value)
+                if item.blockers:
+                    excluded["blocked: " + item.blockers[0].splitlines()[0][:80]] += 1
+                elif value != "skip" and item.destination is None:
+                    excluded["unresolved destination"] += 1
+                elif (
+                    choice < 0
+                    or not control.isEnabled()
+                    or (value == "copy" and item.existing in {"different", "unknown"})
+                    or (value == "replace" and item.existing not in {"different", "unknown"})
+                ):
+                    excluded["incompatible action"] += 1
+                elif value != "skip" and (
+                    item.duplicate_claim or destinations[str(item.destination).casefold()] > 1
+                ):
+                    excluded["duplicate destination (resolve individually)"] += 1
+                elif control.currentData() == value:
+                    already += 1
+                else:
+                    control.setCurrentIndex(choice)
+                    changed += 1
+                self._update_status(index)
+        finally:
+            self.applying = False
+        if row >= 0 and (row, column) != (self.table.currentRow(), self.table.currentColumn()):
+            self.table.setCurrentCell(row, column)
         self._update_details()
+        self.table.horizontalScrollBar().setValue(horizontal)
+        self.table.verticalScrollBar().setValue(vertical)
+        decisions = self.decisions()
+        writers = Counter(
+            str(item.destination).casefold()
+            for item in self.review.items
+            if not item.blockers and decisions[item.key] in {"copy", "replace"}
+        )
+        unresolved = sum(
+            decisions[item.key] == "review" for item in self.review.items if not item.blockers
+        )
+        reasons = "; ".join(f"{count} {reason}" for reason, count in excluded.items()) or "none"
         self.feedback.setText(
-            f"Applied {value}; {skipped} blocked/incompatible/duplicate entries unchanged. "
-            "Individual actions remain editable; resolve every conflicting writer."
+            f"{value.capitalize()}: {changed} changed; {already} eligible already using action; "
+            f"{sum(excluded.values())} excluded ({reasons}). "
+            f"{unresolved} entries need review; {sum(n > 1 for n in writers.values())} "
+            "destinations have multiple writers. Individual actions remain editable."
         )
 
     def decisions(self):
@@ -283,8 +330,6 @@ class ExportReviewDialog(QDialog):
         ):
             self.feedback.setText("Resolve omissions/skips or explicitly enable partial export.")
             return
-        from collections import Counter
-
         claims = Counter(
             str(item.destination).casefold()
             for item in self.review.items

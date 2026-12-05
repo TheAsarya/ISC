@@ -322,7 +322,7 @@ def test_bulk_mixed_eligibility_copyable_guidance_and_results(application, docum
     assert dialog.decisions()[items[3].key] == "omit"
     assert dialog.decisions()[items[4].key] == "review"
     assert items[0].warnings[0] in copy_all(dialog.guidance)
-    dialog.actions[items[0].key].setCurrentIndex(dialog.actions[items[0].key].findData("skip"))
+    dialog.bulk_action.setCurrentIndex(dialog.bulk_action.findData("skip"))
     dialog._apply_all()
     assert all(dialog.decisions()[i.key] == "skip" for i in items if not i.blockers)
     assert dialog.partial.isChecked()

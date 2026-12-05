@@ -126,7 +126,7 @@ def test_local_reference_does_not_duplicate_and_export_is_idempotent(document, p
     assign_local_image(document.project, document.path, SlotId("one", "portrait", 1), source)
     assert not (tmp_path / "assets").exists()
     review = prepare_export(document)
-    assert not review.items[0].blockers and review.items[0].warnings  # Dimensions advisory.
+    assert not review.items[0].blockers and review.items[0].all_warnings  # Dimensions advisory.
     result = execute_export(review, decisions(review))
     assert result.complete and result.outcomes[0].status == "written"
     destination = review.items[0].destination
@@ -291,7 +291,7 @@ def test_source_and_project_alias_protection(document, png, tmp_path):
         ),
     )
     review = prepare_export(document)
-    assert review.items[0].blockers and "aliases" in review.items[0].blockers[0]
+    assert review.items[0].blockers and "Conflict" in review.items[0].blockers[0]
     document.project.output = replace(
         document.project.output, root=PathReference("project", "assets")
     )
@@ -390,14 +390,14 @@ def test_project_file_and_hardlink_aliases_are_never_replaced(document, png, tmp
 
     project_image = tmp_path / "pretend-image.png"
     document = save_project(document.project, project_image)
-    with pytest.raises(ValueError, match="aliases"):
+    with pytest.raises(ValueError, match="Conflict"):
         checked_destination(tmp_path, "pretend-image.png", document)
     source = tmp_path / "owned.png"
     source.write_bytes(png)
     assign_local_image(document.project, document.path, SlotId("one", "portrait", 1), source)
     alias = tmp_path / "alias.png"
     os.link(source, alias)
-    with pytest.raises(ValueError, match="aliases"):
+    with pytest.raises(ValueError, match="Conflict"):
         checked_destination(tmp_path, "alias.png", document)
     assert source.read_bytes() == png
 

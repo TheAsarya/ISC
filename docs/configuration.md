@@ -717,3 +717,12 @@ place, informational annotations unchanged, no migrations/aliases/parallel schem
 examples continue to demonstrate the omitted crop-after default. Changing assignment clears
 its crop but retains order/other overrides. Count reductions protect order-only customized slots.
 See processing.md for exact integer geometry, 40,000,000-pixel intermediate limit and caches.
+
+## Export review/result data (DEC-051)
+
+No configuration/schema/dependency change. Export protection uses current slot assignments and
+managed ownership; historical unassigned external asset metadata remains serializable without
+reserving its former path. Existing exact derivative/original references supply a narrow primary
+replacement context, never a new persisted permission. Source observations, predicted output
+advisories and verified output findings are transient. Actual encoded dimensions/format/alpha
+replace predictions; unrelated warnings remain. See export.md and verification/export-reliability.md.

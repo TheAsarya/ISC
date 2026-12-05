@@ -587,3 +587,27 @@ controls, effective summaries and draft/stale handling. Output preview recipe ke
 order; stage caches remain keyed by actual input pixels and model/backend identity. Crop-before
 changes upstream inputs; crop-after preserves reusable full-image work. DEC-040's former
 no-cropped-inference restriction is superseded only for explicitly selected crop-before.
+
+## Export reliability and reporting boundary (DEC-051)
+
+services.exporting.checked_destination derives protected sources from all live assignments and
+managed ownership, not mere historical asset presence. destination_context carries exact primary
+asset/derivative ownership consistently through preparation, execution and publish_copy. Archives
+receive no exception. The project file state is recorded with the review and rechecked with source
+and destination identity/content before publication. Orphan metadata is retained without reserving
+unrelated external output paths. Missing active paths and other sets remain protected. Source
+verification/identical skipping does not authorize rewriting the source. See export.md for limits.
+
+ExportItem keeps source observations in neutral information, output predictions/findings in separate
+output_information/output_warnings, and unrelated warnings independently. Shared core image_status
+and processing_geometry predict without pixels/inference. The existing encoder verification decode
+also inspects encoded alpha; verified renderer properties (or state-verified untouched inspection)
+replace only output predictions. Actual outstanding findings drive review/results consumers through
+all_warnings. This supersedes carrying original dimension warnings into corrected output outcomes;
+source facts remain visible and effective working-resolution warnings remain advisory.
+
+Desktop bulk choice is independent of row controls, reevaluates eligibility each time, reports
+changed/already/excluded accurately and preserves row/scroll position. Individual action changes
+select their action cell rather than column zero. No new persisted model, schema, asset subsystem,
+processing semantics or inference permission. Detailed current spec: export.md; evidence:
+verification/export-reliability.md. Refinement pending owner review; stage register unchanged.

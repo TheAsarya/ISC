@@ -519,3 +519,22 @@ known over-limit entries in review without inference; partial policy/outcome rep
 filesystem safeguards remain. Source decoding memory still counts with crop-before; dynamic
 resource checks repeat on execution. Order/actual pixel inputs determine cache identity;
 strict explicit previews remain. Focused refinement pending owner inspection; stages unchanged.
+
+## DEC-051 — Active destination protection and honest output reporting (2026-12-06)
+
+Protect assigned sources/retained originals across all sets, missing active paths, project and
+owned managed storage/aliases. Supersede treating every historical external asset path as reserved;
+retain those records/files, with no pruning/deletion subsystem. Carry one exact owned-derivative
+context through review/preflight/publication, excluding retained originals and other active assets.
+Recheck reviewed project file as well as source/destination state; atomic publication limits remain.
+
+Supersede implicit selected-row bulk intent from DEC-040 with explicit Bulk action + Apply. Every
+invocation reevaluates eligibility and counts changed/already/excluded; duplicate writers still
+need individual resolution. Preserve action-column scroll, row and synchronized details.
+
+Separate neutral source observations, geometry/status predictions and actual encoded-output
+findings. Supersede retaining source-only dimension complaints after corrected output. Preserve
+unrelated/remaining/unknown/effective-resolution concerns and advisory conformance policy. Verify
+encoded alpha using the existing output decode, without changing pipeline ordering or pixels.
+Current spec export.md, actual evidence verification/export-reliability.md. No schema/compatibility
+machinery, new stage or broader feature acceptance. Implemented / pending owner review after checks.

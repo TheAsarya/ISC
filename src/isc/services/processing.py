@@ -224,10 +224,15 @@ def render_uncached(
             verified.load()
             if verified.format != target_format or verified.size != image.size:
                 raise ValueError("Generated output format/dimensions failed verification")
+            transparency = (
+                verified.getchannel("A").getextrema()[0] < 255
+                if "A" in verified.getbands()
+                else verified.convert("RGBA").getchannel("A").getextrema()[0] < 255
+                if "transparency" in verified.info
+                else False
+            )
         check_cancel(cancel)
-        transparency = (
-            target_format not in {"JPEG", "BMP"} and image.getchannel("A").getextrema()[0] < 255
-        )
+
         return Rendered(
             payload,
             target_format,

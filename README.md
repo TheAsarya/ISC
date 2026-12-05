@@ -16,6 +16,7 @@ The repository reference for implementation is:
 - [Requirements](docs/requirements.md): agreed behaviour and stable requirement IDs.
 - [Architecture](docs/architecture.md): boundaries and selected design.
 - [Configuration](docs/configuration.md): data contracts, identities, paths, examples.
+- [Reviewed export](docs/export.md): destination protection, actions and output findings.
 - [Stages](docs/stages.md): fixed scope and acceptance criteria.
 - [Decisions](docs/decisions.md): choices, superseded proposals, open questions.
 - [AGENTS.md](AGENTS.md): implementation instructions.
@@ -263,8 +264,9 @@ or model block only requested removal; disable it to continue. No image upload/c
 The export review performs no output rendering. Existing processed-file identity stays
 unknown until execution: authorize potential replacement or skip. Execution generates once,
 compares actual bytes, skips identical and retains changed-file/atomic-publication safeguards.
-Use **Apply selected action to all eligible entries** for bulk Copy/Replace/Skip; blocked or
-duplicate writers remain visible for resolution. The resizable results report is fully
+Choose **Bulk action** then **Apply to eligible entries** for repeatable Copy/Replace/Skip;
+feedback separates changed, already selected and excluded entries. Blocked or duplicate
+writers remain visible for resolution. The resizable results report is fully
 copyable and separates Image X/Y outcomes from archives/retention. Type-heading **+** and
 Active slot counts share one count operation; retained slots are never renumbered or reassigned.
 Model preparation checks existing weights first and reports **Already installed and ready**
@@ -319,3 +321,9 @@ the manual crop before AI/removal; default remains after processing. Both retain
 crop coordinates and explicit preview refresh. Export review explains known over-limit entries
 before inference; memory/VRAM checks still apply. See [processing contract](docs/processing.md)
 and [verification](docs/verification/crop-order.md). This refinement is pending owner inspection.
+
+Current [export contract](docs/export.md) protects actively assigned sources/retained originals
+across all sets, including missing paths, while historical unused external records no longer
+reserve outputs. Review preserves scrolling and provides copyable conflict details. Results
+separate source facts from actual output findings: corrected source dimensions no longer inflate
+warning totals. [Verification](docs/verification/export-reliability.md); pending owner review.

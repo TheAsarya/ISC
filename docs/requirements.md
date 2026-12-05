@@ -469,8 +469,10 @@ source/alias/link/collision/overwrite, cancellation, partial reporting and save-
 safeguards. Image X/Y counts reviewed images including skipped/omitted/failed/cancelled;
 identify type/filename and removal/model, geometry, encoding, writing activities. Use
 indeterminate activity for unknown progress; separate archives/retention from image counts.
-**REQ-EXP-11** Apply selected Copy/Replace/Skip to eligible scope entries only; leave blocked,
-incompatible or duplicate writers visible, revalidate and permit subsequent individual edits.
+**REQ-EXP-11** Apply explicitly selected bulk Copy/Replace/Skip to eligible scope entries only;
+reevaluate on every invocation, distinguish changed/already/excluded counts with reasons, leave
+blocked, incompatible or duplicate writers visible, and permit subsequent individual edits.
+Keep selected row/details and scrollbar positions; individual edits must not jump to column zero.
 Guidance and full-path details wrap/scroll and support copying; partial export starts enabled.
 **REQ-EXP-12** Resizable screen-constrained results show concise image counts and separated
 Image X/Y reports with status, full destination, processing and errors. Scrollable read-only
@@ -651,3 +653,19 @@ REQ-PROC-11/13's former fixed crop-after order is now the default, with REQ-PROC
 before alternative. Actual-input cache identity retains upstream work for crop-after but
 invalidates affected crop-before stages when pixels/size change. Strict explicit preview and
 safe async cancellation remain. No legacy representations or migrations.
+
+## Export reliability and processing-aware reporting (DEC-051)
+
+**REQ-EXP-16** Protect the project file, all assigned source/original paths across all sets,
+including missing active paths, and owned managed storage/aliases. Unassigned historical
+external asset paths do not reserve destinations; do not delete their files to release paths.
+Report category, full destination/conflict paths and relevant asset/slot. Reuse protection at
+review/preflight/publication with narrow exact owned-derivative authorization, never exempting
+retained originals or another asset. Recheck project/source/destination state before publication.
+
+**REQ-EXP-17** Keep neutral source observations separate from inference-free predicted output
+advisories and verified output findings. Use shared recipe/status/geometry; verify actual
+encoded dimensions/format/alpha. Replace predictions with actual findings, remove corrected
+source mismatches, retain genuine residual/unknown conformance and effective-resolution concerns.
+Recommendations stay advisory. Actual outstanding findings determine warning totals/colours;
+retain all outcome distinctions and separate retention diagnostics. See export.md.

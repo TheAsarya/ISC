@@ -33,9 +33,7 @@ def image_totals(review, result):
     entries = _image_outcomes(review, result)
     counts = Counter(outcome.status if outcome else "not reported" for _, outcome in entries)
     warnings = [
-        tuple(dict.fromkeys(item.warnings))
-        for item, outcome in entries
-        if outcome and outcome.status in SUCCESS
+        item.all_warnings for item, outcome in entries if outcome and outcome.status in SUCCESS
     ]
     image_keys = {item.key for item in review.items}
     aux_errors = sum(o.status == "failed" for o in result.outcomes if o.key not in image_keys)
@@ -95,7 +93,7 @@ def report_rows(review, result):
     rows = [(image_summary(review, result), "neutral")]
     image_keys = {item.key for item in review.items}
     for index, (item, outcome) in enumerate(_image_outcomes(review, result), 1):
-        warnings = tuple(dict.fromkeys(item.warnings))
+        warnings = item.all_warnings
         status, tone = _status(outcome.status if outcome else "not reported", warnings)
         destination = (outcome.destination if outcome else item.destination) or "Unresolved"
         reason = (outcome.message or "No additional error") if outcome else "No outcome reported"
@@ -119,6 +117,7 @@ def report_rows(review, result):
             ),
         ]
         rows += [("Information: " + text, "neutral") for text in item.information]
+        rows += [("Output: " + text, "neutral") for text in item.output_information]
         rows += [("Advisory: " + text, "warning") for text in warnings]
     rows += [
         ("", "neutral"),

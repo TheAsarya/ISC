@@ -425,3 +425,13 @@ fixed stage statuses unchanged. Source-space crop geometry, inherited optional o
 40,000,000-pixel inclusive intermediate eligibility and inference-free reviewed exclusions
 replace previous limits/order restrictions. Evidence: [verification/crop-order.md](verification/crop-order.md).
 No Stage 4 start or packaging/compatibility acceptance.
+
+## Export reliability/review usability supplement (DEC-051)
+
+Focused correction within existing export delivery: active/owned destination protection with
+consistent derivative context and project/source/destination rechecks; explicit repeatable bulk
+actions and stable review scrolling; source/predicted/verified findings with accurate outstanding
+warning counts. No Stage 4 start or other stage-status change. Checks: 642 passed / 4 expected
+skips, 4 existing Qt constructor warnings; Ruff, all 11 fixtures, lock/build and installed-wheel
+checks as recorded in verification/export-reliability.md. Actual native review and real generated
+image exports inspected; new AI branches use mocked inference. Implemented / pending owner review.

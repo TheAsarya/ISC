@@ -160,6 +160,106 @@ def test_review_status_tracks_skip_and_conflict_choices(application, document):
     dialog.close()
 
 
+def test_repeatable_explicit_bulk_actions_and_scroll_stability(application, document):
+    from isc.services.exporting import ExportItem, ExportReview
+
+    root = document.path.parent / "output"
+    items = [
+        ExportItem(SlotId("one", "large", n), None, None, root / f"{n}.png", f"{n}.png")
+        for n in range(7)
+    ]
+    items[1].existing = "different"
+    items[2].existing = "unknown"
+    items[3].blockers = ["Missing source"]
+    items[4].existing = "identical"
+    items[5].duplicate_claim = items[6].duplicate_claim = True
+    items[6].destination = items[5].destination
+    dialog = ExportReviewDialog(ExportReview(document, root, items, None))
+    dialog.resize(780, 740)
+    dialog.show()
+    application.processEvents()
+    try:
+        dialog.table.setCurrentCell(2, 5)
+        bar = dialog.table.horizontalScrollBar()
+        assert bar.maximum() > 0
+        bar.setValue(bar.maximum())
+        position = bar.value()
+
+        def bulk(value, expected, changed, already):
+            dialog.bulk_action.setCurrentIndex(dialog.bulk_action.findData(value))
+            QTest.mouseClick(dialog.apply_all, Qt.MouseButton.LeftButton)
+            application.processEvents()
+            assert [dialog.actions[i.key].currentData() for i in items] == expected
+            assert dialog.table.currentRow() == 2 and bar.value() == position
+            assert f"{changed} changed; {already} eligible already" in dialog.feedback.text()
+            assert "excluded" in dialog.feedback.text() and "blocked" in dialog.feedback.text()
+            for row, _item in enumerate(items):
+                assert dialog._status(row) in dialog.table.item(row, 4).text()
+
+        skipped = ["skip", "skip", "skip", "omit", "skip", "skip", "skip"]
+        bulk("skip", skipped, 6, 0)
+        bulk("skip", skipped, 0, 6)
+        bulk("replace", ["skip", "replace", "replace", "omit", "skip", "skip", "skip"], 2, 0)
+        copied = ["copy", "replace", "replace", "omit", "copy", "skip", "skip"]
+        bulk("copy", copied, 2, 0)
+        bulk("copy", copied, 0, 2)
+        bulk("skip", skipped, 4, 2)
+        # Individual edits remain usable on successive rows without snapping to column zero.
+        for row, action in [(0, "copy"), (1, "replace"), (2, "replace")]:
+            control = dialog.actions[items[row].key]
+            control.setCurrentIndex(control.findData(action))
+            application.processEvents()
+            assert dialog.table.currentRow() == row and bar.value() == position
+            assert control.currentData() == action
+            assert dialog._status(row) in dialog.entry_status.toPlainText()
+    finally:
+        dialog.close()
+
+
+def test_conflict_diagnostics_are_copyable(application, document):
+    from isc.services.exporting import checked_destination
+
+    source = document.path.parent / "own image.png"
+    with pytest.raises(ValueError) as caught:
+        checked_destination(source.parent, source.name, document)
+    review = prepare_export(document)
+    review.items[0].destination = source
+    review.items[0].blockers = [str(caught.value)]
+    dialog = ExportReviewDialog(review)
+    dialog.show()
+    application.processEvents()
+    try:
+        text = copy_all(dialog.guidance)
+        assert str(source) in text and "assigned source" in text
+        assert "one/large/1" in text and "Asset:" in text
+        assert copy_all(dialog.destination_path) == str(source)
+        assert "Blocked / omitted" in copy_all(dialog.entry_status)
+    finally:
+        dialog.close()
+
+
+def test_corrected_output_has_clean_counts_and_green_status(application, document):
+    from isc.core.models import ProcessingPreferences
+    from isc.desktop.export_results import image_totals, report_rows
+    from isc.services.exporting import execute_export
+
+    source = document.path.parent / "own image.png"
+    Image.new("RGB", (600, 900), "blue").save(source)
+    document.project.output = replace(
+        document.project.output,
+        processing=ProcessingPreferences(active=True, resize="crop", width=210, height=330),
+    )
+    review = prepare_export(document)
+    decisions = {i.key: "omit" if i.blockers else "copy" for i in review.items}
+    result = execute_export(review, decisions, partial=True)
+    totals = image_totals(review, result)
+    assert totals.clean == 1 and totals.warning_count == totals.warning_images == 0
+    rows = report_rows(review, result)
+    assert ("Status: written — clean success", "success") in rows
+    assert any("Source observation: Width 600" in text and tone == "neutral" for text, tone in rows)
+    assert not any("Width 600" in text and tone == "warning" for text, tone in rows)
+
+
 @pytest.mark.parametrize("policy", ["keep", "archive", "discard"])
 def test_new_project_archive_and_saved_policy_preservation(application, document, policy):
     project = document.project

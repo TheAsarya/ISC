@@ -7,6 +7,8 @@ from isc.core.models import CropRect, ProcessingPreferences, SlotProcessing
 FORMATS = ("preserve", "png", "jpeg", "webp", "bmp")
 BACKGROUND_MODELS = ("inspyrenet-base", "u2netp")
 DEFAULT_BACKGROUND_MODEL = "inspyrenet-base"
+UPSCALE_MODELS = ("realesrgan-x4plus",)
+DEFAULT_UPSCALE_MODEL = UPSCALE_MODELS[0]
 RESIZES = ("none", "fit", "crop", "pad")
 
 
@@ -26,6 +28,8 @@ class Recipe:
     crop: CropRect | None = None
     remove_background: bool = False
     background_model: str = DEFAULT_BACKGROUND_MODEL
+    ai_upscale: bool = False
+    upscale_model: str = DEFAULT_UPSCALE_MODEL
 
 
 def effective_recipe(project, instance=None, image_type=None, index=None):
@@ -85,6 +89,10 @@ def effective_recipe(project, instance=None, image_type=None, index=None):
         settings["remove_background"] = slot.remove_background
     if slot and slot.background_model is not None:
         settings["background_model"] = slot.background_model
+    if slot and slot.ai_upscale is not None:
+        settings["ai_upscale"] = slot.ai_upscale
+    if slot and slot.upscale_model is not None:
+        settings["upscale_model"] = slot.upscale_model
     return Recipe(
         chosen,
         origin,
@@ -163,8 +171,10 @@ class ProcessingGeometry:
     output_size: tuple[int, int]
 
 
-def processing_geometry(width, height, recipe):
+def processing_geometry(width, height, recipe, *, working_input=False):
     """Exact integer geometry shared by prediction and rendering; no pixels or I/O."""
+    if recipe.ai_upscale and not working_input:
+        width, height = width * 4, height * 4
     box = None
     if recipe.crop:
         if problem := crop_problem(recipe.crop):

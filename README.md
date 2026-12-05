@@ -158,8 +158,9 @@ can end in ordinary `.json`; no `.isc.json` suffix is required. Keep personal da
 out of those two exception folders. Other data files elsewhere are not automatically
 ignored, and already tracked JSON stays tracked; inspect `git status` before commit.
 
-No licence existed at bootstrap. Choosing a project licence remains an owner
-decision; no permission grant is implied by this repository bootstrap.
+ISC-owned code is licensed under [MIT](LICENSE), Copyright (c) 2026 TheAsarya.
+[Third-party notices](THIRD_PARTY_NOTICES.md) cover incorporated procedures and optional
+model/software sources; user images and model weights retain their own terms.
 
 ## Final Stage 3 controls
 
@@ -281,3 +282,15 @@ images and archive/retention failures explicit. Status colours are restrained: g
 amber nonfatal warning, red failure, neutral routine information/non-success choices. The wide
 scrollable report retains full literal text and Ctrl+A/Ctrl+C. Current verification and pending
 review status: [card/results record](docs/verification/card-results.md).
+
+
+Optional **AI preprocessing** enlarges the oriented original 4× with Real-ESRGAN x4plus
+before removal/crop/output resizing. It is off by default, separate from Allow upscaling.
+Install runtime support with `uv sync --extra desktop --extra imaging --extra super-resolution`
+(add `--extra background-removal` for removal). No normal-runtime torch is installed.
+Project/set/type defaults and individual-image settings expose inherited/enabled/disabled
+controls. Edits do not run inference: use Refresh output preview explicitly.
+**Prepare AI model…** verifies an existing artifact or installs the pinned local ONNX after
+disclosure. Hosted ONNX distribution is unresolved; there is no automatic model download.
+See [model setup, provenance and limits](docs/super-resolution.md) and
+[actual verification](docs/verification/super-resolution.md). Extension pending owner inspection.

@@ -318,6 +318,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         item.recipe = effective_recipe(project, instance, image_type, entry.slot.index)
         item.output_description = (
             f"Requested format {item.recipe.format} ({item.recipe.format_origin}); "
+            f"AI upscale {item.recipe.ai_upscale} ({item.recipe.upscale_model}); "
             f"resize {item.recipe.resize}; remove background {item.recipe.remove_background} "
             f"({item.recipe.background_model})"
         )
@@ -725,6 +726,7 @@ def execute_export(
                     item.output_description = (
                         f"{generated.format} {generated.width}x{generated.height}; "
                         f"{generated.representative}; "
+                        f"AI upscale {item.recipe.ai_upscale} ({item.recipe.upscale_model}); "
                         f"resize {item.recipe.resize}; removal {item.recipe.remove_background} "
                         f"({item.recipe.background_model})"
                     )

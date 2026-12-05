@@ -113,6 +113,11 @@ desktop = [
 imaging = [
     { name = "pillow" },
 ]
+super-resolution = [
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "pillow" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -124,13 +129,16 @@ dev = [
 requires-dist = [
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "numpy", marker = "extra == 'background-removal'", specifier = ">=2,<3" },
+    { name = "numpy", marker = "extra == 'super-resolution'", specifier = ">=2,<3" },
     { name = "onnxruntime", marker = "extra == 'background-removal'", specifier = ">=1.20,<2" },
+    { name = "onnxruntime", marker = "extra == 'super-resolution'", specifier = ">=1.20,<2" },
     { name = "pillow", marker = "extra == 'imaging'", specifier = ">=11,<13" },
+    { name = "pillow", marker = "extra == 'super-resolution'", specifier = ">=11,<13" },
     { name = "pyside6-essentials", marker = "extra == 'desktop'", specifier = ">=6.8,<7" },
     { name = "rembg", extras = ["cpu"], marker = "extra == 'background-removal'", specifier = "==2.0.88" },
     { name = "rfc3986-validator", specifier = ">=0.1.1,<0.2" },
 ]
-provides-extras = ["desktop", "imaging", "background-removal"]
+provides-extras = ["desktop", "imaging", "super-resolution", "background-removal"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -593,6 +593,14 @@
             },
             "remove_background": {
               "type": "boolean"
+            },
+            "ai_upscale": {
+              "type": "boolean"
+            },
+            "upscale_model": {
+              "enum": [
+                "realesrgan-x4plus"
+              ]
             }
           },
           "additionalProperties": false
@@ -1051,6 +1059,14 @@
                         },
                         "remove_background": {
                           "type": "boolean"
+                        },
+                        "ai_upscale": {
+                          "type": "boolean"
+                        },
+                        "upscale_model": {
+                          "enum": [
+                            "realesrgan-x4plus"
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -1122,6 +1138,14 @@
                   },
                   "remove_background": {
                     "type": "boolean"
+                  },
+                  "ai_upscale": {
+                    "type": "boolean"
+                  },
+                  "upscale_model": {
+                    "enum": [
+                      "realesrgan-x4plus"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -1217,6 +1241,14 @@
                   "enum": [
                     "inspyrenet-base",
                     "u2netp"
+                  ]
+                },
+                "ai_upscale": {
+                  "type": "boolean"
+                },
+                "upscale_model": {
+                  "enum": [
+                    "realesrgan-x4plus"
                   ]
                 }
               },

@@ -14,6 +14,8 @@ class ImageStatus:
 
 def image_status(width, height, source_format, transparent, recipe, requirements):
     information, warnings = [], []
+    if recipe.ai_upscale:
+        information.append("AI preprocessing will upscale 4× before removal/crop/output resizing.")
     if recipe.crop is not None:
         information.append("Will be manually cropped.")
     if recipe.resize == "crop":
@@ -69,6 +71,8 @@ def image_status(width, height, source_format, transparent, recipe, requirements
         alpha = None
     elif transparent is False:
         alpha = False
+    elif recipe.ai_upscale:
+        alpha = None if transparent else False
     elif (
         geometry.crop_box is not None and geometry.crop_box != (0, 0, width, height)
     ) or geometry.resized_size != geometry.cropped_size:

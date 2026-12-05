@@ -20,3 +20,4 @@ configuration.md and processing.md.
 | Main-card saved crop outline, default on and optional via crop button (DEC-045) | Implemented; clarification of DEC-044, evidence in verification/card-results.md | Pending owner review |
 | Stage 4 complete desktop editing, broader drag-source/bulk verification, scale/packaging acceptance | Pending within existing stages | Not accepted as implemented |
 | Mask editor, cloud removal, background-image replacement, animation editing, layers and sheets | Deferred, no new numbered stage | Not authorized by this increment |
+| Optional Real-ESRGAN x4plus CPU preprocessing and owner-selected MIT licensing (DEC-046–047) | Implementation/checks in verification/super-resolution.md; verified local ONNX installation, hosting unresolved | Pending owner inspection |

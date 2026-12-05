@@ -74,7 +74,7 @@ Primary sources checked 2026-12-04:
 - MIT copyright/permission notices retained in
   [export notice](../src/isc/notices/inspyrenet-onnx-MIT.txt) and
   [upstream notice](../src/isc/notices/transparent-background-MIT.txt), included in the wheel.
-  No licence for ISC itself is selected; release redistribution still needs its own review.
+  ISC-owned code is MIT (DEC-047); release redistribution still needs its own review.
 
 ISC uses RGB bilinear resize to 1024x1024, float32 /255, means [0.485,0.456,0.406],
 standard deviations [0.229,0.224,0.225], contiguous batch-one NCHW. The full-resolution
@@ -94,7 +94,8 @@ preserve alpha; JPEG/BMP flatten with the configured colour. Original/output com
 | [ONNX Runtime installation requirements](https://onnxruntime.ai/docs/install/) | Windows CPU installation and Visual C++ 2019-or-newer runtime requirement; GPU dependencies are unnecessary here. |
 
 Retain upstream attribution/licence notices when redistributing optional software or
-weights. ISC does not bundle model weights and does not select a licence for ISC itself.
+weights. ISC does not bundle model weights. ISC-owned code is MIT; this does not relicense
+models or optional dependencies. See ../THIRD_PARTY_NOTICES.md.
 Dataset and redistribution obligations need release-specific review; no paid/cloud model
 terms are implicitly accepted. BRIA/default rembg or third-party hosted API models are not used.
 
@@ -139,3 +140,9 @@ Preparation is idempotent in the service, not just the button: valid expected we
 Already installed and ready without downloading. Missing/corrupt weights follow the explicit
 consent/atomic repair workflow. Optional explicit service `force=True` re-download retains
 existing valid bytes if the replacement fails. No model/content/prompt downloads occur on load.
+
+
+Optional Real-ESRGAN preprocessing now precedes removal (DEC-046). InSPyReNet still receives
+1024×1024 for inference, then reconstructs its mask at the supplied working image size,
+including 4× dimensions. Its result cache distinguishes input RGBA dimensions and content.
+See [super-resolution](super-resolution.md); neither operation implies a quality improvement.

@@ -205,6 +205,8 @@ class SlotProcessing:
     crop: CropRect | None = None
     remove_background: bool | None = None
     background_model: str | None = None
+    ai_upscale: bool | None = None
+    upscale_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -241,6 +243,8 @@ class ProcessingPreferences:
     webp_lossless: bool | None = None
     representative: bool | None = None
     background_model: str | None = None
+    ai_upscale: bool | None = None
+    upscale_model: str | None = None
     remove_background: bool | None = None
 
 

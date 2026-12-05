@@ -1,0 +1,393 @@
+"""Optional Real-ESRGAN x4plus CPU service; no Qt, torch or automatic downloads.
+
+Tiling/prepadding follow Real-ESRGAN's BSD-3-Clause implementation, with context trimming.
+Alpha uses Pillow LANCZOS independently of RGB inference; see THIRD_PARTY_NOTICES.md.
+"""
+
+import hashlib
+import io
+import os
+import tempfile
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Lock
+from urllib.request import urlopen
+
+from isc.core.processing import DEFAULT_UPSCALE_MODEL
+from isc.services.background import fingerprint
+from isc.services.inference import inference_gate
+from isc.services.web_import import Cancelled, check_cancel
+
+
+@dataclass(frozen=True)
+class Model:
+    id: str
+    label: str
+    filename: str
+    url: str | None
+    checksum: str
+    size: int
+    revision: str
+    scale: int = 4
+    input_name: str = "input"
+    output_name: str = "output"
+    checkpoint_url: str = (
+        "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+    )
+    terms: str = "Real-ESRGAN BSD-3-Clause; BasicSR Apache-2.0; see third-party notices"
+
+
+MODELS = {
+    DEFAULT_UPSCALE_MODEL: Model(
+        DEFAULT_UPSCALE_MODEL,
+        "Real-ESRGAN x4plus (ONNX CPU)",
+        "realesrgan-x4plus.onnx",
+        None,
+        "43c406760a1e6ddb5521a99b2eee6b069a502b9543a2a859857a6ff4ffa76481",
+        67051641,
+        "rrdb23-ema-op17-rgb-reflect10-tile128-context32-alpha-lanczos-v1",
+    )
+}
+TILE = 128
+CONTEXT = 32
+PREPAD = 10
+MAX_OUTPUT_PIXELS = 16 * 1024 * 1024
+MAX_INPUT_SIDE = 4096
+
+
+class UpscaleUnavailable(ValueError):
+    pass
+
+
+def descriptor(model_id=DEFAULT_UPSCALE_MODEL):
+    try:
+        return MODELS[model_id]
+    except KeyError as error:
+        raise UpscaleUnavailable(f"Unknown AI upscale model: {model_id}") from error
+
+
+def model_path(model_id=DEFAULT_UPSCALE_MODEL):
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
+    return base / "ISC" / "models" / descriptor(model_id).filename
+
+
+_VERIFIED = OrderedDict()
+_VERIFY_LOCK = Lock()
+
+
+def verified_model(path, model_id=DEFAULT_UPSCALE_MODEL, cancel=None):
+    model = descriptor(model_id)
+    try:
+        identity = fingerprint(path)
+        check_cancel(cancel)
+        with _VERIFY_LOCK:
+            if _VERIFIED.get((model_id, identity)) == model.checksum:
+                return identity
+        if identity[1] != model.size:
+            raise UpscaleUnavailable(
+                f"{model.label}: wrong artifact size; install the verified ONNX file"
+            )
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                check_cancel(cancel)
+                digest.update(chunk)
+        if digest.hexdigest() != model.checksum or fingerprint(path) != identity:
+            raise UpscaleUnavailable(f"{model.label}: artifact checksum mismatch or changed file")
+        check_cancel(cancel)
+        with _VERIFY_LOCK:
+            _VERIFIED[(model_id, identity)] = model.checksum
+            while len(_VERIFIED) > 8:
+                _VERIFIED.popitem(last=False)
+        return identity
+    except OSError as error:
+        raise UpscaleUnavailable(
+            f"{model.label} not available at {path}; prepare it or disable AI upscale: {error}"
+        ) from error
+
+
+def prepare_model(
+    source=None,
+    *,
+    cancel=None,
+    progress=lambda value, message: None,
+    model_id=DEFAULT_UPSCALE_MODEL,
+    force=False,
+):
+    """Explicit preparation only. A local pinned ONNX is required while hosting is unresolved."""
+    model, target = descriptor(model_id), model_path(model_id)
+    check_cancel(cancel)
+    if not force:
+        try:
+            verified_model(target, model_id, cancel)
+            progress(100, f"{model.label}: Already installed and ready")
+            return str(target)
+        except UpscaleUnavailable:
+            pass
+    if source is None and model.url is None:
+        raise UpscaleUnavailable(
+            "Hosted ONNX is not configured. Choose the verified local ONNX file; "
+            "runtime conversion is not supported."
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{model.id}-", dir=target.parent)
+    temporary = Path(temporary)
+    try:
+        with (
+            os.fdopen(fd, "wb") as output,
+            (
+                Path(source).open("rb") if source is not None else urlopen(model.url, timeout=10)
+            ) as input_stream,
+        ):
+            total = 0
+            while chunk := input_stream.read(64 * 1024):
+                check_cancel(cancel)
+                total += len(chunk)
+                if total > model.size:
+                    raise UpscaleUnavailable(
+                        "Unexpected model size; install the pinned x4plus artifact"
+                    )
+                output.write(chunk)
+                progress(min(99, total * 100 // model.size), f"Preparing {model.label}")
+            output.flush()
+            os.fsync(output.fileno())
+        verified_model(temporary, model_id, cancel)
+        check_cancel(cancel)
+        os.replace(temporary, target)
+        return str(target)
+    except Cancelled:
+        raise
+    except Exception as error:
+        raise UpscaleUnavailable(f"{model.label} preparation failed: {error}") from error
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def available_memory():
+    if os.name == "nt":
+        import ctypes
+
+        class Memory(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong)
+                for name in (
+                    "total",
+                    "available",
+                    "page_total",
+                    "page_available",
+                    "virtual_total",
+                    "virtual_available",
+                    "extended",
+                )
+            ]
+
+        state = Memory()
+        state.length = ctypes.sizeof(state)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(state)):
+            return state.available
+    else:
+        try:
+            return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+        except (ValueError, OSError, AttributeError):
+            pass
+    return None
+
+
+def resource_estimate(width, height):
+    output_pixels = width * height * 16
+    if max(width, height) > MAX_INPUT_SIDE or output_pixels > MAX_OUTPUT_PIXELS:
+        raise UpscaleUnavailable(
+            "AI upscale exceeds the 16-megapixel output / 4096-pixel input-side limit. "
+            "Disable AI upscale or use a smaller source; downstream crop/resize cannot "
+            "reduce its working allocation."
+        )
+    estimate = output_pixels * 16 + (TILE + CONTEXT * 2) ** 2 * 256 * 4 * 16 + 96 * 1024 * 1024
+    free = available_memory()
+    if free is not None and estimate > free * 0.7:
+        raise UpscaleUnavailable(
+            f"AI upscale needs approximately {estimate // (1024 * 1024)} MiB working headroom. "
+            "Close other operations, use a smaller source or disable AI upscale."
+        )
+    return estimate
+
+
+def create_session(model, path):
+    try:
+        import onnxruntime as ort
+    except (ImportError, OSError) as error:
+        raise UpscaleUnavailable(
+            "Install ISC's super-resolution extra and Windows Visual C++ runtime, "
+            "or disable AI upscale"
+        ) from error
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    options.inter_op_num_threads = 1
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    session = ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+    inputs, outputs = session.get_inputs(), session.get_outputs()
+    if (
+        len(inputs) != 1
+        or len(outputs) != 1
+        or inputs[0].name != model.input_name
+        or outputs[0].name != model.output_name
+        or inputs[0].type != "tensor(float)"
+        or outputs[0].type != "tensor(float)"
+        or inputs[0].shape[:2] != [1, 3]
+        or outputs[0].shape[:2] != [1, 3]
+        or len(inputs[0].shape) != 4
+        or len(outputs[0].shape) != 4
+    ):
+        raise UpscaleUnavailable("Unexpected pinned x4plus graph tensor contract")
+    return session
+
+
+def infer_tiled(
+    image,
+    session,
+    model,
+    *,
+    cancel=None,
+    progress=lambda value, message: None,
+    tile=TILE,
+    context=CONTEXT,
+):
+    """RGB [0,1] NCHW; reflect right/bottom prepad; output clipping/rint match upstream.
+
+    Small dimensions use repeated reflection (constant for size one) rather than upstream's
+    failing torch reflect pad when prepad >= dimension. Alpha is independently resampled.
+    """
+    import numpy as np
+    from PIL import Image
+
+    check_cancel(cancel)
+    width, height = image.size
+    resource_estimate(width, height)
+    if tile < 1 or tile > TILE or context < 0 or context > CONTEXT:
+        raise UpscaleUnavailable("Inference tile/context exceed bounded runtime limits")
+    rgba = image.convert("RGBA")
+    rgb = np.asarray(rgba.convert("RGB"))
+    padded = np.pad(rgb, ((0, PREPAD), (0, PREPAD), (0, 0)), mode="reflect")
+    result = Image.new("RGB", (width * 4, height * 4))
+    total = ((width + tile - 1) // tile) * ((height + tile - 1) // tile)
+    done = 0
+    for y in range(0, height, tile):
+        for x in range(0, width, tile):
+            check_cancel(cancel)
+            right, bottom = min(x + tile, width), min(y + tile, height)
+            left_pad, top_pad = max(x - context, 0), max(y - context, 0)
+            right_pad, bottom_pad = (
+                min(right + context, width + PREPAD),
+                min(bottom + context, height + PREPAD),
+            )
+            values = np.ascontiguousarray(
+                (
+                    padded[top_pad:bottom_pad, left_pad:right_pad].astype(np.float32)
+                    / np.float32(255)
+                ).transpose(2, 0, 1)[None]
+            )
+            progress(
+                done * 100 // total, f"AI upscaling: tile {done + 1}/{total} ({model.label}, CPU)"
+            )
+            output = session.run([model.output_name], {model.input_name: values})[0]
+            expected = (1, 3, (bottom_pad - top_pad) * 4, (right_pad - left_pad) * 4)
+            if output.shape != expected or not np.isfinite(output).all():
+                raise UpscaleUnavailable(
+                    f"Unexpected x4plus tile output: {output.shape}; expected {expected}"
+                )
+            sx, sy = (x - left_pad) * 4, (y - top_pad) * 4
+            core = output[0, :, sy : sy + (bottom - y) * 4, sx : sx + (right - x) * 4]
+            pixels = np.rint(np.clip(core.transpose(1, 2, 0), 0, 1) * np.float32(255)).astype(
+                np.uint8
+            )
+            result.paste(Image.fromarray(pixels), (x * 4, y * 4))
+            done += 1
+            check_cancel(cancel)
+    result.putalpha(rgba.getchannel("A").resize(result.size, Image.Resampling.LANCZOS))
+    check_cancel(cancel)
+    progress(100, f"AI upscaling complete: {result.width}×{result.height}")
+    return result
+
+
+class SuperResolver:
+    def __init__(self, budget=32 * 1024 * 1024):
+        self.lock = Lock()
+        self.session = None
+        self.session_key = None
+        self.cache = OrderedDict()
+        self.budget = budget
+
+    def upscale(
+        self,
+        image,
+        cancel=None,
+        progress=lambda value, message: None,
+        model_id=DEFAULT_UPSCALE_MODEL,
+    ):
+        from PIL import Image
+
+        check_cancel(cancel)
+        resource_estimate(*image.size)
+        while not self.lock.acquire(timeout=0.1):
+            check_cancel(cancel)
+        try:
+            model = descriptor(model_id)
+            identity = verified_model(model_path(model_id), model_id, cancel)
+            session_key = (model_id, identity, model.checksum, model.revision)
+            if self.session_key != session_key:
+                self.session = None
+                self.session_key = None
+            rgba = image.convert("RGBA")
+            key = (
+                session_key,
+                rgba.size,
+                hashlib.sha256(rgba.tobytes()).digest(),
+                TILE,
+                CONTEXT,
+                PREPAD,
+            )
+            # Explicit operations require dependencies even with cached pixels.
+            try:
+                import numpy  # noqa: F401
+                import onnxruntime  # noqa: F401
+            except (ImportError, OSError) as error:
+                raise UpscaleUnavailable(
+                    "Install ISC's super-resolution extra or disable AI upscale"
+                ) from error
+            if key in self.cache:
+                self.cache.move_to_end(key)
+                result = Image.open(io.BytesIO(self.cache[key])).convert("RGBA")
+                check_cancel(cancel)
+                return result
+            with inference_gate(cancel):
+                if self.session is None:
+                    progress(-1, f"Loading {model.label} (CPU)")
+                    self.session = create_session(model, model_path(model_id))
+                    self.session_key = session_key
+                result = infer_tiled(rgba, self.session, model, cancel=cancel, progress=progress)
+            if fingerprint(model_path(model_id)) != identity:
+                raise UpscaleUnavailable("AI model changed during inference; prepare and retry")
+            output = io.BytesIO()
+            result.save(output, "PNG")
+            payload = output.getvalue()
+            if len(payload) <= self.budget:
+                self.cache[key] = payload
+                while len(self.cache) > 4 or sum(map(len, self.cache.values())) > self.budget:
+                    self.cache.popitem(last=False)
+            check_cancel(cancel)
+            return result
+        except Cancelled:
+            raise
+        except Exception as error:
+            self.session = None
+            self.session_key = None
+            raise UpscaleUnavailable(
+                "AI upscaling failed; prepare the model, reduce the source size or "
+                f"disable AI upscale: {error}"
+            ) from error
+        finally:
+            self.lock.release()
+
+
+UPSCALER = SuperResolver()

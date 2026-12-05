@@ -10,6 +10,7 @@ from PIL import Image, ImageOps, PngImagePlugin
 
 from isc.core.processing import processing_geometry
 from isc.services.background import REMOVER
+from isc.services.super_resolution import UPSCALER, resource_estimate
 from isc.services.web_import import check_cancel
 
 ENCODINGS = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP", "bmp": "BMP"}
@@ -34,7 +35,8 @@ def encoder_available(format_name):
 
 def needs_pixels(recipe, original_format):
     return (
-        recipe.remove_background
+        recipe.ai_upscale
+        or recipe.remove_background
         or recipe.crop is not None
         or recipe.resize != "none"
         or (recipe.format != "preserve" and ENCODINGS[recipe.format] != original_format)
@@ -124,6 +126,8 @@ def render_uncached(
                 False,
                 f"complete source file (preview {representative})",
             )
+        if recipe.ai_upscale:
+            resource_estimate(*oriented_size)
         oriented = ImageOps.exif_transpose(selected)
         multi = getattr(original, "n_frames", 1) > 1 or original_format == "ICO"
         if multi and not recipe.representative:
@@ -140,12 +144,14 @@ def render_uncached(
             raise ValueError(f"{target_format} encoder is unavailable; change output format")
         image = oriented.convert("RGBA")
         check_cancel(cancel)
+        if recipe.ai_upscale:
+            image = UPSCALER.upscale(image, cancel, progress, model_id=recipe.upscale_model)
         if recipe.remove_background:
             image = (remover or REMOVER).remove(
                 image, cancel, progress, model_id=recipe.background_model
             )
         progress(-1, "Cropping / resizing / padding")
-        geometry = processing_geometry(*image.size, recipe)
+        geometry = processing_geometry(*image.size, recipe, working_input=True)
         if geometry.crop_box:
             image = image.crop(geometry.crop_box)
         check_cancel(cancel)
@@ -223,8 +229,8 @@ class RenderCache:
 
     def render(self, source, recipe, cancel=None, progress=lambda v, m: None):
         check_cancel(cancel)
-        if recipe.remove_background:
-            # The remover has its own bounded cache and rechecks backend/model availability.
+        if recipe.remove_background or recipe.ai_upscale:
+            # The optional stages has its own bounded cache and rechecks backend/model availability.
             # Do not let a derived-output cache hide a now-missing model/dependency.
             return render_uncached(source, recipe, cancel, progress)
         with source.open("rb") as stream:
@@ -315,7 +321,21 @@ class OutputPreviewCache:
             )
         except OSError:
             return None
-        return (str(source.absolute()), signature, recipe, model)
+        try:
+            if recipe.ai_upscale:
+                from isc.services.super_resolution import descriptor as sr_descriptor
+                from isc.services.super_resolution import fingerprint as sr_fingerprint
+                from isc.services.super_resolution import model_path as sr_path
+
+                upscale = (
+                    sr_descriptor(recipe.upscale_model).revision,
+                    sr_fingerprint(sr_path(recipe.upscale_model)),
+                )
+            else:
+                upscale = None
+        except OSError:
+            return None
+        return (str(source.absolute()), signature, recipe, model, upscale)
 
     def get(self, source, recipe):
         key = self.key(source, recipe)

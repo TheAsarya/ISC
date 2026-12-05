@@ -29,3 +29,9 @@ add or explicitly supersede them when behaviour changes.
   or safe operation. Prefer inferred behaviour over redundant settings. Support manual
   authoring, incomplete work and unconventional values. Use advisory feedback where an
   operation remains possible, and document the concrete reason for blocking restrictions.
+
+- For GUI changes, inspect the running native application whenever that helps verify
+  labels, layout, interaction or implementation accuracy. Automated tests supplement this.
+  If direct inspection is unavailable, state that limitation explicitly.
+- ISC-owned code is MIT by owner decision (DEC-047); preserve third-party notices and
+  distinguish dependency/model/user-artwork terms from ISC's licence.

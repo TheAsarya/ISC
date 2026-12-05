@@ -15,7 +15,7 @@ The requirements and stage register are canonical, not this history alone.
 | 2026-12-02 | DEC-007 | agreed | Copy-only initial export, project-owned output format default preserve; no template format/retention flags; inactive conversion fields reserve future preferences. |
 | 2026-12-02 | DEC-008 | agreed | Cleanup respects shared references and Undo; optional per-set finalisation to verified exported copies; ongoing project usability independent of finalisation/closure. |
 | 2026-12-02 | DEC-009 | project-version choice superseded by DEC-026 | Schema version 1 for initial contracts; numeric template versions follow documented compatibility convention; semantic validation deferred to Stage 2. |
-| 2026-12-02 | DEC-010 | open | No pre-existing licence. Owner must choose licensing; bootstrap adds none. |
+| 2026-12-02 | DEC-010 | superseded by DEC-047 | No pre-existing licence. Owner must choose licensing; bootstrap adds none. |
 | 2026-12-02 | DEC-011 | agreed | Owner architecture review accepts Stage 1 at `5f5ec92`; implement Stage 2 following the two requested additive schema refinements. This records review acceptance, not new baseline test evidence. |
 | 2026-12-02 | DEC-012 | project compatibility wording superseded by DEC-026; template refinements retained | Keep schema version 1 for additive text constraints/optional default and verification metadata widening; preserve original snapshots/omissions. `required` defaults true; regex uses full-match, with exact text retained. Older readers may reject new properties. |
 | 2026-12-02 | DEC-013 | agreed | Separate integrity errors from readiness; minimum completion counts assigned active slots anywhere. Ordinary occupied-slot reductions reject atomically and return affected identities; clear explicitly before retry. Inactive storage/Undo deferred. |
@@ -104,7 +104,7 @@ The latest agreed policy supersedes these proposals; do not reintroduce them as 
 
 ## Unresolved questions and deferred details
 
-- Owner licence choice; target-application execution checks, patch-specific differences
+- Owner licence choice resolved by DEC-047; target-application execution checks, patch-specific differences
   and broader game-specific workflows remain unresolved before game-ready claims.
   The limited examples now record their own documentary edition/version evidence.
 - Template update/migration UI, support for multiple versions of one template ID in
@@ -303,7 +303,7 @@ Update practical examples in place. Stage 4 stays pending; processing is pending
 **DEC-038 — selected optional local remover, 2026-12-03:** Pin rembg 2.0.88 CPU and explicit
 U²-NetP, rather than inheriting rembg's default model or adding cloud services. MIT backend;
 Apache-2.0 upstream model attribution with the author's separate dataset caution recorded
-in background-removal.md. No project licence is selected. First-use model preparation is
+in background-removal.md. ISC licensing was undecided at this historical checkpoint (superseded by DEC-047). First-use model preparation is
 disclosed/confirmed, application-level, checked and atomic; inference never auto-downloads.
 Removal is off per slot by default, before geometry and encoding. Reuse session and bounded
 compressed cache; unavailable/error/cancelled/stale results do not silently become untreated
@@ -445,3 +445,25 @@ individual editor. New/reopened/changed crops show by default; same-crop refresh
 respects explicit hiding. Display on the existing oriented thumbnail with device-independent
 centering; no preview means no fabricated outline. No processing, schema, persisted preference,
 assignment/crop edits or new stage scope. Pending owner review after checks.
+
+
+## DEC-046 — Optional native 4× AI preprocessing (2026-12-05)
+
+Selected: RealESRGAN_x4plus official EMA weights → pinned dynamic ONNX opset 17, CPU only.
+Oriented original → optional AI → optional removal → normalized manual crop → existing
+resize/fit/crop/pad → encoding. Optional `ai_upscale` / `upscale_model` inherit at existing
+project/set/type/slot scopes; omission means disabled, independent of `allow_upscale`.
+No loading/saving gate depends on optional backend availability. Separate bounded caches,
+sessions, shared inference gate, context tiling and cooperative cancellation preserve explicit
+refresh/review boundaries. Geometry predictions multiply working size without inference.
+Hosting is unresolved: explicit checksum-verified local ONNX installation, no invented URL,
+external upload or runtime conversion. Provenance, resource/tile/alpha limits and actual
+verification are in super-resolution.md and verification/super-resolution.md.
+
+## DEC-047 — Owner-selected MIT licence (2026-12-05)
+
+Supersedes DEC-010's unresolved owner decision and all current undecided-licence statements.
+Owner explicitly authorizes MIT for ISC-owned code, Copyright (c) 2026 TheAsarya.
+SPDX package metadata and built distributions include LICENSE and third-party notices.
+BSD/MIT/Apache upstream/model notices remain separate; this does not relicense models,
+dependencies, input/output artwork or establish every future distribution obligation.

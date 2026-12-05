@@ -340,3 +340,38 @@ def test_prepare_discloses_effective_selected_model_and_decline_never_downloads(
         assert not dialog.recipe().remove_background
     finally:
         dialog.reject()
+
+
+def test_ai_preview_close_does_not_join_kernel_or_accept_late_result(
+    application, document, monkeypatch
+):
+    import isc.services.processing as processing
+    from isc.services.web_import import check_cancel
+
+    entered, release = Event(), Event()
+
+    class Upscale:
+        def upscale(self, image, cancel, progress, **kwargs):
+            entered.set()
+            assert release.wait(5)
+            check_cancel(cancel)
+            return image.resize((image.width * 4, image.height * 4))
+
+    monkeypatch.setattr(processing, "UPSCALER", Upscale())
+    document, source = document
+    dialog = ProcessingDialog(document, SlotId("one", "portrait", 1), source)
+    wait_until(lambda: all(task.finished for task in dialog.tasks))
+    dialog.slot_upscale.setCurrentText("enabled")
+    dialog.show()
+    dialog.request_preview()
+    try:
+        wait_until(entered.is_set)
+        start = time.monotonic()
+        dialog.reject()
+        assert time.monotonic() - start < 1 and dialog.closed
+        assert all(task.cancel.is_set() for task in dialog.tasks)
+        state = dialog.output_state
+    finally:
+        release.set()
+    wait_until(lambda: all(task.finished for task in dialog.tasks))
+    assert dialog.output_state == state

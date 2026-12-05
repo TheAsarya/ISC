@@ -11,6 +11,7 @@ from urllib.request import urlopen
 
 from isc.core.processing import DEFAULT_BACKGROUND_MODEL
 from isc.services.background_models import MODELS, create_session, dependencies, infer_mask
+from isc.services.inference import inference_gate
 from isc.services.web_import import Cancelled, check_cancel
 
 
@@ -165,13 +166,14 @@ class BackgroundRemover:
                 result = Image.open(io.BytesIO(self.cache[key])).convert("RGBA")
                 check_cancel(cancel)
                 return result
-            if self.session is None:
-                progress(-1, f"Loading {model.label} (CPU)")
-                self.session = create_session(model, path)
-                self.session_key = session_key
-            check_cancel(cancel)
-            progress(-1, f"Removing background with {model.label} (CPU)")
-            mask = infer_mask(model, self.session, rgba)
+            with inference_gate(cancel):
+                if self.session is None:
+                    progress(-1, f"Loading {model.label} (CPU)")
+                    self.session = create_session(model, path)
+                    self.session_key = session_key
+                check_cancel(cancel)
+                progress(-1, f"Removing background with {model.label} (CPU)")
+                mask = infer_mask(model, self.session, rgba)
             # Complete shared inference/cache even if this consumer cancelled. Other
             # queued consumers can reuse it; cancellation only stops this downstream recipe.
             if fingerprint(path) != identity:

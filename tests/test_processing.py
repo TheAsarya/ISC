@@ -552,3 +552,29 @@ def test_shared_prediction_matches_real_pixels_after_fractional_crop(
     assert (rendered.width, rendered.height) == expected
     with Image.open(io.BytesIO(rendered.payload)) as output:
         assert output.size == expected
+
+
+def test_ai_export_review_no_inference_execution_once(document, monkeypatch):
+    import isc.services.processing as processing
+
+    calls = []
+
+    class Upscale:
+        def upscale(self, image, *a, **k):
+            calls.append(image.size)
+            return image.resize((image.width * 4, image.height * 4))
+
+    monkeypatch.setattr(processing, "UPSCALER", Upscale())
+    p = document.project
+    p.output = replace(p.output, processing=ProcessingPreferences(active=True, ai_upscale=True))
+    before = project_data(p)
+    source = next(a for a in p.assets if a.id == p.sets[0].assignments[0].asset_id)
+    source_path = reference_path(source.reference, document.path)
+    original = source_path.read_bytes()
+    review = prepare_export(document)
+    assert not calls and project_data(p) == before
+    result = execute_export(review, choices(review))
+    assert result.complete and calls == [(200, 100)]
+    with Image.open(review.items[0].destination) as image:
+        assert image.size == (800, 400)
+    assert source_path.read_bytes() == original

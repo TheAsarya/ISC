@@ -400,3 +400,11 @@ data, processing, export and stage statuses remain unchanged. Implemented / pend
 warnings**, Ruff/formatting, all 11 examples and offline builds. Native inspection confirmed the
 default-visible rectangle and hiding via its button. Initial export-dialog test stall and
 isolated rerun are recorded in [card/results verification](verification/card-results.md).
+
+
+## Optional Real-ESRGAN / MIT refinement (DEC-046–047)
+
+Focused authorized processing extension; no renumbering or complete Stage 4/8 acceptance.
+Implementation and actual delivery checks are recorded in verification/super-resolution.md.
+Extension pending owner inspection. ISC-owned licensing is now MIT; packaging redistribution
+verification and unresolved hosted-ONNX delivery remain explicit.

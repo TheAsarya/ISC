@@ -661,7 +661,8 @@ OK applies only that scope's format/processing fields, preserving other defaults
 choices and all assignments. Cancel applies nothing. An empty project needs no synthetic set
 or slot. Type defaults work with zero active slots. Individual-image editing changes only its
 crop/removal/model record. Inheritance and current-format round trips use the existing schema;
-no compatibility layer, migration, new property or annotation revision is introduced.
+DEC-043 introduced no compatibility layer, migration, property or annotation revision.
+DEC-046 subsequently adds optional AI preferences, documented below.
 
 
 ## Derived card state and contextual removal (DEC-044)
@@ -681,3 +682,14 @@ The crop badge is now a show/hide button for a visual outline (DEC-045). Existin
 remain authoritative. A new/reopened/changed crop shows by default; same-card refresh/layout
 switching respects a temporary hide. Rebuilt/reopened cards return to the default. This is not
 a new application/project preference and does not change saved coordinates or image bytes.
+
+
+## Optional AI preprocessing (DEC-046)
+
+Add optional ai_upscale (Boolean) and upscale_model (realesrgan-x4plus) in existing
+output.processing / set and type processing overrides, and slot_processing. Active defaults
+overlay only supplied values; slot false explicitly disables. Omission inherits, built-in
+AI is off, model is realesrgan-x4plus. Model selection never enables AI. Restore inheritance
+clears the same existing scope. No new representation, migration or schema-version gate.
+Save/load requires no model or inference dependencies. Geometry is 4× before manual crop;
+allow_upscale retains its separate conventional-resize meaning. See super-resolution.md.

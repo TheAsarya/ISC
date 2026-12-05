@@ -25,7 +25,9 @@ inactive groups inherit. Optional fields/defaults:
 | `active` | false, inherit/no project processing request |
 | `resize` | `none`, or `fit`, `crop`, `pad` |
 | `width`, `height` | inherit, then image-type recommendations; no implicit resize |
-| `allow_upscale` | false |
+| `allow_upscale` | false; conventional output resize only |
+| `ai_upscale` | false overall; optional Boolean at each active scope and slot, omission inherits |
+| `upscale_model` | `realesrgan-x4plus`; optional inherited stable ID, selection does not enable AI |
 | `background` | `#ffffff`; `#RRGGBB` or `#RRGGBBAA` |
 | `jpeg_quality` | 90, range 1–100 |
 | `webp_quality` | 90, range 1–100 |
@@ -38,7 +40,8 @@ Use **Project settings → Project processing defaults** even before adding sets
 compact button edits project-wide format, resizing, encoding, removal enablement and default
 model. **Set settings → Set processing defaults** edits only the selected set. The workspace
 **Image-type defaults** button / **View → Image-type processing defaults…** targets the selected
-type, even with zero active slots. None of these dialogs uses an image, crop, preview or worker.
+type, even with zero active slots. These dialogs do not load images, crops or previews, or run inference. Explicit AI model
+preparation uses an application-owned background worker.
 
 Controls show the scope's own overrides: inherit choices, mixed Boolean states, blank background
 and zero dimension/quality values use parent/default values. The summary shows effective values
@@ -81,7 +84,7 @@ reindexing or image reassignment occurs.
 ## Geometry, previews and encoding
 
 One Qt-independent service pipeline is used for preview and export:
-orientation → optional automatic removal → manual crop → resize/padding → alpha flattening
+orientation → optional AI 4× upscale → optional automatic removal → manual crop → resize/padding → alpha flattening
 when required → encoding. No source pixels or files are modified. LANCZOS resampling
 preserves aspect; crop-to-fill uses fractional crop geometry rather than stretching.
 
@@ -276,3 +279,13 @@ DEC-045: saved manual crops show their rectangle on main-card thumbnails by defa
 crop icon to hide/show this outline. It is a visual guide only: editing remains in the individual
 image editor. The outline follows thumbnail positioning/device scaling, shows no box without a
 preview and runs no processing. Temporary hiding survives same-card refresh and layout switching.
+
+
+## AI preprocessing supplement (DEC-046)
+
+Optional ai_upscale / upscale_model now inherit through all existing scopes, including slot
+false to disable. Sequence: oriented original → AI 4× → removal → manual crop → output resize
+→ encoding. Original comparison disables both neural operations. Crop/final-size/encoding
+edits reuse independent upstream caches. Native 4× working dimensions persist unless later
+explicit operations change them. Model/resource errors cannot silently export raw substitutes.
+See super-resolution.md for setup/provenance, fixed limits, alpha policy and verification.

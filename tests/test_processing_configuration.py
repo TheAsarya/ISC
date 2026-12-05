@@ -351,3 +351,91 @@ def test_individual_image_only_shows_slot_controls(application, document):
         assert dialog.recipe().crop == CropRect(0.1, 0.1, 0.7, 0.7)
     finally:
         dialog.reject()
+
+
+@pytest.mark.parametrize("scope", ["project", "set", "image type in set"])
+def test_ai_scoped_defaults_no_inference_commit_cancel(application, document, scope, monkeypatch):
+    forbid_work(monkeypatch)
+    before = project_data(document.project)
+    kwargs = {"set_id": "two", "image_type_id": "portrait"}
+    dialog = ProcessingDefaultsDialog(document, scope, **kwargs)
+    assert dialog.ai_upscale.currentText() == "inherit"
+    assert dialog.upscale_model.currentText() == "inherit"
+    dialog.ai_upscale.setCurrentText("enabled")
+    dialog.upscale_model.setCurrentText("realesrgan-x4plus")
+    assert dialog.recipe().ai_upscale and dialog.recipe().upscale_model == "realesrgan-x4plus"
+    assert project_data(document.project) == before
+    dialog.reject()
+    second = ProcessingDefaultsDialog(document, scope, **kwargs)
+    assert not second.recipe().ai_upscale
+    second.ai_upscale.setCurrentText("enabled")
+    second._accept()
+    assert second.result() == 1 and second.recipe().ai_upscale
+    assert second.project.sets[0].slot_processing == document.project.sets[0].slot_processing
+    third = ProcessingDefaultsDialog(
+        ProjectDocument(second.project, document.path), scope, **kwargs
+    )
+    third._inherit()
+    assert not third.recipe().ai_upscale
+    third.reject()
+
+
+def test_ai_empty_project_defaults_and_slot_override(application, document, monkeypatch):
+    from isc.services import processing
+
+    monkeypatch.setattr(processing.UPSCALER, "upscale", lambda *a, **k: pytest.fail("inference"))
+    empty = ProjectDocument(
+        create_project("empty", "Empty", PathReference("project", "out")), document.path
+    )
+    defaults = ProcessingDefaultsDialog(empty, "project")
+    defaults.ai_upscale.setCurrentText("enabled")
+    defaults._accept()
+    assert defaults.recipe().ai_upscale and not defaults.project.sets
+    p = document.project
+    from dataclasses import replace
+
+    from isc.core.models import ProcessingPreferences
+
+    p.output = replace(p.output, processing=ProcessingPreferences(active=True, ai_upscale=True))
+    dialog = ProcessingDialog(document, SlotId("one", "portrait", 1))
+    assert dialog.recipe().ai_upscale
+    old_crop = dialog.recipe().crop
+    dialog.slot_upscale.setCurrentText("disabled")
+    dialog.slot_upscale_model.setCurrentText("realesrgan-x4plus")
+    assert not dialog.recipe().ai_upscale and dialog.recipe().crop == old_crop
+    dialog._accept()
+    reopened = ProcessingDialog(
+        ProjectDocument(dialog.project, document.path), SlotId("one", "portrait", 1)
+    )
+    assert reopened.slot_upscale.currentText() == "disabled"
+    reopened.slot_upscale.setCurrentText("inherit")
+    assert reopened.recipe().ai_upscale
+    reopened.reject()
+
+
+def test_ai_prepare_disclosure_decline_ready_and_late_results(application, document, monkeypatch):
+    from isc.desktop import processing_dialog as desktop
+    from isc.services import super_resolution as sr
+
+    dialog = ProcessingDefaultsDialog(document, "project")
+    model = sr.descriptor()
+    shown = []
+    monkeypatch.setattr(
+        desktop.QMessageBox,
+        "question",
+        lambda parent, title, text, *a: shown.append(text) or desktop.QMessageBox.No,
+    )
+    monkeypatch.setattr(
+        desktop.QFileDialog, "getOpenFileName", lambda *a: pytest.fail("declined file selection")
+    )
+    dialog._upscale_model_checked(-1, False, (model.id, False), None, None)
+    dialog._upscale_prepared(-1, False, None, ValueError("stale install"), None)
+    assert not shown and "stale install" not in dialog.status.text()
+    dialog._upscale_model_checked(0, False, (model.id, False), None, None)
+    assert model.checksum in shown[0] and model.checkpoint_url in shown[0]
+    assert str(sr.model_path()) in shown[0] and "67.05 MB" in shown[0]
+    dialog._upscale_model_checked(0, False, (model.id, True), None, None)
+    assert "Already installed" in dialog.status.text() and len(shown) == 1
+    dialog.reject()
+    dialog._upscale_prepared(0, False, None, ValueError("late error"), None)
+    assert "late error" not in dialog.status.text()

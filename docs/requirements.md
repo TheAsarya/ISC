@@ -432,7 +432,7 @@ full-resolution soft-mask reconstruction and existing-alpha multiplication. Neve
 graph normalization, threshold edges or silently substitute another model/untreated pixels.
 No claim of upstream dynamic-resolution or PyTorch parity without measurement.
 **REQ-BG-04** Explicit disclosed/checksummed streamed model preparation only; no download
-on loading/preview/export. Model-aware fingerprint/revision cache, at most one heavyweight
+on loading/preview/export. Model-aware fingerprint/revision cache, at most one heavyweight removal
 session, serialized cancellable inference and changed-file invalidation. Retain U²-NetP's
 verified local rembg integration; optional runtime imports and direct numeric dependencies.
 Separate mocked correctness tests from real local CPU timing/memory/quality evidence.
@@ -578,3 +578,17 @@ neutral skips/omissions/cancellations and routine processing information. Colour
 statuses/messages, not entire sections. Preserve per-image paths, filenames, processing,
 errors and retention details in a wide resizable scrollable viewer with literal selectable/
 copyable text (Ctrl+A/Ctrl+C), restrained separation and accessible Close/folder controls.
+
+
+**REQ-PROC-11** Optional AI preprocessing enlarges the oriented original 4× before removal,
+crop and output resizing. Omission is disabled. Preserve normalized crops and 4× working
+resolution, including restored removal masks. Existing allow_upscale is independent.
+
+**REQ-PROC-12** Existing project/set/type/slot inheritance resolves ai_upscale/upscale_model;
+model availability never gates persistence. Explicit preparation, pinned integrity, no implicit
+download/fallback, bounded CPU tiling/resources/caches, cooperative cancellation and explicit
+preview refresh apply. Review never infers; only confirmed export can process. See
+super-resolution.md for selected limits, alpha policy and actual provenance.
+
+**REQ-DEV-02** For GUI changes inspect the native application when useful to verify rendered
+labels, layout and interaction. Tests supplement inspection; report unavailable inspection.

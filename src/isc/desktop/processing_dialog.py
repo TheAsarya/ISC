@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -33,6 +34,7 @@ from isc.core.processing import (
     BACKGROUND_MODELS,
     FORMATS,
     RESIZES,
+    UPSCALE_MODELS,
     effective_recipe,
     largest_crop,
     set_slot_processing,
@@ -379,6 +381,8 @@ class ProcessingDialog(QDialog):
         self.use_crop.toggled.connect(self._slot_changed)
         self.remove_background.checkStateChanged.connect(self._slot_changed)
         self.slot_model.currentIndexChanged.connect(self._slot_changed)
+        self.slot_upscale.currentIndexChanged.connect(self._slot_changed)
+        self.slot_upscale_model.currentIndexChanged.connect(self._slot_changed)
         if source is not None:
             cached = OUTPUT_PREVIEWS.get(source, self.recipe())
             if cached:
@@ -472,6 +476,7 @@ class ProcessingDialog(QDialog):
             "Inherit follows the parent. InSPyReNet Base is the default; U²-NetP is smaller. "
             "Choosing a model does not enable removal or download weights.",
         )
+        self._upscale_controls(form, defaults=True)
         self.width = QSpinBox()
         self.height = QSpinBox()
         for control, label in ((self.width, "Target width"), (self.height, "Target height")):
@@ -528,12 +533,40 @@ class ProcessingDialog(QDialog):
             "Inherit uses project/set/type defaults. Select a model to override for this "
             "image only; selection does not enable removal.",
         )
+        self._upscale_controls(form, defaults=False)
         prepare = QPushButton("⇩")
         prepare.setAccessibleName("Prepare background-removal model")
         prepare.setToolTip("Check/install selected background-removal model")
         prepare.setMaximumWidth(32)
         prepare.clicked.connect(self._prepare_model)
         form.addRow("Model installation", prepare)
+
+    def _upscale_controls(self, form, *, defaults):
+        self._combo(
+            form,
+            "ai_upscale" if defaults else "slot_upscale",
+            "AI preprocessing",
+            ["inherit", "enabled", "disabled"],
+            "Optional Real-ESRGAN 4× enlargement before removal and crop. Default off. "
+            "Downstream output resizing can reduce its dimensions. This is separate from "
+            "Allow upscaling during output resizing.",
+        )
+        self._combo(
+            form,
+            "upscale_model" if defaults else "slot_upscale_model",
+            "AI upscale model",
+            ["inherit", *UPSCALE_MODELS],
+            "Inherit follows the parent. Real-ESRGAN x4plus uses ONNX Runtime CPU. "
+            "Selecting a model does not enable AI or install weights.",
+        )
+        prepare = QPushButton("Prepare AI model…")
+        prepare.setAccessibleName("Prepare AI upscale model")
+        prepare.setToolTip("Verify an installed model or explicitly install a local verified ONNX")
+        prepare.clicked.connect(self._prepare_upscale_model)
+        form.addRow("AI model installation", prepare)
+        if defaults:
+            self.ai_upscale.currentIndexChanged.connect(self._settings_changed)
+            self.upscale_model.currentIndexChanged.connect(self._settings_changed)
 
     def recipe(self):
         return effective_recipe(
@@ -558,7 +591,8 @@ class ProcessingDialog(QDialog):
             f"{prefix}: {recipe.format} ({recipe.format_origin}); {recipe.resize}; "
             f"target {recipe.width or 'inherit/template'} × {recipe.height or 'inherit/template'}; "
             f"removal {'on' if recipe.remove_background else 'off'}; "
-            f"model {recipe.background_model}"
+            f"model {recipe.background_model}; AI 4× {'on' if recipe.ai_upscale else 'off'} "
+            f"({recipe.upscale_model}; before crop/output resize)"
         )
         if self.defaults_scope:
             self.effective.setText(
@@ -599,6 +633,11 @@ class ProcessingDialog(QDialog):
             )
             self.resize_mode.setCurrentText(prefs.get("resize") or "inherit")
             self.background_model.setCurrentText(prefs.get("background_model") or "inherit")
+            self.upscale_model.setCurrentText(prefs.get("upscale_model") or "inherit")
+            ai = prefs.get("ai_upscale")
+            self.ai_upscale.setCurrentText(
+                "inherit" if ai is None else "enabled" if ai else "disabled"
+            )
             removal = prefs.get("remove_background")
             self.scope_removal.setCurrentText(
                 "inherit" if removal is None else "enabled" if removal else "disabled"
@@ -621,6 +660,14 @@ class ProcessingDialog(QDialog):
         else:
             slot = slot_processing(self.instance, self.slot.image_type_id, self.slot.index)
             self.slot_model.setCurrentText(slot.background_model or "inherit")
+            self.slot_upscale_model.setCurrentText(slot.upscale_model or "inherit")
+            self.slot_upscale.setCurrentText(
+                "inherit"
+                if slot.ai_upscale is None
+                else "enabled"
+                if slot.ai_upscale
+                else "disabled"
+            )
             self.remove_background.setCheckState(self._check_state(slot.remove_background))
             self.use_crop.setChecked(recipe.crop is not None)
             self.canvas.ratio = (
@@ -640,9 +687,12 @@ class ProcessingDialog(QDialog):
         for key, control in (
             ("resize", self.resize_mode),
             ("background_model", self.background_model),
+            ("upscale_model", self.upscale_model),
         ):
             if control.currentText() != "inherit":
                 values[key] = control.currentText()
+        if self.ai_upscale.currentText() != "inherit":
+            values["ai_upscale"] = self.ai_upscale.currentText() == "enabled"
         if self.scope_removal.currentText() != "inherit":
             values["remove_background"] = self.scope_removal.currentText() == "enabled"
         for key, control in (
@@ -710,6 +760,16 @@ class ProcessingDialog(QDialog):
                     if self.remove_background.checkState() == Qt.CheckState.PartiallyChecked
                     else self.remove_background.isChecked()
                 ),
+                ai_upscale=(
+                    None
+                    if self.slot_upscale.currentText() == "inherit"
+                    else self.slot_upscale.currentText() == "enabled"
+                ),
+                upscale_model=(
+                    None
+                    if self.slot_upscale_model.currentText() == "inherit"
+                    else self.slot_upscale_model.currentText()
+                ),
                 background_model=(
                     self.slot_model.currentText()
                     if self.slot_model.currentText() != "inherit"
@@ -760,6 +820,7 @@ class ProcessingDialog(QDialog):
                 resize="none",
                 crop=None,
                 remove_background=False,
+                ai_upscale=False,
                 jpeg_quality=90,
                 webp_quality=90,
                 webp_lossless=False,
@@ -912,6 +973,93 @@ class ProcessingDialog(QDialog):
                 ),
             )
 
+    def _prepare_upscale_model(self):
+        from isc.services import super_resolution as sr
+
+        selected = self.recipe().upscale_model
+
+        def check_installed(cancel, progress):
+            try:
+                sr.verified_model(sr.model_path(selected), selected, cancel)
+                return (selected, True)
+            except sr.UpscaleUnavailable:
+                return (selected, False)
+
+        self.jobs = self.jobs or processing_jobs()
+        task = PreviewTask(self.serial, False, None, None, operation=check_installed)
+        self.tasks.append(task)
+        self.status.setText("Checking AI model installation…")
+        self.jobs.start(task, self._upscale_model_checked, self._upscale_progress)
+
+    @Slot(int, int, str)
+    def _upscale_progress(self, serial, value, message):
+        if not self.closed and serial == self.serial:
+            self.status.setText(message)
+
+    @Slot(int, bool, object, object, object)
+    def _upscale_model_checked(self, serial, original, result, error, signature):
+        from isc.services import super_resolution as sr
+
+        if self.closed or serial != self.serial:
+            return
+        if error:
+            self.status.setText(str(error))
+            return
+        selected, ready = result
+        model = sr.descriptor(selected)
+        if selected != self.recipe().upscale_model:
+            self.status.setText("Selected AI model changed; prepare again")
+            return
+        if ready:
+            self.status.setText(f"{model.label}: Already installed and ready")
+            return
+        text = (
+            f"{model.label}; native 4×; {model.terms}\n"
+            f"Official checkpoint: {model.checkpoint_url}\n"
+            "Hosted ONNX distribution is not configured. Select the verified local ONNX "
+            "export described in docs/super-resolution.md (no runtime conversion).\n"
+            f"Size: {model.size / 1_000_000:.2f} MB; locally calculated SHA-256:\n"
+            f"{model.checksum}\nInstall outside projects: {sr.model_path(selected)}\n"
+            "Continue to select the local file? No download will occur."
+        )
+        if (
+            QMessageBox.question(
+                self,
+                "Prepare AI upscale model",
+                text,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Verified Real-ESRGAN x4plus ONNX", "", "ONNX model (*.onnx)"
+        )
+        if not path or self.closed:
+            return
+        task = PreviewTask(
+            self.serial,
+            False,
+            None,
+            None,
+            operation=lambda cancel, progress: sr.prepare_model(
+                path, cancel=cancel, progress=progress, model_id=selected
+            ),
+        )
+        self.tasks.append(task)
+        self.status.setText("Preparing AI model…")
+        self.jobs.start(task, self._upscale_prepared, self._upscale_progress)
+
+    @Slot(int, bool, object, object, object)
+    def _upscale_prepared(self, serial, original, result, error, signature):
+        if not self.closed and serial == self.serial:
+            self.status.setText(
+                str(error)
+                if error
+                else "AI model prepared; refresh output preview explicitly when ready"
+            )
+
     def _accept(self):
         try:
             project_data(self.project)
@@ -934,6 +1082,8 @@ class ProcessingDialog(QDialog):
             )
         self.closed = True
         if self.defaults_scope:
+            for task in self.tasks:
+                task.cancel.set()
             super().done(result)
             return
         self._cancel(cancel_original=True)

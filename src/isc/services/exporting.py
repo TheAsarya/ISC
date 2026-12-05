@@ -340,7 +340,8 @@ def prepare_export(
         item.output_description = (
             f"Requested format {item.recipe.format} ({item.recipe.format_origin}); "
             f"AI upscale {item.recipe.ai_upscale} ({item.recipe.upscale_model}); "
-            f"resize {item.recipe.resize}; remove background {item.recipe.remove_background} "
+            f"crop {item.recipe.crop_order} processing; resize {item.recipe.resize}; "
+            f"remove background {item.recipe.remove_background} "
             f"({item.recipe.background_model})"
         )
         item.warnings = list(
@@ -377,6 +378,16 @@ def prepare_export(
             continue
         item.source_state = states[asset.id]
         item.recipe, item.processed = recipes.get(entry.slot, (item.recipe, False))
+        from isc.core.processing import processing_limit_problem
+
+        try:
+            problem = processing_limit_problem(
+                inspections[asset.id].width, inspections[asset.id].height, item.recipe
+            )
+        except ValueError as error:
+            problem = str(error)
+        if problem:
+            item.blockers.append(problem)
         item.output_digest = None if item.processed else item.source_state.digest
         if asset.is_derivative and asset.original_reference is None and item.processed:
             item.blockers.append(

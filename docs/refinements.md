@@ -22,3 +22,4 @@ configuration.md and processing.md.
 | Mask editor, cloud removal, background-image replacement, animation editing, layers and sheets | Deferred, no new numbered stage | Not authorized by this increment |
 | Optional Real-ESRGAN x4plus CPU preprocessing and owner-selected MIT licensing (DEC-046–047) | Implementation/checks in verification/super-resolution.md; verified local ONNX installation, hosting unresolved | Pending owner inspection |
 | Official Vulkan x4plus execution, incremental inspections and strictly explicit processed previews (DEC-048–049) | Implementation/checks and real RX570 evidence in verification/vulkan-inspection.md; CPU retained | Pending owner inspection |
+| 40 MP AI intermediate, optional inherited crop order and early review eligibility (DEC-050) | Checks and GUI/real-model evidence in verification/crop-order.md | Pending owner inspection |

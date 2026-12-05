@@ -1,5 +1,9 @@
 # Vulkan, incremental inspection and explicit previews — 2026-12-05
 
+Historical checkpoint: its intermediate limits and fixed crop-after-only behavior are
+superseded by DEC-050; see [current crop-order verification](crop-order.md). Hardware
+measurements below remain the evidence from this checkpoint.
+
 Focused processing/export refinement DEC-048–049, **pending owner inspection**. Stage 4
 is not started; broader compatibility, scale and release acceptance remain unchanged.
 The owner's separate `Background removal planned.` wording correction is included.

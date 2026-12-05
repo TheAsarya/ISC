@@ -704,3 +704,16 @@ from Cancel/OK of project-processing drafts. Auto fallback/explicit per-operatio
 never rewrites it or serialized processing. No project/template schema changes or compatibility
 machinery. Model/executable storage is application-level; preparation is explicit and disclosed.
 No persisted cache/backend annotation or hardware dependency is added to saved projects.
+
+## Crop-order preference (DEC-050)
+
+Optional `crop_order: "after" | "before"` is accepted in output.processing, active set/type
+processing overrides and slot_processing. Omission inherits and ultimately resolves to after;
+explicit after overrides before. Example scoped values: `{"active": true, "crop_order": "before"}`
+or slot `{"image_type_id": "portrait", "index": 1, "crop_order": "before"}`. Crop remains an
+independent normalized oriented-original rectangle, never re-authored when order changes.
+Existing generic codec persists omission and explicit choices; current schema extended in
+place, informational annotations unchanged, no migrations/aliases/parallel schema. Existing
+examples continue to demonstrate the omitted crop-after default. Changing assignment clears
+its crop but retains order/other overrides. Count reductions protect order-only customized slots.
+See processing.md for exact integer geometry, 40,000,000-pixel intermediate limit and caches.

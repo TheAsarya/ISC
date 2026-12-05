@@ -15,7 +15,12 @@ from pathlib import Path
 from threading import Lock
 from urllib.request import urlopen
 
-from isc.core.processing import DEFAULT_UPSCALE_MODEL
+from isc.core.processing import (
+    DEFAULT_UPSCALE_MODEL,
+    UPSCALE_SCALES,
+    upscale_dimensions,
+    upscale_problem,
+)
 from isc.services.background import fingerprint
 from isc.services.inference import inference_gate
 from isc.services.web_import import Cancelled, check_cancel
@@ -30,7 +35,7 @@ class Model:
     checksum: str
     size: int
     revision: str
-    scale: int = 4
+    scale: int = UPSCALE_SCALES[DEFAULT_UPSCALE_MODEL]
     input_name: str = "input"
     output_name: str = "output"
     checkpoint_url: str = (
@@ -53,8 +58,6 @@ MODELS = {
 TILE = 128
 CONTEXT = 32
 PREPAD = 10
-MAX_OUTPUT_PIXELS = 16 * 1024 * 1024
-MAX_INPUT_SIDE = 4096
 
 
 class UpscaleUnavailable(ValueError):
@@ -196,13 +199,10 @@ def available_memory():
 
 
 def resource_estimate(width, height):
-    output_pixels = width * height * 16
-    if max(width, height) > MAX_INPUT_SIDE or output_pixels > MAX_OUTPUT_PIXELS:
-        raise UpscaleUnavailable(
-            "AI upscale exceeds the 16-megapixel output / 4096-pixel input-side limit. "
-            "Disable AI upscale or use a smaller source; downstream crop/resize cannot "
-            "reduce its working allocation."
-        )
+    if problem := upscale_problem(width, height):
+        raise UpscaleUnavailable(problem)
+    w, h = upscale_dimensions(width, height)
+    output_pixels = w * h
     estimate = output_pixels * 16 + (TILE + CONTEXT * 2) ** 2 * 256 * 4 * 16 + 96 * 1024 * 1024
     free = available_memory()
     if free is not None and estimate > free * 0.7:
@@ -443,13 +443,22 @@ def backend_key(model_id=DEFAULT_UPSCALE_MODEL, execution=None, *, backend=None)
         return None
 
 
-def check_resources(width, height, execution=None):
+def check_resources(width, height, execution=None, *, source_size=None):
     from isc.services import vulkan
 
     if selection(execution)[0] == "vulkan":
-        vulkan.resource_check(width, height)
+        estimate = vulkan.resource_check(width, height)
     else:
-        resource_estimate(width, height)
+        estimate = resource_estimate(width, height)
+    # Cropping reduces neural work, but orientation/decoding still needs original buffers.
+    if source_size is not None:
+        estimate += source_size[0] * source_size[1] * 12
+        free = available_memory()
+        if free is not None and estimate > free * 0.7:
+            raise UpscaleUnavailable(
+                "Insufficient memory for oriented source plus AI working allocation; "
+                "use a smaller source or close other operations"
+            )
 
 
 class AcceleratedResolver:

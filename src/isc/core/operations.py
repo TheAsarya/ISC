@@ -295,6 +295,7 @@ def change_count(
                 or v.background_model is not None
                 or v.ai_upscale is not None
                 or v.upscale_model is not None
+                or v.crop_order is not None
             )
             and not card.index_origin <= v.index < card.index_origin + count
         }

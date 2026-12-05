@@ -7,7 +7,10 @@ from isc.core.models import CropRect, ProcessingPreferences, SlotProcessing
 FORMATS = ("preserve", "png", "jpeg", "webp", "bmp")
 BACKGROUND_MODELS = ("inspyrenet-base", "u2netp")
 DEFAULT_BACKGROUND_MODEL = "inspyrenet-base"
-UPSCALE_MODELS = ("realesrgan-x4plus",)
+UPSCALE_SCALES = {"realesrgan-x4plus": 4}
+UPSCALE_MODELS = tuple(UPSCALE_SCALES)
+MAX_AI_PIXELS = 40_000_000
+CROP_ORDERS = ("after", "before")
 DEFAULT_UPSCALE_MODEL = UPSCALE_MODELS[0]
 RESIZES = ("none", "fit", "crop", "pad")
 
@@ -30,6 +33,7 @@ class Recipe:
     background_model: str = DEFAULT_BACKGROUND_MODEL
     ai_upscale: bool = False
     upscale_model: str = DEFAULT_UPSCALE_MODEL
+    crop_order: str = "after"
 
 
 def effective_recipe(project, instance=None, image_type=None, index=None):
@@ -93,6 +97,8 @@ def effective_recipe(project, instance=None, image_type=None, index=None):
         settings["ai_upscale"] = slot.ai_upscale
     if slot and slot.upscale_model is not None:
         settings["upscale_model"] = slot.upscale_model
+    if slot and slot.crop_order is not None:
+        settings["crop_order"] = slot.crop_order
     return Recipe(
         chosen,
         origin,
@@ -169,23 +175,68 @@ class ProcessingGeometry:
     cropped_size: tuple[int, int]
     resized_size: tuple[int, int]
     output_size: tuple[int, int]
+    source_crop_box: tuple[int, int, int, int] | None
+    neural_input_size: tuple[int, int]
+    intermediate_size: tuple[int, int]
 
 
-def processing_geometry(width, height, recipe, *, working_input=False):
-    """Exact integer geometry shared by prediction and rendering; no pixels or I/O."""
-    if recipe.ai_upscale and not working_input:
-        width, height = width * 4, height * 4
-    box = None
-    if recipe.crop:
-        if problem := crop_problem(recipe.crop):
-            raise ValueError(problem)
-        rect = recipe.crop
-        left, top = round(rect.x * width), round(rect.y * height)
-        right = round((rect.x + rect.width) * width)
-        bottom = round((rect.y + rect.height) * height)
-        left, top = min(width - 1, left), min(height - 1, top)
-        box = (left, top, max(left + 1, min(width, right)), max(top + 1, min(height, bottom)))
-        width, height = box[2] - box[0], box[3] - box[1]
+def crop_bounds(width, height, crop):
+    """Round in oriented source space once; map those integer edges at model scale."""
+    if crop is None:
+        return None
+    if problem := crop_problem(crop):
+        raise ValueError(problem)
+    left, top = round(crop.x * width), round(crop.y * height)
+    right = round((crop.x + crop.width) * width)
+    bottom = round((crop.y + crop.height) * height)
+    left, top = min(width - 1, left), min(height - 1, top)
+    return (left, top, max(left + 1, min(width, right)), max(top + 1, min(height, bottom)))
+
+
+def upscale_dimensions(width, height, model=DEFAULT_UPSCALE_MODEL):
+    scale = UPSCALE_SCALES[model]
+    return width * scale, height * scale
+
+
+def upscale_problem(width, height, model=DEFAULT_UPSCALE_MODEL):
+    w, h = upscale_dimensions(width, height, model)
+    pixels = w * h
+    if pixels > MAX_AI_PIXELS:
+        return (
+            f"AI-upscaled intermediate {w}×{h} = {pixels:,} pixels exceeds the "
+            f"{MAX_AI_PIXELS:,}-pixel limit; use a smaller source or crop before processing"
+        )
+    return None
+
+
+def processing_limit_problem(width, height, recipe):
+    geometry = processing_geometry(width, height, recipe)
+    return (
+        upscale_problem(*geometry.neural_input_size, recipe.upscale_model)
+        if recipe.ai_upscale
+        else None
+    )
+
+
+def processing_geometry(width, height, recipe):
+    """Exact source crop, stage inputs and final sizes, shared without pixels or I/O."""
+    source_box = crop_bounds(width, height, recipe.crop)
+    selected = (
+        (source_box[2] - source_box[0], source_box[3] - source_box[1])
+        if source_box
+        else (width, height)
+    )
+    neural_input = selected if recipe.crop_order == "before" else (width, height)
+    scale = UPSCALE_SCALES[recipe.upscale_model] if recipe.ai_upscale else 1
+    intermediate = tuple(side * scale for side in neural_input)
+    box = (
+        source_box
+        if recipe.crop_order == "before"
+        else tuple(edge * scale for edge in source_box)
+        if source_box
+        else None
+    )
+    width, height = (side * scale for side in selected)
     cropped = (width, height)
     resized = cropped
     output = cropped
@@ -207,4 +258,4 @@ def processing_geometry(width, height, recipe, *, working_input=False):
                 scale = min(1, scale)
             resized = (max(1, round(width * scale)), max(1, round(height * scale)))
         output = (w, h) if recipe.resize == "pad" else resized
-    return ProcessingGeometry(box, cropped, resized, output)
+    return ProcessingGeometry(box, cropped, resized, output, source_box, neural_input, intermediate)

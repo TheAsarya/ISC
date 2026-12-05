@@ -578,13 +578,39 @@ class ProcessingDialog(QDialog):
         prepare.clicked.connect(self._prepare_model)
         form.addRow("Model installation", prepare)
 
+    def _crop_order_controls(self, form, *, defaults):
+        control = self._combo(
+            form,
+            "crop_order",
+            "Crop order",
+            ["inherit", "Crop after processing", "Crop before processing"],
+            "Manual crop order; coordinates remain relative to the oriented original.",
+        )
+        for index, value in enumerate((None, "after", "before")):
+            control.setItemData(index, value)
+        control.set_option_help(
+            "Manual crop order; no effect without a manual crop.",
+            {
+                "inherit": "Use parent choice; default is crop after processing.",
+                "Crop after processing": "Preserves full-image context for background removal.",
+                "Crop before processing": (
+                    "Processes only the manual crop, potentially reducing time and memory use."
+                ),
+            },
+        )
+        control.currentIndexChanged.connect(
+            self._settings_changed if defaults else self._slot_changed
+        )
+
     def _upscale_controls(self, form, *, defaults):
+        self._crop_order_controls(form, defaults=defaults)
         self._combo(
             form,
             "ai_upscale" if defaults else "slot_upscale",
             "AI preprocessing",
             ["inherit", "enabled", "disabled"],
-            "Optional Real-ESRGAN 4× enlargement before removal and crop. Default off. "
+            "Optional Real-ESRGAN 4× enlargement before removal; "
+            "manual crop order is configurable. Default off. "
             "Downstream output resizing can reduce its dimensions. This is separate from "
             "Allow upscaling during output resizing.",
         )
@@ -593,7 +619,7 @@ class ProcessingDialog(QDialog):
             "upscale_model" if defaults else "slot_upscale_model",
             "AI upscale model",
             ["inherit", *UPSCALE_MODELS],
-            "Inherit follows the parent. Real-ESRGAN x4plus uses ONNX Runtime CPU. "
+            "Inherit follows the parent. Real-ESRGAN x4plus uses the selected execution backend. "
             "Selecting a model does not enable AI or install weights.",
         )
         prepare = QPushButton("Prepare AI model…")
@@ -736,9 +762,24 @@ class ProcessingDialog(QDialog):
             f"target {recipe.width or 'inherit/template'} × {recipe.height or 'inherit/template'}; "
             f"removal {'on' if recipe.remove_background else 'off'}; "
             f"model {recipe.background_model}; AI 4× {'on' if recipe.ai_upscale else 'off'} "
-            f"({recipe.upscale_model}; before crop/output resize); "
+            f"({recipe.upscale_model}); crop {recipe.crop_order} processing; "
             f"execution {self.backend.currentText()} (this computer)"
         )
+        if not self.defaults_scope and self.canvas.image is not None:
+            from isc.core.processing import processing_geometry, processing_limit_problem
+
+            try:
+                geometry = processing_geometry(*self.canvas.original_size, recipe)
+                problem = processing_limit_problem(*self.canvas.original_size, recipe)
+                extra = f"Predicted output {geometry.output_size[0]}×{geometry.output_size[1]}."
+                if recipe.ai_upscale:
+                    w, h = geometry.intermediate_size
+                    extra += f" AI intermediate {w}×{h} = {w * h:,} pixels. " + (
+                        problem or "Within dimensional limit; memory rechecked on execution."
+                    )
+            except ValueError as error:
+                extra = str(error)
+            self.effective.setText(self.effective.text() + "\n" + extra)
         if self.defaults_scope:
             self.effective.setText(
                 self.effective.text()
@@ -777,6 +818,7 @@ class ProcessingDialog(QDialog):
                 fmt.get("format", "preserve") if fmt.get("active") else "inherit"
             )
             self.resize_mode.setCurrentText(prefs.get("resize") or "inherit")
+            self.crop_order.setCurrentIndex(self.crop_order.findData(prefs.get("crop_order")))
             self.background_model.setCurrentText(prefs.get("background_model") or "inherit")
             self.upscale_model.setCurrentText(prefs.get("upscale_model") or "inherit")
             ai = prefs.get("ai_upscale")
@@ -804,6 +846,7 @@ class ProcessingDialog(QDialog):
             self.background.setPlaceholderText(f"Inherit ({recipe.background})")
         else:
             slot = slot_processing(self.instance, self.slot.image_type_id, self.slot.index)
+            self.crop_order.setCurrentIndex(self.crop_order.findData(slot.crop_order))
             self.slot_model.setCurrentText(slot.background_model or "inherit")
             self.slot_upscale_model.setCurrentText(slot.upscale_model or "inherit")
             self.slot_upscale.setCurrentText(
@@ -829,6 +872,8 @@ class ProcessingDialog(QDialog):
         if self.building:
             return
         values = {"active": True}
+        if self.crop_order.currentData() is not None:
+            values["crop_order"] = self.crop_order.currentData()
         for key, control in (
             ("resize", self.resize_mode),
             ("background_model", self.background_model),
@@ -900,6 +945,7 @@ class ProcessingDialog(QDialog):
             replace(
                 old,
                 crop=self.canvas.crop if self.use_crop.isChecked() else None,
+                crop_order=self.crop_order.currentData(),
                 remove_background=(
                     None
                     if self.remove_background.checkState() == Qt.CheckState.PartiallyChecked
@@ -1024,6 +1070,7 @@ class ProcessingDialog(QDialog):
             return
         self.canvas.set_image(QImage.fromData(result.original_png), result.original_size)
         self.canvas.setEnabled(True)
+        self._update_summary()
         self.reset.setEnabled(True)
         self.use_crop.setEnabled(True)
         if self.recipe().crop is None:

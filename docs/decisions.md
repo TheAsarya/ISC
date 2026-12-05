@@ -499,3 +499,23 @@ Retention updates invalidate affected references only. Reusable inspection metad
 replaces independent export content/state verification. Explicit source refresh may recheck.
 No routine full-content hashing, persistence schema change or compatibility machinery.
 Focused pass pending owner inspection; fixed stage numbering/status otherwise unchanged.
+
+## DEC-050 — 40 MP intermediate and explicit manual crop order (2026-12-05)
+
+Supersedes DEC-046/048's 16,777,216-pixel and blanket 4096-side guards; use exactly 40,000,000
+AI intermediate pixels inclusive, model-scale aware, distinct from final canvas limits.
+No verified technical need for a dimension-side cap in these tiled implementations; retain
+backend tile/context/path/disk/time/memory and source decoder safeguards.
+
+Supersedes fixed crop-after-only / DEC-040 no-cropped-inference instructions with optional
+crop_order after(default)/before through existing project/set/type/slot inheritance. Before
+processes the selected source region; after preserves full-image context for both AI stages.
+Round normalized source edges once and map integers by scale for after, replacing separate
+working-space rounding so both modes preserve the same source framing. Apply crop once.
+No context margins, automatic switching, modes, models or migration machinery.
+
+Shared pure geometry/eligibility informs cards/dialog/review and execution preflight. Block
+known over-limit entries in review without inference; partial policy/outcome reporting and
+filesystem safeguards remain. Source decoding memory still counts with crop-before; dynamic
+resource checks repeat on execution. Order/actual pixel inputs determine cache identity;
+strict explicit previews remain. Focused refinement pending owner inspection; stages unchanged.

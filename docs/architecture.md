@@ -536,7 +536,8 @@ core.processing resolves optional AI preferences and predicts 4× working geomet
 services.super_resolution owns its explicit one-model registry, verified local installation,
 CPU ORT session, overlap/trim tiling, alpha resampling and bounded intermediate cache.
 services.inference shares a cancellable kernel/session gate with removal. Pixel orchestration
-orders AI before removal/crop/resize; removal restores masks to the supplied working size.
+orders AI before removal/resize; manual crop defaults after AI, with an optional before order
+(DEC-050). Removal restores masks to the supplied working size.
 Desktop reuses scoped settings/drafts and application-owned workers; never runs inference
 on setting edits/defaults/review. No runtime torch or generic backend framework. Detailed
 identity/cache/resource/cancellation contracts: super-resolution.md.
@@ -569,3 +570,20 @@ source/destination state hashing. Cancel unlocks/resumes monitoring; successful 
 refresh everything. Same-operation document installation after retention preserves unchanged
 source results and pending work; changed references are pruned/reinspected individually.
 Normal project switching still invalidates old workers. See vulkan.md for concrete limits.
+
+## Shared crop geometry and hard eligibility (DEC-050)
+
+Core.processing owns source-space crop_bounds, model scale, 40,000,000-pixel AI intermediate
+limit and processing_geometry/processing_limit_problem. Geometry exposes integer source crop,
+neural input, intermediate and final sizes without I/O. Renderer computes it before neural
+work, checks dynamic resources including original buffers, applies crop before or after AI
+exactly once and uses the same final resize sizes. Export preparation calls the same pure
+eligibility logic from current inspection dimensions; review never renders. CPU/Vulkan retain
+only necessary execution-specific tile/memory/disk/path constraints, no blanket input-side cap.
+
+crop_order overlays through existing active preference and optional slot dataclasses/codec;
+no second settings representation, version gate or migration. Desktop reuses labelled shared
+controls, effective summaries and draft/stale handling. Output preview recipe keys include
+order; stage caches remain keyed by actual input pixels and model/backend identity. Crop-before
+changes upstream inputs; crop-after preserves reusable full-image work. DEC-040's former
+no-cropped-inference restriction is superseded only for explicitly selected crop-before.

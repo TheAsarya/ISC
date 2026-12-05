@@ -81,7 +81,9 @@ standard deviations [0.229,0.224,0.225], contiguous batch-one NCHW. The full-res
 soft foreground mask is reconstructed by endpoint-aligned bilinear interpolation without
 PyTorch or thresholding; malformed shapes, nonfinite or out-of-range values fail clearly.
 Shared code multiplies this mask with existing alpha while leaving RGB content unchanged.
-Order stays orientation -> removal -> crop -> resize/pad -> final encoding. PNG/WebP
+Default order: orientation -> optional AI upscale -> removal -> manual crop -> resize/pad
+-> final encoding. Crop-before instead applies the manual source-space crop before both
+optional AI stages; see processing.md. PNG/WebP
 preserve alpha; JPEG/BMP flatten with the configured colour. Original/output comparison stays.
 
 ## Sources and terms checked
@@ -130,7 +132,8 @@ The extension is implemented / pending owner inspection only after delivery chec
 
 Opening the editor loads the original only; removal needs Refresh output preview. Crop,
 dimensions and encoder changes mark output stale and reuse a valid full-image inference result
-when refreshed. No cropped-input inference or U²-NetP substitute for an InSPyReNet preview.
+when refreshed in crop-after mode. Crop-before uses/caches only the selected source region,
+so crop changes can invalidate upstream results. No U²-NetP substitute for an InSPyReNet preview.
 After inference begins it completes shared cache work even if one consumer cancels; downstream
 work for that consumer stops, queued consumers may reuse it, and closed widgets ignore delivery.
 The dialog never joins worker threads. Export review never runs removal; execution does so

@@ -111,8 +111,17 @@ def test_resource_limits_before_allocations(monkeypatch):
     with pytest.raises(sr.UpscaleUnavailable, match="headroom"):
         sr.resource_estimate(10, 10)
     monkeypatch.setattr(sr, "available_memory", lambda: None)
-    with pytest.raises(sr.UpscaleUnavailable, match="16-megapixel"):
+    with pytest.raises(sr.UpscaleUnavailable, match="40,000,000"):
         sr.resource_estimate(2000, 2000)
+
+
+def test_long_narrow_image_uses_bounded_tiles_without_input_side_cap(monkeypatch):
+    monkeypatch.setattr(sr, "available_memory", lambda: None)
+    graph = NearestGraph()
+    result = sr.infer_tiled(Image.new("RGBA", (5000, 2), (30, 70, 90, 123)), graph, sr.descriptor())
+    assert result.size == (20000, 8) and result.getchannel("A").getextrema() == (123, 123)
+    assert len(graph.inputs) > 1
+    assert all(max(tensor.shape[2:]) <= 192 for tensor in graph.inputs)
 
 
 def test_verified_atomic_local_install_idempotence_and_failure(model_file, tmp_path, monkeypatch):
@@ -257,9 +266,9 @@ def test_pipeline_orientation_fourfold_then_removal_crop_and_resize(tmp_path, mo
     assert calls == [("upscale", (5, 9)), ("remove", (20, 36))]
     crop = replace(recipe, crop=CropRect(0, 0, 0.5, 1))
     result = render_uncached(path, crop)
-    assert (result.width, result.height) == processing_geometry(5, 9, crop).output_size == (10, 36)
+    assert (result.width, result.height) == processing_geometry(5, 9, crop).output_size == (8, 36)
     result = render_uncached(path, replace(crop, resize="fit", width=5, height=18))
-    assert (result.width, result.height) == (5, 18)
+    assert (result.width, result.height) == (4, 18)
     assert path.read_bytes() == original
 
 
@@ -297,6 +306,15 @@ def test_upstream_reuse_across_final_edits_and_preview_keys(model_file, tmp_path
     assert len(graph.inputs) == 1 and masks == [(52, 68)]
     render_uncached(source, replace(recipe, ai_upscale=False), remover=remover)
     assert masks == [(52, 68), (13, 17)]
+    before = replace(recipe, crop_order="before", crop=CropRect(0, 0, 0.5, 1))
+    render_uncached(source, before, remover=remover)
+    assert len(graph.inputs) == 2 and masks[-1] == (24, 68)
+    render_uncached(source, replace(before, format="jpeg"), remover=remover)
+    assert len(graph.inputs) == 2 and len(masks) == 3
+    render_uncached(source, replace(before, crop=CropRect(0, 0, 0.75, 1)), remover=remover)
+    assert len(graph.inputs) == 3 and masks[-1] == (40, 68)
+    render_uncached(source, replace(recipe, crop_order="before"), remover=remover)
+    assert len(graph.inputs) == 3 and len(masks) == 4  # No crop: unchanged upstream pixels.
     cache = OutputPreviewCache()
     cpu = sr.ExecutionOptions("cpu")
     first = cache.key(source, recipe, cpu)

@@ -417,3 +417,11 @@ safe fallback/cancellation, backend-aware caches, incremental source/result life
 strictly explicit output preview generation. Evidence and actual limitations are recorded in
 [verification/vulkan-inspection.md](verification/vulkan-inspection.md). Pending owner inspection;
 Stage 4, broader Stage 5/7 compatibility/scale work and Stage 8 acceptance remain unchanged.
+
+## 40 MP and manual crop-order supplement (DEC-050)
+
+Focused processing/export refinement, pending owner inspection after its delivery checks;
+fixed stage statuses unchanged. Source-space crop geometry, inherited optional order,
+40,000,000-pixel inclusive intermediate eligibility and inference-free reviewed exclusions
+replace previous limits/order restrictions. Evidence: [verification/crop-order.md](verification/crop-order.md).
+No Stage 4 start or packaging/compatibility acceptance.

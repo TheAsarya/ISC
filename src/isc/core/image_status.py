@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from isc.core.processing import processing_geometry
+from isc.core.processing import UPSCALE_SCALES, processing_geometry, processing_limit_problem
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,10 @@ class ImageStatus:
 def image_status(width, height, source_format, transparent, recipe, requirements):
     information, warnings = [], []
     if recipe.ai_upscale:
-        information.append("AI preprocessing will upscale 4× before removal/crop/output resizing.")
+        information.append(
+            f"AI preprocessing will upscale {UPSCALE_SCALES[recipe.upscale_model]}×; "
+            f"manual crop {recipe.crop_order} processing."
+        )
     if recipe.crop is not None:
         information.append("Will be manually cropped.")
     if recipe.resize == "crop":
@@ -34,6 +37,8 @@ def image_status(width, height, source_format, transparent, recipe, requirements
         geometry = processing_geometry(width, height, recipe)
     except ValueError as error:
         return ImageStatus(tuple(information), (f"Predicted output unknown: {error}",), str(error))
+    if problem := processing_limit_problem(width, height, recipe):
+        warnings.append(problem)
     w, h = geometry.output_size
     if recipe.resize == "fit" and geometry.resized_size == geometry.cropped_size:
         information = [
@@ -104,7 +109,10 @@ def image_status(width, height, source_format, transparent, recipe, requirements
     details = (
         f"Oriented source: {width}×{height} {source_format or 'unknown format'}; "
         f"transparency: {transparent}.\n"
-        f"After manual crop: {geometry.cropped_size[0]}×{geometry.cropped_size[1]}.\n"
+        f"Manual crop {recipe.crop_order} processing; source-space coordinates.\n"
+        f"AI-stage input: {geometry.neural_input_size[0]}×{geometry.neural_input_size[1]}; "
+        f"working intermediate {geometry.intermediate_size[0]}×{geometry.intermediate_size[1]}.\n"
+        f"After crop/AI stages: {geometry.cropped_size[0]}×{geometry.cropped_size[1]}.\n"
         f"Fitted image: {geometry.resized_size[0]}×{geometry.resized_size[1]}.\n"
         f"Predicted output canvas: {w}×{h} {output_format or 'unknown format'}; "
         f"transparency: {'unknown' if alpha is None else alpha}.\n"

@@ -286,7 +286,8 @@ review status: [card/results record](docs/verification/card-results.md).
 
 
 Optional **AI preprocessing** enlarges the oriented original 4× with Real-ESRGAN x4plus
-before removal/crop/output resizing. It is off by default, separate from Allow upscaling.
+before removal and final resizing. Manual crop defaults after both AI stages, with an
+explicit before alternative. AI is off by default, separate from Allow upscaling.
 Install runtime support with `uv sync --extra desktop --extra imaging --extra super-resolution`
 (add `--extra background-removal` for removal). No normal-runtime torch is installed.
 Project/set/type defaults and individual-image settings expose inherited/enabled/disabled
@@ -311,3 +312,10 @@ changed/shared sources are handled incrementally. Export retains independent con
 publication safeguards. [Windows hardware and GUI evidence](docs/verification/vulkan-inspection.md)
 records measured CPU/GPU differences and limits. This focused refinement is pending owner
 inspection; Stage 4 and the fixed stage register are unchanged.
+
+AI intermediates now allow up to **40,000,000 pixels inclusive**, without a blanket 4096
+input-side limit. **Crop order** at defaults/individual-image scopes optionally processes only
+the manual crop before AI/removal; default remains after processing. Both retain source-space
+crop coordinates and explicit preview refresh. Export review explains known over-limit entries
+before inference; memory/VRAM checks still apply. See [processing contract](docs/processing.md)
+and [verification](docs/verification/crop-order.md). This refinement is pending owner inspection.

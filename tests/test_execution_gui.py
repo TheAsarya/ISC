@@ -155,3 +155,85 @@ def test_explicit_cpu_choice_and_cancelled_waiter(application):
     worker.join(2)
     assert answers == ["cancelled"] and not worker.is_alive()
     parent.close()
+
+
+@pytest.mark.parametrize("scope", ["project", "set", "image type in set"])
+def test_crop_order_defaults_labels_inheritance_and_no_work(
+    application, context, monkeypatch, scope
+):
+    from isc.desktop import processing_dialog as desktop
+
+    doc, _, settings = context
+    before = project_data(doc.project)
+    monkeypatch.setattr(desktop, "processing_jobs", lambda: pytest.fail("implicit work"))
+    arguments = dict(
+        set_id="one" if scope != "project" else None,
+        image_type_id="badge" if scope == "image type in set" else None,
+        settings=settings,
+    )
+    dialog = ProcessingDefaultsDialog(doc, scope, **arguments)
+    dialog.show()
+    try:
+        dialog.resize(540, 440)
+        dialog.settings_scroll.ensureWidgetVisible(dialog.crop_order)
+        application.processEvents()
+        label = dialog.settings_content.layout().labelForField(dialog.crop_order)
+        assert label.text() == "Crop order" and not label.visibleRegion().isEmpty()
+        assert dialog.crop_order.currentData() is None and "crop after" in dialog.effective.text()
+        dialog.crop_order.setCurrentIndex(dialog.crop_order.findData("before"))
+        assert dialog.recipe().crop_order == "before"
+        assert "source" not in dialog.__dict__ or dialog.source is None
+        assert project_data(doc.project) == before
+        dialog._inherit()
+        assert dialog.crop_order.currentData() is None and dialog.recipe().crop_order == "after"
+        dialog.crop_order.setCurrentIndex(dialog.crop_order.findData("before"))
+        dialog._accept()
+        assert dialog.result() == dialog.DialogCode.Accepted
+        assert dialog.recipe().crop_order == "before"
+    finally:
+        dialog.reject()
+    assert project_data(doc.project) == before  # Detached draft, no mutation on Cancel/close.
+
+
+def test_crop_order_slot_changes_stale_without_inference_and_roundtrip(
+    application, context, monkeypatch
+):
+    from isc.core.models import CropRect, SlotProcessing
+    from isc.core.processing import set_slot_processing
+    from isc.desktop import processing_dialog as desktop
+    from isc.services.persistence import load_project, save_project
+
+    doc, source, settings = context
+    set_slot_processing(
+        doc.project.sets[0], SlotProcessing("portrait", 1, CropRect(0.1, 0.1, 0.6, 0.7))
+    )
+    calls = []
+    monkeypatch.setattr(
+        desktop, "preview_output", lambda *a, **k: calls.append(a[1]) or original_preview(a[0])
+    )
+    dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source, settings=settings)
+    dialog.show()
+    try:
+        wait(lambda: dialog.canvas.image is not None)
+        dialog.request_preview()
+        wait(lambda: dialog.output_state == "Current output")
+        assert len(calls) == 1
+        crop = dialog.recipe().crop
+        dialog.crop_order.setCurrentIndex(dialog.crop_order.findData("before"))
+        assert dialog.output_state == "Stale output" and len(calls) == 1
+        assert dialog.recipe().crop == crop and dialog.recipe().crop_order == "before"
+        assert "Predicted output" in dialog.effective.text()
+        dialog.crop_order.setFocus()
+        QTest.keyClick(dialog.crop_order, Qt.Key_Up)
+        assert dialog.crop_order.currentData() == "after"  # Deliberate keyboard selection.
+        dialog.crop_order.setCurrentIndex(dialog.crop_order.findData("before"))
+        dialog.request_preview()
+        wait(lambda: dialog.output_state == "Current output")
+        assert len(calls) == 2 and calls[-1].crop_order == "before"
+        save_project(dialog.project, doc.path)
+        restored = load_project(doc.path)
+        reopened = ProcessingDialog(restored, dialog.slot, source, settings=settings)
+        assert reopened.crop_order.currentData() == "before" and reopened.recipe().crop == crop
+        reopened.reject()
+    finally:
+        dialog.reject()

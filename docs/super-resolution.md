@@ -38,8 +38,9 @@ runtime, as ONNX Runtime does. Models live at `%LOCALAPPDATA%/ISC/models/` on Wi
 
 ## Pipeline and data
 
-Oriented original → optional 4× AI → optional removal → normalized manual crop →
-existing fit/crop/pad/output resizing → encoding. Native 4× dimensions remain unless a later
+Default: oriented original → optional 4× AI → optional removal → normalized manual crop →
+existing fit/crop/pad/output resizing → encoding. Optional crop_order=before moves the manual
+source-space crop before both optional AI stages (DEC-050, processing.md). Native 4× dimensions remain unless a later
 explicit operation changes them. `allow_upscale` controls conventional output resizing only.
 Geometry predictions multiply working dimensions without pixels, inspection or inference.
 InSPyReNet infers a fixed 1024×1024 mask and restores it at the **supplied working image**
@@ -104,9 +105,11 @@ no alpha model. Removal multiplies that alpha; opaque output flattens with confi
 Finite context can produce seams/differences; actual measurements are in the verification record.
 
 Before oriented conversion/output buffers, estimate 16× pixel growth plus conservative tile
-headroom. Limits: 16,777,216 AI output pixels; input sides ≤4096; estimated working demand ≤70%
+headroom. Limit: **40,000,000 AI intermediate pixels, inclusive**; no blanket input-side cap;
+estimated working demand ≤70%
 of available RAM where OS reporting succeeds. Downstream crop/resize cannot evade these
-checks. Estimate is advisory preflight, not a memory guarantee; allocation/kernel failures are
+checks in crop-after mode. Crop-before uses the rounded source-space crop dimensions;
+source decoding/orientation memory still counts. Estimate is preflight, not a memory guarantee; failures are
 reported. CPU output RGB/RGBA stays in RAM; Vulkan uses bounded isolated lossless disk intermediates. Each neural tile is
 bounded to at most 192×192 input. Original Pillow limits and final 64-MP canvas bounds remain.
 
@@ -114,7 +117,8 @@ SR (CPU or Vulkan) and removal serialize execution/session creation through one 
 SR keeps one session, four compressed completed intermediates within 32 MiB; keys contain
 RGBA content/size, verified artifact fingerprint/hash/revision and tile/context/prepad/alpha
 policy. Removal has its separate existing bounded cache keyed by supplied pixels, so originals
-and upscaled images never share masks. Crop/format/final-size edits reuse both stages. Final
+and upscaled images never share masks. Crop/format/final-size edits reuse both stages in crop-after mode. Crop-before changes their actual pixel inputs
+and reuses only matching content/size results. Final
 preview cache includes recipe, source identity and both model identities. Missing models cannot
 be hidden by cached output. Concurrent callers serialize per service and reuse completed work;
 a cancelled producer may need recomputation, rather than retaining partial-tile state.

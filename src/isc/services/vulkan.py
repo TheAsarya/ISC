@@ -227,10 +227,11 @@ def prepare(cancel=None, progress=lambda value, message: None, *, sources=None):
 
 
 def resource_check(width, height):
-    from isc.services.super_resolution import MAX_INPUT_SIDE, MAX_OUTPUT_PIXELS, available_memory
+    from isc.core.processing import upscale_problem
+    from isc.services.super_resolution import available_memory
 
-    if max(width, height) > MAX_INPUT_SIDE or width * height * 16 > MAX_OUTPUT_PIXELS:
-        raise VulkanUnavailable("Vulkan AI exceeds 16-megapixel output / 4096 input-side limit")
+    if problem := upscale_problem(width, height):
+        raise VulkanUnavailable(problem)
     # Host buffers, PNG intermediates and executable/model overhead; VRAM is separate.
     estimate = width * height * (4 + 16 * 12) + 128 * 1024 * 1024
     free = available_memory()
@@ -240,6 +241,7 @@ def resource_check(width, height):
         raise VulkanUnavailable(
             "Insufficient temporary disk space for lossless Vulkan intermediates"
         )
+    return estimate
 
 
 def _run(image, directory, cancel, progress):

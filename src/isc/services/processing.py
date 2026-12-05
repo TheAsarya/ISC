@@ -8,7 +8,7 @@ from threading import Lock
 
 from PIL import Image, ImageOps, PngImagePlugin
 
-from isc.core.processing import processing_geometry
+from isc.core.processing import processing_geometry, processing_limit_problem
 from isc.services.background import REMOVER
 from isc.services.super_resolution import UPSCALER, backend_key, check_resources
 from isc.services.web_import import check_cancel
@@ -134,8 +134,11 @@ def render_uncached(
                 False,
                 f"complete source file (preview {representative})",
             )
+        geometry = processing_geometry(*oriented_size, recipe)
+        if problem := processing_limit_problem(*oriented_size, recipe):
+            raise ValueError(problem)
         if recipe.ai_upscale:
-            check_resources(*oriented_size, execution)
+            check_resources(*geometry.neural_input_size, execution, source_size=oriented_size)
         oriented = ImageOps.exif_transpose(selected)
         multi = getattr(original, "n_frames", 1) > 1 or original_format == "ICO"
         if multi and not recipe.representative:
@@ -152,6 +155,8 @@ def render_uncached(
             raise ValueError(f"{target_format} encoder is unavailable; change output format")
         image = oriented.convert("RGBA")
         check_cancel(cancel)
+        if recipe.crop_order == "before" and geometry.crop_box:
+            image = image.crop(geometry.crop_box)
         upscale_key, upscale_notice = None, ""
         if recipe.ai_upscale:
             options = {"execution": execution} if execution is not None else {}
@@ -165,8 +170,7 @@ def render_uncached(
                 image, cancel, progress, model_id=recipe.background_model
             )
         progress(-1, "Cropping / resizing / padding")
-        geometry = processing_geometry(*image.size, recipe, working_input=True)
-        if geometry.crop_box:
+        if recipe.crop_order == "after" and geometry.crop_box:
             image = image.crop(geometry.crop_box)
         check_cancel(cancel)
         if recipe.resize != "none":

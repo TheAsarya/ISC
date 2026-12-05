@@ -108,8 +108,9 @@ Real-ESRGAN BSD evidence; no separate model grant or training-data assurance is 
 The external process receives structured arguments without a shell or visible Windows
 console, unique temporary directories and stripped-metadata lossless RGB PNG input.
 ISC retains final encoding/metadata and resamples alpha separately with Pillow LANCZOS,
-matching its CPU alpha policy. No transparent source is silently flattened. The order stays:
+matching its CPU alpha policy. No transparent source is silently flattened. Default order:
 oriented original → optional AI → optional removal → manual crop → resize/fit/pad → encoding.
+Optional crop-before moves only the manual crop before both optional AI stages; see processing.md.
 
 Validate exit status, output presence, decodability, PNG and exact 4× dimensions. Drain
 diagnostics concurrently with bounded storage; retain GPU identity independently of verbose
@@ -117,16 +118,18 @@ percentage logs. Cancellation terminates, kills if necessary, reaps and cleans t
 Timeout is 600 seconds. A single shared inference gate bounds neural operations; subprocess
 tiles use NCNN's own memory policy, not the CPU adapter's 128/32 context assumption.
 
-Current guardrails: 16,777,216 AI output pixels; input sides ≤4096; conservative host-memory
+Current guardrails: **40,000,000 AI intermediate pixels, inclusive**; no blanket input-side cap; conservative host-memory
 estimate ≤70% available RAM; temporary free space checked; output PNG ≤128 MiB. Tile64 bounds
 GPU work, but VRAM/driver failures remain possible and are reported. GPU selection, adaptive
 tiling and non-Windows executable preparation are not implemented.
 
 CPU and Vulkan each retain at most four compressed intermediates/32 MiB. Keys distinguish
 source pixels, artifact hashes/fingerprints, backend/build/device, precision and tile/alpha
-parameters. Resolve the effective backend before looking up output; fallback records CPU,
+parameters. Cropping before AI changes those stage inputs; crop-after preserves reusable
+full-image stages. Resolve the effective backend before looking up output; fallback records CPU,
 never labels a CPU cache hit as Vulkan. This build uses FP16 storage/packing and FP32
-arithmetic. Downstream crop/size/encoding edits reuse unchanged upstream AI/removal results.
+arithmetic. Crop-after and downstream size/encoding edits reuse unchanged upstream results.
+Crop-before eligibility uses the integer selected region, while source-buffer memory still counts.
 Cached pixels do not authorize export writes. Resource estimates are not allocation guarantees.
 
 ## Explicit output and incremental inspection

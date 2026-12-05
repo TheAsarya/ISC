@@ -414,8 +414,9 @@ untouched managed originals by default; honor keep/discard, shared references an
 removal per successful assignment. Local originals are never removed. Open target folder
 opens an existing directory/ancestor without creating it. Update practical BMP/transparent
 PNG examples, with researched requirements separate from author choices and untested game use.
-**REQ-BG-01** Optional local automatic removal, unchecked per slot by default, before crop/
-resize/pad/encoding; preserve originals and source alpha. Persist choice; compare output to
+**REQ-BG-01** Optional local automatic removal, unchecked per slot by default, before final
+resize/pad/encoding. Manual crop defaults after removal; explicit crop-before is available
+under REQ-PROC-16. Preserve originals and source alpha. Persist choice; compare output to
 original. Disclose model terms/download/size/application storage before downloading. Reuse
 session and bound cached results; inference off-thread with cooperative cancellation and
 stale-result rejection. Missing dependency/model or failed inference must not substitute
@@ -446,10 +447,11 @@ most space; fit the entire cropped/processed output dynamically, without clippin
 verified crop persistence/application; no crop redesign. OK/Cancel close immediately with
 transactional draft commit/discard, irrespective of preview success. Application-owned jobs
 ignore closed/deleted receivers; no GUI-thread pool join. Explain pending kernel cancellation.
-**REQ-PROC-10** Reuse full-oriented-image removal results across crop/resize/pad/encoding
+**REQ-PROC-10** In crop-after mode reuse full-oriented-image removal results across crop/resize/pad/encoding
 variants and preview/export consumers. Bound memory and inference concurrency; reuse sessions
 and completed/in-flight work when practical. One consumer's cancellation cannot invalidate
-another's shared inference. No cropped-input inference or alternate-model preview substitute.
+another's shared inference. Explicit crop-before uses its actual selected inputs (REQ-PROC-16);
+no alternate-model preview substitute.
 **REQ-BG-05** Optional removal Boolean inherits project → set → type-in-set → slot; omit to
 inherit and retain explicit true/false. Default resolves false. Model selection follows the
 same hierarchy and never enables removal. Opening controls/loading never writes redundant
@@ -580,8 +582,8 @@ errors and retention details in a wide resizable scrollable viewer with literal 
 copyable text (Ctrl+A/Ctrl+C), restrained separation and accessible Close/folder controls.
 
 
-**REQ-PROC-11** Optional AI preprocessing enlarges the oriented original 4× before removal,
-crop and output resizing. Omission is disabled. Preserve normalized crops and 4× working
+**REQ-PROC-11** Optional AI preprocessing enlarges its oriented source input 4× before removal
+and output resizing. Manual crop defaults after AI, with optional before under REQ-PROC-16. Omission is disabled. Preserve normalized crops and 4× working
 resolution, including restored removal masks. Existing allow_upscale is independent.
 
 **REQ-PROC-12** Existing project/set/type/slot inheritance resolves ai_upscale/upscale_model;
@@ -604,7 +606,8 @@ Explicit disclosed atomic preparation only; no preview/export installation. Isol
 hidden-console subprocesses must validate status/output/4× geometry, preserve alpha and final
 ISC encoding, bound resources/concurrency/diagnostics and terminate/kill/reap on cancellation.
 Backend-specific cache identity includes actual execution/build/precision/parameters; no CPU
-pixels reported as Vulkan. Preserve oriented original → AI → removal → crop → resize → encoding.
+pixels reported as Vulkan. Default pipeline: oriented original → AI → removal → crop → resize → encoding;
+REQ-PROC-16 permits explicit manual crop before both optional AI stages.
 
 **REQ-PROC-14** Processed previews require explicit Refresh output preview; confirmed export
 is a separate explicit request. Never schedule output generation from assignment, dialog
@@ -624,3 +627,27 @@ increment source identity solely for that lifecycle. Deliver pending same-docume
 safely while editing is locked. Reuse signature-current metadata in preparation; independently
 verify content/state before writes. Retention invalidates only affected references. Review
 still performs no inference/crop/resize/encoding. Cached display metadata never authorizes writes.
+
+## AI dimensional limits and crop-order supplement (DEC-050)
+
+**REQ-PROC-15** Limit AI-upscaled intermediate to 40,000,000 pixels inclusive, using actual
+selected model scale (x4plus 4 means 16× pixel count), separate from final export dimensions.
+Remove blanket 4096 input-side cap. Keep necessary backend-specific safeguards and dynamic
+source/working-memory preflight. Dimensional eligibility never promises resource availability.
+
+**REQ-PROC-16** Optional inherited crop_order after(default)/before at project/set/type/slot
+scope moves only the manual crop across both independently optional AI stages. Preserve
+EXIF-oriented source-space coordinates/framing, shared integer edge rounding and exactly-one
+crop. After checks full-source AI size; before checks actual cropped input. No manual crop
+means no practical effect. No automatic order/margins/expansion/new modes. Display adjacent
+label, tooltips, inherit state and current predicted geometry/eligibility; changes never infer.
+
+**REQ-EXP-15** Review known hard processing limits without inference/rendering and explain
+blocked entries with dimensions/count/limit. Existing explicit partial policy may export other
+available entries; preserve outcome distinctions, collisions, publication and source safety.
+No silent processing disablement/order changes. Dynamic memory is checked at execution.
+
+REQ-PROC-11/13's former fixed crop-after order is now the default, with REQ-PROC-16's explicit
+before alternative. Actual-input cache identity retains upstream work for crop-after but
+invalidates affected crop-before stages when pixels/size change. Strict explicit preview and
+safe async cancellation remain. No legacy representations or migrations.

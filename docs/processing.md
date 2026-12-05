@@ -27,6 +27,7 @@ inactive groups inherit. Optional fields/defaults:
 | `width`, `height` | inherit, then image-type recommendations; no implicit resize |
 | `allow_upscale` | false; conventional output resize only |
 | `ai_upscale` | false overall; optional Boolean at each active scope and slot, omission inherits |
+| `crop_order` | `after` by default, or `before`; optional inherited setting including individual slots |
 | `upscale_model` | `realesrgan-x4plus`; optional inherited stable ID, selection does not enable AI |
 | `background` | `#ffffff`; `#RRGGBB` or `#RRGGBBAA` |
 | `jpeg_quality` | 90, range 1–100 |
@@ -49,7 +50,7 @@ for this scope; template-specific format/target fallback is applied when used by
 Editing another field preserves inheritance. Restore inheritance clears the scope's format and
 processing fields. OK commits just that scope; Cancel leaves it untouched.
 
-The card's processing icon opens **Individual image processing**: crop, original/output
+The card's processing icon opens **Individual image processing**: crop/order, original/output
 comparison and per-image removal/model overrides. Its settings are not a shared-defaults editor.
 All dropdowns have persistent adjacent labels. Short option tooltips explain choices; the former
 Processing help description box and scope dropdown are removed (DEC-043). Image-type authored
@@ -84,7 +85,7 @@ reindexing or image reassignment occurs.
 ## Geometry, previews and encoding
 
 One Qt-independent service pipeline is used for preview and export:
-orientation → optional AI 4× upscale → optional automatic removal → manual crop → resize/padding → alpha flattening
+Default: orientation → optional AI 4× upscale → optional automatic removal → manual crop → resize/padding → alpha flattening
 when required → encoding. No source pixels or files are modified. LANCZOS resampling
 preserves aspect; crop-to-fill uses fractional crop geometry rather than stretching.
 
@@ -284,9 +285,10 @@ preview and runs no processing. Temporary hiding survives same-card refresh and 
 ## AI preprocessing supplement (DEC-046)
 
 Optional ai_upscale / upscale_model now inherit through all existing scopes, including slot
-false to disable. Sequence: oriented original → AI 4× → removal → manual crop → output resize
+false to disable. Default sequence: oriented original → AI 4× → removal → manual crop → output resize
 → encoding. Original comparison disables both neural operations. Crop/final-size/encoding
-edits reuse independent upstream caches. Native 4× working dimensions persist unless later
+edits reuse independent upstream caches in crop-after mode; crop-before changes their inputs
+(DEC-050). Native 4× working dimensions persist unless later
 explicit operations change them. Model/resource errors cannot silently export raw substitutes.
 See super-resolution.md for setup/provenance, fixed limits, alpha policy and verification.
 
@@ -308,3 +310,52 @@ and independent of disposable pixels. Export independently hashes/verifies state
 confirmed execution renders. Backend/build/precision/parameters separate CPU/GPU caches;
 unchanged upstream inputs survive crop/final-size/encoding edits. Cancellation/stale result,
 original preservation, retention and publication safeguards remain in force.
+
+## Manual crop order and 40 MP eligibility (DEC-050)
+
+`crop_order = "after"` (omitted default): orient source → optional AI upscale → optional
+background removal → manual crop → final resize/pad → encoding. `"before"`: orient source
+→ manual crop → optional AI upscale → optional removal → final resize/pad → encoding.
+Both AI operations remain independently optional. No crop means identical stage inputs
+regardless of order. There is no automatic order change, margin, expanded crop or extra mode.
+
+Persist crop_order in existing active project/set/type processing preferences and optional
+slot_processing overrides. Omission inherits, ultimately after. The compact **Crop order**
+dropdown shows inherit/explicit choices at each existing scope, with adjacent label and
+short option tooltips; closed-wheel protection remains. Source coordinates/crop editor do
+not change when selecting order. Settings edits mark output stale; only Refresh output preview
+processes it. Valid exact cached output may display without work.
+
+Round normalized edges once against the EXIF-oriented original using Python round (ties to
+even), clamp inside the source and keep at least one pixel per dimension. Before uses that
+integer source rectangle; after maps those same integer edges by the actual model scale.
+This deliberately replaces independent rounding against an enlarged working image, which
+could select different source regions for fractional crops. Crop is applied exactly once;
+geometry prediction, renderer and eligibility share those bounds. A 101×67 crop at
+(0.1,0.2,0.3,0.4) selects (10,13)–(40,40), 30×27 source pixels, or 120×108 with x4plus.
+
+AI-upscaled intermediate limit is **40,000,000 pixels inclusive**, separate from final
+export dimensions/its existing 64-MP canvas guard. x4plus scale4 gives input pixels ×16.
+No blanket 4096 input-side cap remains on CPU or Vulkan; existing bounded tiles/context,
+model-path, time/disk/host-memory checks and decoder safeguards remain. Memory includes
+oriented original buffers even for crop-before and is rechecked at execution, not assumed
+from dimensional eligibility. Actual VRAM/driver/allocation failures remain possible.
+
+| Oriented source | Manual selected size | Order | AI intermediate | Dimensional result |
+| --- | --- | --- | --- | --- |
+| 2000×2000 | 1000×1000 | after | 8000×8000 = 64,000,000 | blocked |
+| 2000×2000 | 1000×1000 | before | 4000×4000 = 16,000,000 | within limit |
+| 1500×1500 | none | after | 6000×6000 = 36,000,000 | within limit |
+| 2000×1500 | none | after | 8000×6000 = 48,000,000 | blocked |
+
+Review computes known limits from inspected dimensions before inference/rendering. Exceeding
+entries show dimensions/pixel count/limit and remain excluded under the existing reviewed
+partial policy; unrelated eligible entries can proceed when partial is enabled. No silent AI
+disabling/order changes/substitute results. Saving incomplete or dimensionally blocked work
+remains allowed. AI-off operations do not acquire an AI limit merely by setting crop order.
+
+Final preview keys include recipe/order. AI/removal stage keys already include their actual
+input pixels/size plus model/backend/parameters: crop-before edits change those inputs;
+crop-after edits preserve reusable full-image stages. Changes selecting identical actual
+pixels may reuse a valid result. Crop/size/encoding edits after those stages do not invalidate
+them. See verification/crop-order.md for deterministic, GUI and real-model evidence.

@@ -601,6 +601,12 @@
               "enum": [
                 "realesrgan-x4plus"
               ]
+            },
+            "crop_order": {
+              "enum": [
+                "after",
+                "before"
+              ]
             }
           },
           "additionalProperties": false
@@ -1067,6 +1073,12 @@
                           "enum": [
                             "realesrgan-x4plus"
                           ]
+                        },
+                        "crop_order": {
+                          "enum": [
+                            "after",
+                            "before"
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -1145,6 +1157,12 @@
                   "upscale_model": {
                     "enum": [
                       "realesrgan-x4plus"
+                    ]
+                  },
+                  "crop_order": {
+                    "enum": [
+                      "after",
+                      "before"
                     ]
                   }
                 },
@@ -1249,6 +1267,12 @@
                 "upscale_model": {
                   "enum": [
                     "realesrgan-x4plus"
+                  ]
+                },
+                "crop_order": {
+                  "enum": [
+                    "after",
+                    "before"
                   ]
                 }
               },

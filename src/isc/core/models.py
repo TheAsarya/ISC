@@ -207,6 +207,7 @@ class SlotProcessing:
     background_model: str | None = None
     ai_upscale: bool | None = None
     upscale_model: str | None = None
+    crop_order: str | None = None
 
 
 @dataclass(frozen=True)
@@ -245,6 +246,7 @@ class ProcessingPreferences:
     background_model: str | None = None
     ai_upscale: bool | None = None
     upscale_model: str | None = None
+    crop_order: str | None = None
     remove_background: bool | None = None
 
 

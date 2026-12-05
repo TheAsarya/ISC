@@ -112,8 +112,8 @@ def test_saved_manual_crop_badge_updates_in_both_layouts_without_preview(
         application.processEvents()
         card = main.slot_cards[slot]
         assert card.crop_indicator.isVisible()
-        assert card.crop_indicator.toolTip() == "Manual crop configured"
-        assert not card.crop_indicator.pixmap().isNull()
+        assert card.crop_indicator.toolTip() == "Manual crop configured — Hide crop rectangle"
+        assert not card.crop_indicator.icon().isNull()
         assert "manually cropped" in card.processing_info.text()
         set_slot_processing(instance, SlotProcessing("portrait", 1))
         main.update_feedback()
@@ -344,3 +344,76 @@ def test_complete_success_summary_preserves_explicit_warning_count(tmp_path, sta
     )
     assert "Partial / incomplete" in image_summary(review, result)
     assert "archive failure" in result_report(review, result)
+
+
+def test_card_crop_outline_defaults_on_toggles_without_work_or_data_changes(
+    window, monkeypatch, application
+):
+    main, _ = window
+    slot = SlotId("one", "portrait", 1)
+    crop = CropRect(0.25, 0.1, 0.5, 0.7)
+    set_slot_processing(main.document.project.sets[0], SlotProcessing("portrait", 1, crop))
+    main.update_feedback()
+    forbid_work(monkeypatch, main)
+    card = main.slot_cards[slot]
+    before = project_data(main.document.project)
+    dirty = main.dirty
+    pixels = card.preview.pixmap().toImage()
+    original_key = card.preview.pixmap().cacheKey()
+    assert card.crop_indicator.isChecked() and card.preview.show_crop
+    rect = card.preview.crop_rect()
+    image = card.preview.image_rect()
+    assert rect.x() == pytest.approx(image.x() + image.width() * 0.25)
+    assert rect.y() == pytest.approx(image.y() + image.height() * 0.1)
+    assert rect.width() == pytest.approx(image.width() * 0.5)
+    card.preview.grab()  # Exercise the actual overlay painting.
+    card.crop_indicator.click()
+    assert card.preview.pixmap().cacheKey() == original_key
+    assert not card.preview.show_crop and "Show crop rectangle" in card.crop_indicator.toolTip()
+    for mode in (0, 1, 0):
+        main.workspace_mode.setCurrentIndex(mode)
+        main.update_feedback()
+        main.resize(1000 + mode * 200, 750)
+        QTest.qWait(20)
+        assert not card.preview.show_crop and not card.crop_indicator.isChecked()
+    card.crop_indicator.click()
+    assert card.preview.show_crop and card.preview.manual_crop == crop
+    assert card.preview.pixmap().toImage() == pixels
+    assert project_data(main.document.project) == before and main.dirty == dirty
+    set_slot_processing(main.document.project.sets[0], SlotProcessing("portrait", 1))
+    main.update_feedback()
+    assert not card.crop_indicator.isVisible() and not card.preview.show_crop
+    set_slot_processing(main.document.project.sets[0], SlotProcessing("portrait", 1, crop))
+    main.update_feedback()
+    assert card.crop_indicator.isChecked() and card.preview.show_crop
+
+
+@pytest.mark.parametrize("size", [(240, 120), (120, 240), (180, 180)])
+def test_crop_outline_uses_actual_centered_thumbnail_and_device_pixels(application, size):
+    from PySide6.QtGui import QPixmap
+
+    from isc.desktop.slots import CardPreview
+
+    preview = CardPreview()
+    preview.resize(340, 300)
+    pixmap = QPixmap(*size)
+    pixmap.fill(Qt.GlobalColor.blue)
+    pixmap.setDevicePixelRatio(2)
+    preview.setPixmap(pixmap)
+    preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    preview.manual_crop = CropRect(0.2, 0.3, 0.4, 0.5)
+    preview.show_crop = True
+    preview.show()
+    application.processEvents()
+    image = preview.image_rect()
+    assert image.width() == size[0] / 2 and image.height() == size[1] / 2
+    rect = preview.crop_rect()
+    assert rect.width() == image.width() * 0.4 and rect.height() == image.height() * 0.5
+    before = preview.grab().toImage()
+    preview.show_crop = False
+    preview.update()
+    after = preview.grab().toImage()
+    assert before != after
+    preview.clear()
+    assert preview.crop_rect().isEmpty()
+    preview.close()

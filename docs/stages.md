@@ -390,3 +390,13 @@ Actual native inspection covered both layouts, crop badge visibility/removal, op
 occupied clearing, mixed-result colours, full selection/copy and scrolling to retention failures.
 Offline builds passed. Implemented / pending owner review; broader stage statuses unchanged.
 Evidence, iteration corrections and limits are in the linked card/results record.
+
+
+## Main-card crop outline clarification (DEC-045)
+
+Extend the existing saved-crop badge to toggle the actual noninteractive rectangle on the main
+thumbnail, shown by default for a saved crop. Only presentation changes; crop editing, saved
+data, processing, export and stage statuses remain unchanged. Implemented / pending owner review. Checks: **535 passed / 3 expected skips / 4 existing Qt
+warnings**, Ruff/formatting, all 11 examples and offline builds. Native inspection confirmed the
+default-visible rectangle and hiding via its button. Initial export-dialog test stall and
+isolated rerun are recorded in [card/results verification](verification/card-results.md).

@@ -1869,7 +1869,7 @@ class MainWindow(QMainWindow):
                 if t.id == entry.slot.image_type_id
             )
             recipe = effective_recipe(project, instance, image_type, entry.slot.index)
-            card.crop_indicator.setVisible(recipe.crop is not None)
+            card.set_crop(recipe.crop)
             assigned = self._assignment(entry.slot) is not None
             count = effective_count(instance, image_type)
             removable = (

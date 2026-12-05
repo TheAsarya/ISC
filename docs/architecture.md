@@ -519,3 +519,12 @@ list on ExportItem, not a warning inferred by parsing strings. The review/execut
 and ExportOutcome status meanings are preserved. QTextEdit receives literal plain text first;
 QTextCursor formats only status/advisory/error ranges, with restrained section typography.
 Filenames/messages are never parsed as HTML. Plain-text reporting and Ctrl+A/Ctrl+C remain exact.
+
+## Optional main-card crop outline (DEC-045)
+
+CardPreview retains QLabel thumbnail rendering and paints only a saved normalized crop outline
+over its actual centered, device-independent pixmap rectangle. No new image buffers/processing
+or interactive handles. SlotCard's existing crop badge becomes a checkable QToolButton. New or
+changed crops default on; same-crop refresh and Grouped/Compact reflow preserve an explicit hide.
+Crop removal clears/hides the button and outline. Missing thumbnails draw no guessed rectangle.
+This is transient card presentation, independent of the model, dirty flag and inference caches.

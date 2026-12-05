@@ -56,7 +56,8 @@ use `{set_name}`; renaming changes folders only under that explicit pattern. Fil
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
 embedded template/provenance details are available on demand through **View → Set details**.
 Slot Browse/Clear actions are small accessible icons. Saved manual crops show a crop badge
-in both layouts. Neutral processing plans and advisory predicted-output mismatches are separate;
+in both layouts, with the saved crop rectangle shown by default. Click the crop badge to hide
+or show that visual guide; edit the crop in the individual-image editor. Neutral processing plans and advisory predicted-output mismatches are separate;
 use the card details button for source/output specifics. Clear keeps occupied slots; empty
 trailing slots above minimum offer Remove slot with existing edited-data confirmation. See the [current screenshot
 walkthrough](docs/verification/stage3-refinements.md). Stage 4 is not started.

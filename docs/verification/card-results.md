@@ -104,3 +104,36 @@ Native viewing used the current Windows desktop configuration; unusual themes/fo
 DPI transitions remain owner/release inspection items. Exact-pixel behavior and export/source/
 retention safeguards are supported by the existing and new tests, not by the synthetic viewer
 fixture alone. Broader scale/compatibility/stage work remains unchanged.
+
+
+## DEC-045 crop-outline clarification — 2026-12-05
+
+Owner requested the actual saved crop box on the main preview, optionally toggled by the crop
+icon, and shown by default when set. CardPreview now paints a passive high-contrast outline on
+its centered thumbnail using device-independent pixmap dimensions. The crop badge is a checkable
+button with Show/Hide tooltip/accessibility text. New/reopened/changed crops default on;
+same-crop refresh and Grouped/Compact reflow preserve an explicit hide. No handles/drag editing,
+model mutation, dirty state, schema/preference addition or expensive image work.
+
+New Qt cases exercise default visibility, hide/show, crop removal/re-addition, unchanged model/
+dirty flag/thumbnail pixels, layout/width changes, missing previews and portrait/landscape/square
+high-DPI mapping. Expensive entry points are trapped. Native inspection in the disposable
+synthetic project confirmed the default outline aligned to its actual thumbnail and disappeared
+when the icon was clicked. No screenshots/walkthrough deliverables were created. One initial
+test incorrectly required identical pixmap allocation IDs across an existing feedback refresh;
+corrected to check unchanged pixels plus unchanged allocation on the toggle itself.
+
+The first full run stalled constructing an existing export-review dialog. Its stack was
+captured; only that test run and the disposable inspection process were stopped, then tests
+were rerun in isolation. No unrelated export code was changed. The isolated delivery run passed **535 tests, 3 expected
+skips and 4 existing Qt warnings in 106.63 s**:
+
+```powershell
+$env:QT_QPA_PLATFORM='offscreen'
+$env:ISC_REQUIRE_RUNTIME_TESTS='1'
+python -m pytest -q -o faulthandler_timeout=55 --basetemp=.tools/crop-overlay-delivery --junitxml=.tools/crop-overlay-delivery.xml
+```
+
+Ruff/formatting, all 11 example validations and offline source/wheel builds passed. No dependency
+or schema changes. The main preview is a noninteractive normalized visual guide; exact output
+pixels still use the established processing pipeline. Pending owner review.

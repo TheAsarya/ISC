@@ -2,11 +2,57 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygon
+from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QStyle, QToolButton, QVBoxLayout
 
 from isc.core.models import SlotId
+
+
+class CardPreview(QLabel):
+    """Existing thumbnail plus an optional, noninteractive saved-crop outline."""
+
+    def __init__(self):
+        super().__init__("Drop one local image\nor use Browse")
+        self.manual_crop = None
+        self.show_crop = False
+
+    def image_rect(self):
+        pixmap = self.pixmap()
+        if pixmap is None or pixmap.isNull():
+            return QRectF()
+        size = pixmap.deviceIndependentSize()
+        area = self.contentsRect()
+        return QRectF(
+            area.x() + (area.width() - size.width()) / 2,
+            area.y() + (area.height() - size.height()) / 2,
+            size.width(),
+            size.height(),
+        )
+
+    def crop_rect(self):
+        image = self.image_rect()
+        crop = self.manual_crop
+        if not crop or image.isEmpty():
+            return QRectF()
+        return QRectF(
+            image.x() + crop.x * image.width(),
+            image.y() + crop.y * image.height(),
+            crop.width * image.width(),
+            crop.height * image.height(),
+        )
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        rect = self.crop_rect()
+        if not self.show_crop or rect.isEmpty():
+            return
+        painter = QPainter(self)
+        painter.setClipRect(self.contentsRect())
+        painter.setPen(QPen(QColor("#182230"), 4))
+        painter.drawRect(rect)
+        painter.setPen(QPen(QColor("#ffbf32"), 2))
+        painter.drawRect(rect)
 
 
 class SlotCard(QFrame):
@@ -104,11 +150,11 @@ class SlotCard(QFrame):
                     f"{'Hide' if expanded else 'Show'} description: {label} {slot.index}"
                 )
             )
-        self.preview = QLabel("Drop one local image\nor use Browse")
+        self.preview = CardPreview()
         self.preview.setObjectName("image-preview")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(210, 150)
-        self.crop_indicator = QLabel(self.preview)
+        self.crop_indicator = QToolButton(self.preview)
         badge = QPixmap(18, 18)
         badge.fill(Qt.GlobalColor.transparent)
         painter = QPainter(badge)
@@ -116,10 +162,12 @@ class SlotCard(QFrame):
         painter.drawPolyline(QPolygon([QPoint(5, 1), QPoint(5, 13), QPoint(17, 13)]))
         painter.drawPolyline(QPolygon([QPoint(1, 5), QPoint(13, 5), QPoint(13, 17)]))
         painter.end()
-        self.crop_indicator.setPixmap(badge)
+        self.crop_indicator.setIcon(QIcon(badge))
+        self.crop_indicator.setIconSize(QSize(18, 18))
+        self.crop_indicator.setCheckable(True)
+        self.crop_indicator.toggled.connect(self._toggle_crop)
         self.crop_indicator.setFixedSize(26, 26)
         self.crop_indicator.move(8, 8)
-        self.crop_indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.crop_indicator.setStyleSheet(
             "background: #f4f7fc; border: 1px solid #aebdd2; border-radius: 3px;"
         )
@@ -167,6 +215,22 @@ class SlotCard(QFrame):
         self._height_timer.setSingleShot(True)
         self._height_timer.timeout.connect(self._fit_height)
         self._height_timer.start(0)
+
+    def set_crop(self, crop):
+        changed = crop != self.preview.manual_crop
+        self.preview.manual_crop = crop
+        if changed:
+            self.crop_indicator.setChecked(crop is not None)
+        self.crop_indicator.setVisible(crop is not None)
+        self.preview.update()
+
+    def _toggle_crop(self, shown):
+        self.preview.show_crop = shown
+        action = "Hide" if shown else "Show"
+        text = f"Manual crop configured — {action} crop rectangle"
+        self.crop_indicator.setToolTip(text)
+        self.crop_indicator.setAccessibleName(text)
+        self.preview.update()
 
     def _fit_height(self):
         layout = self.layout()

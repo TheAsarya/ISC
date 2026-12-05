@@ -436,3 +436,12 @@ information is separate from warnings. Apply restrained relevant-range colours w
 QTextEdit/QTextCursor text, retaining plain copy/report structure and full diagnostics; no HTML
 interpretation, elaborate headers or export pipeline redesign. No schemas, new framework,
 compatibility machinery or stage expansion. This refinement remains pending owner review.
+
+
+**DEC-045 — owner clarification, 2026-12-05:** Extend DEC-044's badge-only presentation: use the
+crop icon as a button to optionally display the actual saved crop rectangle on the main preview.
+Owner requires it shown by default when a crop is set. No direct editing/handles; preserve the
+individual editor. New/reopened/changed crops show by default; same-crop refresh/layout switching
+respects explicit hiding. Display on the existing oriented thumbnail with device-independent
+centering; no preview means no fabricated outline. No processing, schema, persisted preference,
+assignment/crop edits or new stage scope. Pending owner review after checks.

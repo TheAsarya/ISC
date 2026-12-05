@@ -676,3 +676,8 @@ No particular numeric index is intrinsically mandatory. Existing generated-value
 meaningful-edit confirmation and atomic count-reduction semantics apply unchanged; occupied
 cards clear assignments without reducing counts. Source files are never removed by this action.
 Transient export result information/warnings and image totals are not persisted configuration.
+
+The crop badge is now a show/hide button for a visual outline (DEC-045). Existing crop coordinates
+remain authoritative. A new/reopened/changed crop shows by default; same-card refresh/layout
+switching respects a temporary hide. Rebuilt/reopened cards return to the default. This is not
+a new application/project preference and does not change saved coordinates or image bytes.

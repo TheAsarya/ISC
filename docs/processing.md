@@ -271,3 +271,8 @@ and archives/retention. Successful nonfatal-warning images count toward without-
 with explicit warning counts. Green status is clean success, amber is a nonfatal warning, red
 is actual failure, and skipped/omitted/cancelled or routine information stays neutral. Full
 literal paths/messages and processing details remain copyable in the scrollable result viewer.
+
+DEC-045: saved manual crops show their rectangle on main-card thumbnails by default. Click the
+crop icon to hide/show this outline. It is a visual guide only: editing remains in the individual
+image editor. The outline follows thumbnail positioning/device scaling, shows no box without a
+preview and runs no processing. Temporary hiding survives same-card refresh and layout switching.

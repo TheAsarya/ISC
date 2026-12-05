@@ -543,6 +543,11 @@ No schema changes, aliases, migration machinery or stage expansion.
 **REQ-UI-15** Grouped/Compact cards show a small accessible crop icon exactly when saved slot
 processing has a manual crop, independently of preview availability. Automatic crop resize
 mode alone does not set it. Refresh immediately after edits without generating pixels.
+DEC-045: the icon is a checkable show/hide button for the saved crop rectangle over the main
+thumbnail. Show the outline by default for a new/reopened/changed crop; preserve an explicit
+hide during same-card refresh/layout changes. It is a noninteractive visual guide, aligned
+to the oriented thumbnail including letterboxing and device scaling. No edits, processing,
+dirty state or persisted preference from toggling; a missing preview cannot show a guessed box.
 
 **REQ-UI-16** Card feedback distinguishes oriented source properties from predicted output.
 Use one pure geometry calculation shared with rendering, including integer crop bounds,

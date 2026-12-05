@@ -371,3 +371,22 @@ warnings** in the full suite, Ruff/formatting and all 11 example validations. Ac
 inspection used an isolated empty project; hidden geometry probes covered 100%/150% and
 480-pixel-wide scope forms. Offline builds passed. Implemented / pending owner review, with
 unchanged broader stage statuses; exact evidence and limitations are in the linked record.
+
+
+
+## Image-card, optional-slot and export-results refinement (DEC-044)
+
+Focused supplement within existing processing/export delivery: saved crop badges, shared exact
+geometry for output-aware advisory card status, existing count-reduction access on empty trailing
+cards, accurate image-only outcome totals and restrained result styling. Preserve pixel/export
+semantics, source safety and broader stage statuses. No Stage 4 completion or new numbered stage.
+Checks, actual native inspection and limitations: [card/results verification](verification/card-results.md).
+Pending owner review; applicable check results are recorded there after completion.
+
+
+DEC-044 delivery checks passed: **531 passed / 3 expected skips / 4 existing Qt warnings**;
+19 final focused Qt card/layout cases, Ruff/formatting and all 11 current example validations.
+Actual native inspection covered both layouts, crop badge visibility/removal, optional removal,
+occupied clearing, mixed-result colours, full selection/copy and scrolling to retention failures.
+Offline builds passed. Implemented / pending owner review; broader stage statuses unchanged.
+Evidence, iteration corrections and limits are in the linked card/results record.

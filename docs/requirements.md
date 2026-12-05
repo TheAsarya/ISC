@@ -536,3 +536,40 @@ Closed wheel input, focused or not, must preserve values/settings/dirty state an
 scroll the containing panel where present. Keep intentional click/keyboard and open-popup
 scrolling. Do not globally filter unrelated widgets; image-type navigation remains separate.
 No schema changes, aliases, migration machinery or stage expansion.
+
+
+## Image cards and export-result presentation (DEC-044)
+
+**REQ-UI-15** Grouped/Compact cards show a small accessible crop icon exactly when saved slot
+processing has a manual crop, independently of preview availability. Automatic crop resize
+mode alone does not set it. Refresh immediately after edits without generating pixels.
+
+**REQ-UI-16** Card feedback distinguishes oriented source properties from predicted output.
+Use one pure geometry calculation shared with rendering, including integer crop bounds,
+rounding, aspect-preserving modes and upscaling. Routine planned operations are neutral; show
+remaining/unknown recommendation mismatches as advisory warnings. Fit/Crop may miss dimensions
+or aspect without sufficient resolution/upscaling; Pad fixes canvas size without implying
+content fills it. Removal is not evidence of transparent output; opaque encodings stay opaque.
+Do not inspect, infer, encode or render solely to update status. Preserve source details and
+expose fuller selectable/copyable prediction details. Keep metadata/status layout readable and
+nonoverlapping. This display change does not change operational blocking rules.
+
+**REQ-UI-17** Reuse the card Clear action contextually: occupied clears assignment with existing
+confirmation and keeps the slot; empty removes only the last active index of that type if the
+new count is at least minimum. Use index_origin/count/minimum, never intrinsic mandatory
+indices. Disable empty nonremovable actions. Route removal through existing atomic reviewed
+count reduction: untouched generated defaults do not require confirmation, edited identifiers
+and slot processing do, with discarded data identified. Cancel preserves all state; confirmation
+preserves retained identities/assignments/settings and source files in both layouts.
+
+**REQ-EXP-13** Results begin X of Y reviewed images processed without errors. Count each reviewed
+entry once, excluding archives/retention. Successful newly-written and verified-identical images
+are distinct; both may be clean or successful with nonfatal warnings. Include only genuine
+successes in X and explicitly count successful-warning images/warnings. Skipped/omitted/failed/
+cancelled/unreported entries do not count as successes. Archive/retention failures stay explicit
+and cannot be hidden by image-write success. Use structured outcomes and warning lists, not
+report-text parsing. Green clean successes, amber actual nonfatal warnings, red errors/failures,
+neutral skips/omissions/cancellations and routine processing information. Colour relevant
+statuses/messages, not entire sections. Preserve per-image paths, filenames, processing,
+errors and retention details in a wide resizable scrollable viewer with literal selectable/
+copyable text (Ctrl+A/Ctrl+C), restrained separation and accessible Close/folder controls.

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -38,7 +39,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from isc.core.issues import Location
+from isc.core.image_status import image_status
+from isc.core.issues import Issue, Location
 from isc.core.models import FolderPolicy, PathReference, SlotId, TemplateProvenance
 from isc.core.operations import (
     add_set,
@@ -53,6 +55,7 @@ from isc.core.operations import (
 )
 from isc.core.paths import relative_problem
 from isc.core.planning import build_plan
+from isc.core.processing import effective_recipe
 from isc.core.slots import effective_count, generate_slots
 from isc.desktop.controls import ProcessingComboBox, icon_button
 from isc.desktop.export_dialog import ExportReviewDialog
@@ -342,6 +345,7 @@ class MainWindow(QMainWindow):
         self.set_box.setVisible(False)
         self.grid_widget = QWidget()
         self.grid = QGridLayout(self.grid_widget)
+        self.grid.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.editor_layout.addWidget(self.grid_widget)
         self.feedback = QLabel("")
@@ -1732,11 +1736,25 @@ class MainWindow(QMainWindow):
             self._message(str(error))
 
     def _clear_slot(self, slot):
-        if self._confirm_slot(slot, "Clear"):
-            result = assign_asset(self.document.project, slot, None)
-            if result.accepted:
-                self._web_requests.pop(slot, None)
-                self._changed()
+        if not self.document or self._exclusive_operation:
+            return
+        if self._assignment(slot) is not None:
+            if self._confirm_slot(slot, "Clear"):
+                result = assign_asset(self.document.project, slot, None)
+                if result.accepted:
+                    self._web_requests.pop(slot, None)
+                    self._changed()
+            return
+        instance, template = self._selected()
+        if instance is None or instance.id != slot.set_id:
+            return
+        image_type = next(t for t in template.image_types if t.id == slot.image_type_id)
+        count = effective_count(instance, image_type)
+        if (
+            count > image_type.cardinality.minimum
+            and slot.index == image_type.cardinality.index_origin + count - 1
+        ):
+            self._count_changed(slot.image_type_id, count - 1)
 
     def refresh_sources(self):
         if not self.document:
@@ -1844,7 +1862,38 @@ class MainWindow(QMainWindow):
             if card is None:
                 continue
             asset = assets.get(entry.asset_id)
-            card.clear_button.setEnabled(asset is not None)
+            instance = next(s for s in project.sets if s.id == entry.slot.set_id)
+            image_type = next(
+                t
+                for t in templates[instance.template_id].image_types
+                if t.id == entry.slot.image_type_id
+            )
+            recipe = effective_recipe(project, instance, image_type, entry.slot.index)
+            card.crop_indicator.setVisible(recipe.crop is not None)
+            assigned = self._assignment(entry.slot) is not None
+            count = effective_count(instance, image_type)
+            removable = (
+                not assigned
+                and count > image_type.cardinality.minimum
+                and entry.slot.index == image_type.cardinality.index_origin + count - 1
+            )
+            card.clear_button.setEnabled(assigned or removable)
+            action = (
+                "Clear assignment"
+                if assigned
+                else "Remove slot"
+                if removable
+                else "Empty slot cannot be removed"
+            )
+            card.clear_button.setAccessibleName(f"{action}: {image_type.label} {entry.slot.index}")
+            card.clear_button.setToolTip(action + (" (keeps source file)" if assigned else ""))
+            card.processing_info.clear()
+            has_details = asset is not None or recipe.crop is not None
+            card.status_details_button.setVisible(has_details)
+            card.status_details.setVisible(has_details and card.status_details_button.isChecked())
+            card.status_details.setText(
+                "Source/output prediction unavailable until source inspection."
+            )
             card.source.setText(asset.original_name if asset else "No image assigned")
             card.source.setToolTip(asset.reference.path if asset else "")
             card.destination.setText(entry.destination_preview or "Naming values unresolved")
@@ -1891,12 +1940,6 @@ class MainWindow(QMainWindow):
                         card.preview.setText(
                             "Missing source" if result.status == "missing" else "Image unavailable"
                         )
-                    instance = next(s for s in project.sets if s.id == entry.slot.set_id)
-                    image_type = next(
-                        t
-                        for t in templates[instance.template_id].image_types
-                        if t.id == entry.slot.image_type_id
-                    )
                     location = Location(
                         project.project_id,
                         instance.id,
@@ -1904,7 +1947,30 @@ class MainWindow(QMainWindow):
                         image_type.id,
                         entry.slot.index,
                     )
-                    slot_issues = image_issues(result, image_type.requirements, location)
+                    slot_issues = image_issues(result, None, location)
+                    predicted = image_status(
+                        result.width,
+                        result.height,
+                        result.format,
+                        result.has_transparency,
+                        recipe,
+                        image_type.requirements,
+                    )
+                    card.processing_info.setText("\n".join(predicted.information))
+                    source_issues = image_issues(result, image_type.requirements, location)
+                    card.status_details.setText(
+                        predicted.details
+                        + "\nSource recommendations: "
+                        + (
+                            "; ".join(i.message for i in source_issues)
+                            or "No source mismatch detected."
+                        )
+                    )
+                    if result.status == "ready":
+                        slot_issues.extend(
+                            Issue("predicted_output", "readiness", text, location)
+                            for text in predicted.warnings
+                        )
                     all_image_issues.extend(slot_issues)
                     messages.extend(i.message for i in slot_issues)
             card.feedback.setText("\n".join(dict.fromkeys(messages)))

@@ -257,7 +257,7 @@ def test_changed_local_source_refreshes_thumbnail_and_requirements(window, tmp_p
     window._check_changed_sources()
     wait_for_images(window)
     assert window.inspections[asset_id].width == 64
-    assert "Width 64; expected 128" in window.slot_cards[slot].feedback.text()
+    assert "Predicted width 64; recommended 128" in window.slot_cards[slot].feedback.text()
 
 
 def test_accessible_or_programmatic_text_edits_update_naming_without_losing_omission(
@@ -499,9 +499,18 @@ def test_practical_example_inspection_feedback_with_generated_images(
     if folder == "sillytavern-1.19":
         assert not card.feedback.text()  # No invented size or alpha mandate for ST.
     else:
-        assert "Width" in card.feedback.text()
+        assert "Width" in card.status_details.text()
+        if folder.startswith("bg2-"):
+            assert not card.feedback.text()  # The configured crop restores the recommended output.
+            assert "cropped to target ratio" in card.processing_info.text()
+        else:
+            assert (
+                not card.feedback.text()
+            )  # Padding restores dimensions and adds transparent canvas.
+            assert "padded to target dimensions" in card.processing_info.text()
     if folder == "wesnoth-1.18":
-        assert "nonopaque" in card.feedback.text().lower()
+        assert "nonopaque" in card.status_details.text().lower()
+        assert "transparency: True" in card.status_details.text()
 
 
 def test_gui_display_name_renaming_keeps_fields_destinations_assignments_and_ids(

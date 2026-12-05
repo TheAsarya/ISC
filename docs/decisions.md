@@ -413,3 +413,26 @@ Individual-image editing retains only crop/preview and slot removal/model overri
 inference/inspection for defaults, schema/version changes, aliases or migration machinery.
 Existing workers, explicit preview refresh, inheritance, round trips, count controls and export
 safeguards remain. This is a focused supplement pending owner review, not Stage 4 completion.
+
+
+
+**DEC-044 — agreed card/optional-slot/results refinement, 2026-12-05:** Add a saved-manual-crop
+badge to both layouts, independent of previews; do not infer it from automatic resize mode.
+Supersede source-only grid requirement feedback with source/output distinction and conservative
+prediction. Extract exact pure geometry from the existing pixel operations and reuse it for
+both execution and status; preserve rounding/upscaling/order and all operational blockers.
+Routine processing is neutral, unresolved recommendations advisory, transparency unknown where
+not established. Add optional selectable details, without rendering/inference for status.
+
+Empty trailing slots above minimum may use the existing Clear action as Remove slot. Existing
+atomic count reduction, generated-default provenance and meaningful-data confirmation remain
+authoritative; occupied cards still clear assignments, retained slots stay stable, files stay
+untouched. Correct card minimum height for wrapped metadata/status discovered during inspection.
+
+Use review-scope outcome keys/statuses and structured warning lists for X of Y without-errors
+counts, separating new writes, identical files, clean/warning successes and non-successes.
+Archives/retention are auxiliary and their failures must remain explicit. Routine retention
+information is separate from warnings. Apply restrained relevant-range colours with literal
+QTextEdit/QTextCursor text, retaining plain copy/report structure and full diagnostics; no HTML
+interpretation, elaborate headers or export pipeline redesign. No schemas, new framework,
+compatibility machinery or stage expansion. This refinement remains pending owner review.

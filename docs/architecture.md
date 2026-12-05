@@ -484,3 +484,38 @@ policy/actions), not a global event filter; image-type navigation stays a QCombo
 Compact SlotCard add_requested still routes its stable identity's type to _add_slot /
 _count_changed, exactly as Grouped. This pass does not alter count safeguards, cards/layout
 switching, cache/render/export services or saved contracts. Broader stage status is unchanged.
+
+
+## Card predictions and result presentation (DEC-044)
+
+core.processing.processing_geometry computes rounded/clamped manual crop bounds, cropped size,
+resized image size and output canvas size without I/O, Qt or image libraries. The pixel service
+uses exactly these values for crop/fit/resize/pad, preserving its original order, bounds and
+rounding; the card predictor reuses them rather than approximate geometry. Existing actual-pixel
+regressions plus odd-size/fractional/boundary tests compare predicted dimensions to encoded
+outputs. No new export planning/rendering pipeline or processing semantics.
+
+core.image_status accepts current oriented source properties, an effective recipe and template
+recommendations. It returns neutral planned-operation information, remaining/unknown advisory
+warnings and details. Known transparency survives unchanged selection/size; crop/resampling or
+removal can make its survival unknown, while opaque formats imply opaque output and genuinely
+unused translucent padding implies transparent pixels. No model/codec availability success is
+inferred. Missing inspection means unknown prediction, not missing assignment or fabricated
+compliance. Desktop feedback retains source inspection failures/suffix warnings and separate
+source details, replacing source-only dimension complaints with output-aware advice only in the
+card display. Export safety/readiness validation is unchanged.
+
+SlotCard's crop badge derives from saved slot crop data, not thumbnails. Neutral information,
+amber advice and optional plain selectable details remain distinct. A coalesced widget-layout
+height calculation respects wrapped text/preview minima as content/width changes, preventing
+source/status overlap without image work. Clear's current action is recomputed from assignment
+and cardinality; the handler rechecks before using existing assign_asset or _count_changed.
+No separate deletion/count implementation, source deletion or new persisted fields.
+
+Export results match primary outcome keys to the actual review scope. Structured statuses and
+deduplicated warning lists drive success/warning totals; nonprimary outcomes and retention
+errors remain separate. Routine source-retention information has its own transient information
+list on ExportItem, not a warning inferred by parsing strings. The review/execution pipeline
+and ExportOutcome status meanings are preserved. QTextEdit receives literal plain text first;
+QTextCursor formats only status/advisory/error ranges, with restrained section typography.
+Filenames/messages are never parsed as HTML. Plain-text reporting and Ctrl+A/Ctrl+C remain exact.

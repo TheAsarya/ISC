@@ -662,3 +662,17 @@ choices and all assignments. Cancel applies nothing. An empty project needs no s
 or slot. Type defaults work with zero active slots. Individual-image editing changes only its
 crop/removal/model record. Inheritance and current-format round trips use the existing schema;
 no compatibility layer, migration, new property or annotation revision is introduced.
+
+
+## Derived card state and contextual removal (DEC-044)
+
+No JSON/TOML property, schema annotation or preference is added. A manual-crop badge reads
+existing slot_processing.crop; resize="crop" is a separate shared setting and cannot enable
+that badge. Source metadata and output prediction are distinct derived views, never saved as
+new authoritative metadata. Unknown output transparency remains unknown until actual processing.
+
+An empty card can remove only index_origin + active_count - 1 when active_count > minimum.
+No particular numeric index is intrinsically mandatory. Existing generated-value provenance,
+meaningful-edit confirmation and atomic count-reduction semantics apply unchanged; occupied
+cards clear assignments without reducing counts. Source files are never removed by this action.
+Transient export result information/warnings and image totals are not persisted configuration.

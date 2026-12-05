@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QStyle, QToolButton, QVBoxLayout
 
 from isc.core.models import SlotId
@@ -107,6 +108,24 @@ class SlotCard(QFrame):
         self.preview.setObjectName("image-preview")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(210, 150)
+        self.crop_indicator = QLabel(self.preview)
+        badge = QPixmap(18, 18)
+        badge.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(badge)
+        painter.setPen(QPen(QColor("#204d86"), 2))
+        painter.drawPolyline(QPolygon([QPoint(5, 1), QPoint(5, 13), QPoint(17, 13)]))
+        painter.drawPolyline(QPolygon([QPoint(1, 5), QPoint(13, 5), QPoint(13, 17)]))
+        painter.end()
+        self.crop_indicator.setPixmap(badge)
+        self.crop_indicator.setFixedSize(26, 26)
+        self.crop_indicator.move(8, 8)
+        self.crop_indicator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.crop_indicator.setStyleSheet(
+            "background: #f4f7fc; border: 1px solid #aebdd2; border-radius: 3px;"
+        )
+        self.crop_indicator.setToolTip("Manual crop configured")
+        self.crop_indicator.setAccessibleName("Manual crop configured")
+        self.crop_indicator.hide()
         layout.addWidget(self.preview)
         self.source = QLabel("No image assigned")
         self.source.setWordWrap(True)
@@ -120,6 +139,47 @@ class SlotCard(QFrame):
         self.feedback.setWordWrap(True)
         self.feedback.setObjectName("slot-feedback")
         layout.addWidget(self.feedback)
+        status_row = QHBoxLayout()
+        self.processing_info = QLabel()
+        self.processing_info.setWordWrap(True)
+        self.processing_info.setTextFormat(Qt.TextFormat.PlainText)
+        status_row.addWidget(self.processing_info, 1)
+        self.status_details_button = QToolButton()
+        self.status_details_button.setText("…")
+        self.status_details_button.setCheckable(True)
+        self.status_details_button.setToolTip("Show source and predicted output details")
+        self.status_details_button.setAccessibleName(
+            f"Source and predicted output details: {label} {slot.index}"
+        )
+        status_row.addWidget(self.status_details_button)
+        layout.addLayout(status_row)
+        self.status_details = QLabel()
+        self.status_details.setTextFormat(Qt.TextFormat.PlainText)
+        self.status_details.setWordWrap(True)
+        self.status_details.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        self.status_details.hide()
+        self.status_details_button.toggled.connect(self.status_details.setVisible)
+        layout.addWidget(self.status_details)
+        self._height_timer = QTimer(self)
+        self._height_timer.setSingleShot(True)
+        self._height_timer.timeout.connect(self._fit_height)
+        self._height_timer.start(0)
+
+    def _fit_height(self):
+        layout = self.layout()
+        height = max(layout.minimumSize().height(), layout.totalHeightForWidth(self.width()))
+        self.setMinimumHeight(height)
+
+    def event(self, event):
+        result = super().event(event)
+        if event.type() in {QEvent.Type.LayoutRequest, QEvent.Type.Resize} and hasattr(
+            self, "_height_timer"
+        ):
+            self._height_timer.start(0)
+        return result
 
     def dragEnterEvent(self, event):
         mime = event.mimeData()

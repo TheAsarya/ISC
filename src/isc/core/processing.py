@@ -153,3 +153,48 @@ def reset_crop(instance, image_type_id, index):
     old = slot_processing(instance, image_type_id, index)
     if old.crop is not None:
         set_slot_processing(instance, replace(old, crop=None))
+
+
+@dataclass(frozen=True)
+class ProcessingGeometry:
+    crop_box: tuple[int, int, int, int] | None
+    cropped_size: tuple[int, int]
+    resized_size: tuple[int, int]
+    output_size: tuple[int, int]
+
+
+def processing_geometry(width, height, recipe):
+    """Exact integer geometry shared by prediction and rendering; no pixels or I/O."""
+    box = None
+    if recipe.crop:
+        if problem := crop_problem(recipe.crop):
+            raise ValueError(problem)
+        rect = recipe.crop
+        left, top = round(rect.x * width), round(rect.y * height)
+        right = round((rect.x + rect.width) * width)
+        bottom = round((rect.y + rect.height) * height)
+        left, top = min(width - 1, left), min(height - 1, top)
+        box = (left, top, max(left + 1, min(width, right)), max(top + 1, min(height, bottom)))
+        width, height = box[2] - box[0], box[3] - box[1]
+    cropped = (width, height)
+    resized = cropped
+    output = cropped
+    if recipe.resize != "none":
+        w, h = recipe.width, recipe.height
+        if not w or not h:
+            raise ValueError(
+                "Resizing requires target width and height "
+                "(explicit values or template recommendations)"
+            )
+        if w * h > 64 * 1024 * 1024:
+            raise ValueError("Target canvas exceeds the 64-megapixel processing limit")
+        if recipe.resize == "crop":
+            scale = 1 if recipe.allow_upscale else min(1, width / w, height / h)
+            resized = (max(1, round(w * scale)), max(1, round(h * scale)))
+        else:
+            scale = min(w / width, h / height)
+            if not recipe.allow_upscale:
+                scale = min(1, scale)
+            resized = (max(1, round(width * scale)), max(1, round(height * scale)))
+        output = (w, h) if recipe.resize == "pad" else resized
+    return ProcessingGeometry(box, cropped, resized, output)

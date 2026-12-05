@@ -243,3 +243,31 @@ Compact workspace cards now include **+** beside image actions for their own typ
 Grouped's existing count operation, disables at the maximum and preserves all existing slot
 data. Toolbar + still covers types with no active card. The refinement remains pending owner
 review and does not complete Stage 4.
+
+
+## Processing-aware cards (DEC-044)
+
+Cards show a crop badge for saved manual crops in either layout, even with no cached preview;
+automatic Crop resize alone does not imply a manual crop. Neutral text identifies planned crop,
+Fit or Pad operations. Fit with no geometry change says so. Advisory feedback compares predicted
+output dimensions/aspect to recommendations, using the same rounded geometry as the renderer.
+Insufficient resolution and disabled upscaling remain visible. Padding creates a target canvas;
+it does not imply the image fills that canvas. Source mismatches remain in the card's expandable
+source/output details when planned geometry addresses them, rather than redundant output alarms.
+
+Source inspection is not inference or output inspection. Removal does not guarantee transparent
+pixels, and JPEG/BMP flatten them. Unchanged selection/size preserves known source transparency;
+where crop/resampling/removal makes the result uncertain, say unknown. Transparent unused canvas
+can establish transparent output when its format preserves alpha. No extra inference/encoding/
+render is run for these cards, and no display prediction authorizes export or changes blockers.
+
+Clear on an occupied card retains the slot. On an empty card it becomes Remove slot only for a
+trailing index above minimum count; edited identifier/processing data uses the existing reviewed
+reduction confirmation. Removing an untouched generated default needs no extra confirmation.
+Cancel retains all data and source files are never deleted.
+
+Results count successful written/verified-identical images separately from unsuccessful entries
+and archives/retention. Successful nonfatal-warning images count toward without-errors totals
+with explicit warning counts. Green status is clean success, amber is a nonfatal warning, red
+is actual failure, and skipped/omitted/cancelled or routine information stays neutral. Full
+literal paths/messages and processing details remain copyable in the scrollable result viewer.

@@ -519,3 +519,36 @@ def test_count_reduction_preserves_independent_model_choice(document):
     assert p.sets[0].assignments == assignments
     set_slot_processing(p.sets[0], SlotProcessing("portrait", 2))
     assert change_count(p, "one", "portrait", 1).accepted
+
+
+@pytest.mark.parametrize(
+    "mode,upscale,expected",
+    [
+        ("none", False, (30, 27)),
+        ("fit", False, (30, 27)),
+        ("crop", False, (27, 27)),
+        ("pad", False, (50, 50)),
+        ("crop", True, (50, 50)),
+        ("fit", True, (50, 45)),
+    ],
+)
+def test_shared_prediction_matches_real_pixels_after_fractional_crop(
+    tmp_path, mode, upscale, expected
+):
+    from isc.core.processing import processing_geometry
+
+    source = tmp_path / "odd.png"
+    Image.new("RGBA", (101, 67), (80, 140, 200, 128)).save(source)
+    recipe = Recipe(
+        format="png",
+        crop=CropRect(0.1, 0.2, 0.3, 0.4),
+        resize=mode,
+        width=50,
+        height=50,
+        allow_upscale=upscale,
+    )
+    assert processing_geometry(101, 67, recipe).output_size == expected
+    rendered = render_uncached(source, recipe)
+    assert (rendered.width, rendered.height) == expected
+    with Image.open(io.BytesIO(rendered.payload)) as output:
+        assert output.size == expected

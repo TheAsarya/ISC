@@ -55,7 +55,10 @@ display name (duplicates allowed); new sets use the first unused `Set N`. New-pr
 use `{set_name}`; renaming changes folders only under that explicit pattern. Filename fields
 remain under **Set settings**, including `portrait_stem` in the BGII EE pack. IDs and
 embedded template/provenance details are available on demand through **View → Set details**.
-Slot Browse/Clear actions are small accessible icons. See the [current screenshot
+Slot Browse/Clear actions are small accessible icons. Saved manual crops show a crop badge
+in both layouts. Neutral processing plans and advisory predicted-output mismatches are separate;
+use the card details button for source/output specifics. Clear keeps occupied slots; empty
+trailing slots above minimum offer Remove slot with existing edited-data confirmation. See the [current screenshot
 walkthrough](docs/verification/stage3-refinements.md). Stage 4 is not started.
 
 In VS Code, select `.venv` as the Python interpreter, choose **ISC desktop** in Run
@@ -269,3 +272,11 @@ comparison and slot overrides. This supersedes the first-slot scope selector and
 help box. No assigned images are required to edit defaults, and Cancel leaves them unchanged. Layout changes never request inspection,
 inference or processed-preview regeneration. [Layout verification](docs/verification/gui-layout.md)
 records Windows scaling probes and current pending-owner-review status.
+
+
+Export results begin with successful images out of the reviewed image scope, distinguish new
+writes/verified-identical and clean/warning successes, and keep skipped/omitted/failed/cancelled
+images and archive/retention failures explicit. Status colours are restrained: green clean,
+amber nonfatal warning, red failure, neutral routine information/non-success choices. The wide
+scrollable report retains full literal text and Ctrl+A/Ctrl+C. Current verification and pending
+review status: [card/results record](docs/verification/card-results.md).

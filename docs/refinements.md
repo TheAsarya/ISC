@@ -16,5 +16,6 @@ configuration.md and processing.md.
 | Grouped/Compact workspace and comparable processing panels (DEC-041) | Layout-only supplement; evidence in verification/gui-layout.md | Pending owner review |
 | Processing dropdown widths/wheel handling and Compact-card + (DEC-042) | Implemented; configuration explanation/scope UI superseded by DEC-043; historical evidence in verification/processing-controls.md | Pending owner review |
 | Persistent rendered labels/tooltips, shared configuration wheel handling and fixed-scope defaults (DEC-043) | Implemented; evidence in verification/processing-configuration.md | Pending owner review |
+| Manual crop badges, processing-aware cards, contextual empty-slot removal and export-result totals/styling (DEC-044) | Implemented; evidence in verification/card-results.md | Pending owner review |
 | Stage 4 complete desktop editing, broader drag-source/bulk verification, scale/packaging acceptance | Pending within existing stages | Not accepted as implemented |
 | Mask editor, cloud removal, background-image replacement, animation editing, layers and sheets | Deferred, no new numbered stage | Not authorized by this increment |

@@ -8,7 +8,7 @@ from threading import Lock
 
 from PIL import Image, ImageOps, PngImagePlugin
 
-from isc.core.processing import crop_problem
+from isc.core.processing import processing_geometry
 from isc.services.background import REMOVER
 from isc.services.web_import import check_cancel
 
@@ -56,16 +56,6 @@ def will_process(recipe, original_format, width, height):
     ):
         return False
     return needs_pixels(recipe, original_format)
-
-
-def _crop(image, rect):
-    if problem := crop_problem(rect):
-        raise ValueError(problem)
-    w, h = image.size
-    left, top = round(rect.x * w), round(rect.y * h)
-    right, bottom = round((rect.x + rect.width) * w), round((rect.y + rect.height) * h)
-    left, top = min(w - 1, left), min(h - 1, top)
-    return image.crop((left, top, max(left + 1, min(w, right)), max(top + 1, min(h, bottom))))
 
 
 def _metadata(original, oriented, output_format, changed_geometry):
@@ -155,30 +145,17 @@ def render_uncached(
                 image, cancel, progress, model_id=recipe.background_model
             )
         progress(-1, "Cropping / resizing / padding")
-        if recipe.crop:
-            image = _crop(image, recipe.crop)
+        geometry = processing_geometry(*image.size, recipe)
+        if geometry.crop_box:
+            image = image.crop(geometry.crop_box)
         check_cancel(cancel)
         if recipe.resize != "none":
-            w, h = recipe.width, recipe.height
-            if not w or not h:
-                raise ValueError(
-                    "Resizing requires target width and height "
-                    "(explicit values or template recommendations)"
-                )
-            if w * h > 64 * 1024 * 1024:
-                raise ValueError("Target canvas exceeds the 64-megapixel processing limit")
             if recipe.resize == "crop":
-                scale = 1 if recipe.allow_upscale else min(1, image.width / w, image.height / h)
-                size = (max(1, round(w * scale)), max(1, round(h * scale)))
-                image = ImageOps.fit(image, size, method=Image.Resampling.LANCZOS)
-            else:
-                scale = min(w / image.width, h / image.height)
-                if not recipe.allow_upscale:
-                    scale = min(1, scale)
-                size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
-                if size != image.size:
-                    image = image.resize(size, Image.Resampling.LANCZOS)
+                image = ImageOps.fit(image, geometry.resized_size, method=Image.Resampling.LANCZOS)
+            elif geometry.resized_size != image.size:
+                image = image.resize(geometry.resized_size, Image.Resampling.LANCZOS)
             if recipe.resize == "pad":
+                w, h = geometry.output_size
                 canvas = Image.new("RGBA", (w, h), recipe.background)
                 canvas.paste(image, ((w - image.width) // 2, (h - image.height) // 2))
                 image = canvas

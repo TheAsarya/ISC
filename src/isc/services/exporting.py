@@ -157,6 +157,7 @@ class ExportItem:
     processed: bool = False
     output_digest: str | None = None
     output_description: str = "Untouched complete original"
+    information: list[str] = field(default_factory=list)
 
     @property
     def key(self):
@@ -339,7 +340,7 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
                     "and saved references"
                 )
         elif item.retention != "keep":
-            item.warnings.append(
+            item.information.append(
                 "Original remains at its source; retention only removes managed web bytes"
             )
         if (

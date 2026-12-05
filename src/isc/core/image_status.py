@@ -100,7 +100,7 @@ def image_status(width, height, source_format, transparent, recipe, requirements
     if recipe.resize == "pad":
         information.append("Canvas geometry does not mean the image content fills it.")
     if recipe.remove_background:
-        information.append("Background removal planned; transparency is not guaranteed.")
+        information.append("Background removal planned.")
     details = (
         f"Oriented source: {width}×{height} {source_format or 'unknown format'}; "
         f"transparency: {transparent}.\n"

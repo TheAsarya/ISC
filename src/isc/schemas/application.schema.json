@@ -73,6 +73,19 @@
         "output_directory"
       ],
       "additionalProperties": false
+    },
+    "processing": {
+      "type": "object",
+      "properties": {
+        "upscale_backend": {
+          "enum": [
+            "auto",
+            "vulkan",
+            "cpu"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, PngImagePlugin
 
 from isc.core.processing import processing_geometry
 from isc.services.background import REMOVER
-from isc.services.super_resolution import UPSCALER, resource_estimate
+from isc.services.super_resolution import UPSCALER, backend_key, check_resources
 from isc.services.web_import import check_cancel
 
 ENCODINGS = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP", "bmp": "BMP"}
@@ -26,6 +26,8 @@ class Rendered:
     representative: str
     has_transparency: bool | None = None
     warnings: tuple[str, ...] = ()
+    upscale_key: tuple | None = None
+    upscale_notice: str = ""
 
 
 def encoder_available(format_name):
@@ -108,7 +110,13 @@ def representative_image(original):
 
 
 def render_uncached(
-    source, recipe, cancel=None, progress=lambda value, message: None, remover=None
+    source,
+    recipe,
+    cancel=None,
+    progress=lambda value, message: None,
+    remover=None,
+    *,
+    execution=None,
 ):
     check_cancel(cancel)
     with Image.open(source) as original:
@@ -127,7 +135,7 @@ def render_uncached(
                 f"complete source file (preview {representative})",
             )
         if recipe.ai_upscale:
-            resource_estimate(*oriented_size)
+            check_resources(*oriented_size, execution)
         oriented = ImageOps.exif_transpose(selected)
         multi = getattr(original, "n_frames", 1) > 1 or original_format == "ICO"
         if multi and not recipe.representative:
@@ -144,8 +152,14 @@ def render_uncached(
             raise ValueError(f"{target_format} encoder is unavailable; change output format")
         image = oriented.convert("RGBA")
         check_cancel(cancel)
+        upscale_key, upscale_notice = None, ""
         if recipe.ai_upscale:
-            image = UPSCALER.upscale(image, cancel, progress, model_id=recipe.upscale_model)
+            options = {"execution": execution} if execution is not None else {}
+            image = UPSCALER.upscale(
+                image, cancel, progress, model_id=recipe.upscale_model, **options
+            )
+            upscale_key = image.info.get("isc_upscale_key")
+            upscale_notice = image.info.get("isc_upscale_notice", "")
         if recipe.remove_background:
             image = (remover or REMOVER).remove(
                 image, cancel, progress, model_id=recipe.background_model
@@ -218,6 +232,8 @@ def render_uncached(
             representative,
             transparency,
             tuple(metadata_warnings),
+            upscale_key,
+            upscale_notice,
         )
 
 
@@ -227,12 +243,12 @@ class RenderCache:
         self.values = OrderedDict()
         self.lock = Lock()
 
-    def render(self, source, recipe, cancel=None, progress=lambda v, m: None):
+    def render(self, source, recipe, cancel=None, progress=lambda v, m: None, *, execution=None):
         check_cancel(cancel)
         if recipe.remove_background or recipe.ai_upscale:
             # The optional stages has its own bounded cache and rechecks backend/model availability.
             # Do not let a derived-output cache hide a now-missing model/dependency.
-            return render_uncached(source, recipe, cancel, progress)
+            return render_uncached(source, recipe, cancel, progress, execution=execution)
         with source.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         key = (digest, recipe)
@@ -264,9 +280,9 @@ class OutputPreview:
     result: Rendered
 
 
-def preview_output(source, recipe, cancel=None, progress=lambda v, m: None):
+def preview_output(source, recipe, cancel=None, progress=lambda v, m: None, *, execution=None):
     before = source.stat()
-    result = RENDERS.render(source, recipe, cancel, progress)
+    result = RENDERS.render(source, recipe, cancel, progress, execution=execution)
 
     def thumbnail(image):
         image.thumbnail((1000, 1000), Image.Resampling.LANCZOS)
@@ -303,7 +319,7 @@ class OutputPreviewCache:
         self.values = OrderedDict()
         self.lock = Lock()
 
-    def key(self, source, recipe):
+    def key(self, source, recipe, execution=None):
         from isc.services.background import descriptor, fingerprint, model_path
         from isc.services.imaging import source_signature
 
@@ -321,29 +337,40 @@ class OutputPreviewCache:
             )
         except OSError:
             return None
-        try:
-            if recipe.ai_upscale:
-                from isc.services.super_resolution import descriptor as sr_descriptor
-                from isc.services.super_resolution import fingerprint as sr_fingerprint
-                from isc.services.super_resolution import model_path as sr_path
-
-                upscale = (
-                    sr_descriptor(recipe.upscale_model).revision,
-                    sr_fingerprint(sr_path(recipe.upscale_model)),
-                )
-            else:
-                upscale = None
-        except OSError:
+        upscale = backend_key(recipe.upscale_model, execution) if recipe.ai_upscale else None
+        if recipe.ai_upscale and upscale is None:
             return None
         return (str(source.absolute()), signature, recipe, model, upscale)
 
-    def get(self, source, recipe):
-        key = self.key(source, recipe)
+    def get(self, source, recipe, execution=None):
+        key = self.key(source, recipe, execution)
         with self.lock:
-            return self.values.get(key) if key else None
+            value = self.values.get(key) if key else None
+        if value is not None and recipe.ai_upscale and value.result.upscale_key is not None:
+            from isc.services.super_resolution import selection
 
-    def put(self, source, recipe, value):
-        key = self.key(source, recipe)
+            backend, reason = selection(execution)
+            if backend == "vulkan":
+                value = replace(
+                    value,
+                    result=replace(
+                        value.result,
+                        upscale_notice="Vulkan cached output · " + value.result.upscale_notice,
+                    ),
+                )
+            if backend == "cpu":
+                value = replace(
+                    value,
+                    result=replace(value.result, upscale_notice="CPU cached output · " + reason),
+                )
+        return value
+
+    def put(self, source, recipe, value, execution=None):
+        key = self.key(source, recipe, execution)
+        if value.result.upscale_key is not None and (
+            key is None or key[-1] != value.result.upscale_key
+        ):
+            return  # A CPU fallback never masquerades as a Vulkan result.
         # Preview caching must not retain the full-resolution encoded export payload.
         value = replace(value, result=replace(value.result, payload=None))
         size = len(value.original_png) + len(value.output_png)
@@ -360,3 +387,26 @@ class OutputPreviewCache:
 
 
 OUTPUT_PREVIEWS = OutputPreviewCache()
+
+
+from isc.services.thumbnails import PreviewCache  # noqa: E402
+
+ORIGINALS = PreviewCache(preview_edge=1000)
+
+
+def original_preview(source, cancel=None, inspection=None):
+    """Only source pixels/thumbnail work. Never call the output-processing pipeline."""
+    check_cancel(cancel)
+    if inspection is not None and inspection.signature is not None:
+        ORIGINALS.remember(inspection)
+    preview = ORIGINALS.get(source)
+    check_cancel(cancel)
+    result = preview.inspection
+    if result.status != "ready":
+        raise ValueError(result.message or "Original image unavailable")
+    return OutputPreview(
+        preview.png,
+        preview.png,
+        (result.width, result.height),
+        Rendered(None, result.format, result.width, result.height, False, result.representative),
+    )

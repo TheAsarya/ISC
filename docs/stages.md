@@ -408,3 +408,12 @@ Focused authorized processing extension; no renumbering or complete Stage 4/8 ac
 Implementation and actual delivery checks are recorded in verification/super-resolution.md.
 Extension pending owner inspection. ISC-owned licensing is now MIT; packaging redistribution
 verification and unresolved hosted-ONNX delivery remain explicit.
+
+## Official Vulkan / incremental inspection / explicit-preview refinement (DEC-048–049)
+
+Focused supplement to the processing/export work, not a new numbered stage or Stage 4 start.
+Official Windows NCNN executable alongside ONNX CPU, verified preparation, machine preference,
+safe fallback/cancellation, backend-aware caches, incremental source/result lifecycle and
+strictly explicit output preview generation. Evidence and actual limitations are recorded in
+[verification/vulkan-inspection.md](verification/vulkan-inspection.md). Pending owner inspection;
+Stage 4, broader Stage 5/7 compatibility/scale work and Stage 8 acceptance remain unchanged.

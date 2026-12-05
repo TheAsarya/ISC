@@ -14,3 +14,6 @@ thumbnail_max_bytes = 268435456 # bounded, disposable thumbnails only
 [defaults]
 project_directory = "projects"
 output_directory = "exports"
+
+[processing]
+upscale_backend = "auto" # machine preference; not project data

@@ -1,5 +1,9 @@
 # Real-ESRGAN / licensing extension — 2026-12-05
 
+Historical CPU-only checkpoint: optional Vulkan and current lifecycle policy are now covered
+in [the subsequent verification record](vulkan-inspection.md). Earlier “no GPU” limits below
+describe this checkpoint, superseded by DEC-048–049.
+
 Status: implemented / pending owner inspection. This is the explicitly authorized processing
 extension, with fixed stage numbering. Stage 4 and Stage 8 acceptance remain outstanding.
 

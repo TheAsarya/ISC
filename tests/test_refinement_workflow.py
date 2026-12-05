@@ -236,18 +236,18 @@ def test_explicit_preview_stale_cached_and_whole_output_fit(application, documen
     monkeypatch.setattr(desktop, "preview_output", counted)
     dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
     wait(lambda: dialog.canvas.isEnabled())
-    assert len(calls) == 1 and not calls[0].remove_background and dialog.output_state == "Original"
+    assert not calls and dialog.output_state == "Original"
     dialog.canvas.crop = CropRect(0.1, 0.1, 0.7, 0.7)
     dialog.use_crop.setChecked(True)
     QTest.qWait(300)
-    assert len(calls) == 1 and dialog.output_state == "Stale output"
+    assert not calls and dialog.output_state == "Stale output"
     dialog.request_preview()
     wait(lambda: dialog.output_state == "Current output")
-    assert len(calls) == 2
+    assert len(calls) == 1
     saved = save_project(dialog.project, doc.path)
     dialog.reject()
     other = ProcessingDialog(saved, SlotId("one", "portrait", 1), source)
-    assert other.output_state == "Current output" and len(calls) == 2
+    assert other.output_state == "Current output" and len(calls) == 1
     other.reject()
     display = FitPreview()
     display.resize(400, 300)
@@ -431,22 +431,25 @@ def test_original_remains_independent_when_removal_settings_change_during_load(
     doc, source = document
     entered = Event()
     release = Event()
-    real = desktop.preview_output
+    real = desktop.original_preview
     calls = []
 
     def delayed(*a, **k):
-        calls.append(a[1])
+        calls.append(a[0])
         entered.set()
         release.wait(5)
         return real(*a, **k)
 
-    monkeypatch.setattr(desktop, "preview_output", delayed)
+    monkeypatch.setattr(desktop, "original_preview", delayed)
+    monkeypatch.setattr(
+        desktop, "preview_output", lambda *a, **k: pytest.fail("implicit processed preview")
+    )
     dialog = ProcessingDialog(doc, SlotId("one", "portrait", 1), source)
     wait(entered.is_set)
     dialog.remove_background.setChecked(True)
     release.set()
     wait(lambda: dialog.canvas.isEnabled())
-    assert len(calls) == 1 and not calls[0].remove_background
+    assert calls == [source]
     assert dialog.recipe().remove_background and dialog.output_state == "Stale output"
     dialog.reject()
 

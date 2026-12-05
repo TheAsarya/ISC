@@ -8,6 +8,7 @@ import hashlib
 import io
 import os
 import tempfile
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -390,4 +391,158 @@ class SuperResolver:
             self.lock.release()
 
 
-UPSCALER = SuperResolver()
+@dataclass
+class ExecutionOptions:
+    """Machine preference and operation-local consent; never serialized in projects."""
+
+    mode: str = "auto"
+    confirm_cpu: object = None
+    cpu_approved: bool = False
+    fallback_reason: str = ""
+
+    def __post_init__(self):
+        if self.mode not in {"auto", "vulkan", "cpu"}:
+            raise ValueError(f"Unknown upscale execution preference: {self.mode}")
+
+
+_FAILURES = {}
+
+
+def selection(execution=None):
+    """Cheap, stat-only selection for cache display. Device testing is explicit work."""
+    from isc.services import vulkan
+
+    execution = execution or ExecutionOptions()
+    if execution.mode == "auto" and execution.fallback_reason:
+        return "cpu", execution.fallback_reason
+    if execution.mode == "cpu" or execution.cpu_approved:
+        return (
+            "cpu",
+            "CPU fallback explicitly approved" if execution.cpu_approved else "CPU selected",
+        )
+    try:
+        key = vulkan.identity()
+        failed = _FAILURES.get(key[:3])
+        if execution.mode == "auto" and failed and time.monotonic() - failed[0] < 60:
+            return "cpu", failed[1]
+        return "vulkan", "Official Vulkan GPU 0 selected"
+    except vulkan.VulkanUnavailable as error:
+        return ("cpu" if execution.mode == "auto" else "vulkan"), str(error)
+
+
+def backend_key(model_id=DEFAULT_UPSCALE_MODEL, execution=None, *, backend=None):
+    from isc.services import vulkan
+
+    backend = backend or selection(execution)[0]
+    try:
+        if backend == "vulkan":
+            return vulkan.identity()
+        model = descriptor(model_id)
+        return ("cpu", model.revision, model.checksum, fingerprint(model_path(model_id)))
+    except (OSError, vulkan.VulkanUnavailable):
+        return None
+
+
+def check_resources(width, height, execution=None):
+    from isc.services import vulkan
+
+    if selection(execution)[0] == "vulkan":
+        vulkan.resource_check(width, height)
+    else:
+        resource_estimate(width, height)
+
+
+class AcceleratedResolver:
+    """Only official Vulkan and existing ONNX CPU, with one bounded intermediate cache."""
+
+    def __init__(self):
+        self.cpu = SuperResolver()
+        self.lock = Lock()
+        self.cache = OrderedDict()
+        self.budget = 32 * 1024 * 1024
+
+    def upscale(
+        self,
+        image,
+        cancel=None,
+        progress=lambda value, message: None,
+        model_id=DEFAULT_UPSCALE_MODEL,
+        *,
+        execution=None,
+    ):
+        from PIL import Image
+
+        from isc.services import vulkan
+
+        execution = execution or ExecutionOptions()
+        descriptor(model_id)  # Only the existing stable x4plus identity is supported.
+        check_cancel(cancel)
+        backend, reason = selection(execution)
+        while not self.lock.acquire(timeout=0.1):
+            check_cancel(cancel)
+        try:
+            if backend == "vulkan":
+                try:
+                    vulkan.identity(verify=True, cancel=cancel)
+                    key = (
+                        backend_key(model_id, backend="vulkan"),
+                        image.size,
+                        hashlib.sha256(image.convert("RGBA").tobytes()).digest(),
+                    )
+                    if key in self.cache:
+                        result = Image.open(io.BytesIO(self.cache[key])).convert("RGBA")
+                        self.cache.move_to_end(key)
+                        check_cancel(cancel)
+                        notice = "Vulkan cached intermediate · " + str(key[0][-1])
+                    else:
+                        progress(-1, "AI upscaling · Vulkan · official x4plus · GPU 0")
+                        with inference_gate(cancel):
+                            result = vulkan.upscale(image, cancel, progress)
+                        key = (backend_key(model_id, backend="vulkan"), image.size, key[2])
+                        payload = io.BytesIO()
+                        result.save(payload, "PNG")
+                        if len(payload.getvalue()) <= self.budget:
+                            self.cache[key] = payload.getvalue()
+                            while (
+                                len(self.cache) > 4
+                                or sum(map(len, self.cache.values())) > self.budget
+                            ):
+                                self.cache.popitem(last=False)
+                        notice = "Vulkan · " + str(key[0][-1])
+                    result.info["isc_upscale_key"] = key[0]
+                    result.info["isc_upscale_notice"] = notice
+                    progress(100, notice)
+                    return result
+                except Cancelled:
+                    raise
+                except Exception as error:
+                    reason = f"Vulkan unavailable: {error}"
+                    token = backend_key(model_id, backend="vulkan")
+                    if token:
+                        _FAILURES[token[:3]] = (time.monotonic(), reason)
+                        while len(_FAILURES) > 8:
+                            _FAILURES.pop(next(iter(_FAILURES)))
+                    check_cancel(cancel)
+                    execution.fallback_reason = reason
+                    if execution.mode == "vulkan" and not execution.cpu_approved:
+                        if execution.confirm_cpu is None or not execution.confirm_cpu(
+                            reason, cancel
+                        ):
+                            check_cancel(cancel)
+                            raise UpscaleUnavailable(
+                                reason + "; choose CPU or disable AI upscale"
+                            ) from error
+                        check_cancel(cancel)
+                        execution.cpu_approved = True
+            notice = ("CPU · " + reason) if execution.mode != "cpu" else "ONNX CPU selected"
+            progress(-1, notice.splitlines()[0][:240])
+            result = self.cpu.upscale(image, cancel, progress, model_id)
+            result.info["isc_upscale_key"] = backend_key(model_id, backend="cpu")
+            result.info["isc_upscale_notice"] = notice
+            progress(100, notice.splitlines()[0][:240])
+            return result
+        finally:
+            self.lock.release()
+
+
+UPSCALER = AcceleratedResolver()

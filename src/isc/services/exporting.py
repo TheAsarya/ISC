@@ -19,7 +19,7 @@ from isc.core.models import AssetReference
 from isc.core.paths import relative_problem
 from isc.core.planning import ExtensionResolution, build_plan
 from isc.core.processing import effective_recipe
-from isc.services.imaging import image_issues, inspect_image
+from isc.services.imaging import image_issues, inspect_image, source_signature
 from isc.services.managed import _check_node, _publish_exclusive, _verify_target
 from isc.services.persistence import ProjectDocument, path_reference, reference_path, save_project
 from isc.services.processing import ENCODINGS, RENDERS, needs_pixels, will_process
@@ -203,11 +203,21 @@ class ExportResult:
         )
 
 
-def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, message: None):
+def prepare_export(
+    document,
+    set_ids=None,
+    cancel=None,
+    progress=lambda value, message: None,
+    *,
+    inspections=None,
+    preview_cache=None,
+):
     """Inspect scope only; resolve claims/recipes without generating any output pixels."""
     document = ProjectDocument(deepcopy(document.project), document.path)
     project = document.project
+    supplied = inspections or {}
     resolutions, inspections, states, failures = {}, {}, {}, {}
+    by_source = {}
     assets = {asset.id: asset for asset in project.assets}
     scoped_assets = {
         a.asset_id
@@ -231,15 +241,26 @@ def prepare_export(document, set_ids=None, cancel=None, progress=lambda value, m
         )
         try:
             source = reference_path(asset.original_reference or asset.reference, document.path)
-            result = inspect_image(source, preview_edge=0).inspection
+            signature = source_signature(source)
+            key = (str(source.absolute()), signature)
+            result = by_source.get(key) or supplied.get(asset.id)
+            if result is None or result.status != "ready" or result.signature != signature:
+                result = (
+                    preview_cache.get(source, preview=False).inspection
+                    if preview_cache is not None
+                    else inspect_image(source, preview_edge=0).inspection
+                )
+            by_source[key] = result
             if result.status != "ready" or result.extension is None:
                 raise ValueError(result.message or "Source cannot be inspected")
             state = file_state(source)
             if result.signature is None or (
+                result.signature.device,
+                result.signature.inode,
                 result.signature.size,
                 result.signature.mtime_ns,
                 result.signature.ctime_ns,
-            ) != (state.size, state.modified, state.changed):
+            ) != (state.device, state.inode, state.size, state.modified, state.changed):
                 raise ValueError("Source changed during inspection")
             resolutions[asset.id], inspections[asset.id], states[asset.id] = (
                 result.extension,
@@ -650,7 +671,13 @@ def apply_retention(review, successful, result):
 
 
 def execute_export(
-    review, decisions, *, partial=False, cancel=None, progress=lambda value, message: None
+    review,
+    decisions,
+    *,
+    partial=False,
+    cancel=None,
+    progress=lambda value, message: None,
+    execution=None,
 ):
     if any(
         value not in {"copy", "replace", "identical", "skip", "review", "omit"}
@@ -715,7 +742,9 @@ def execute_export(
                         raise ValueError("Source changed since review; review again")
                     if optional_state(item.destination) != item.destination_state:
                         raise ValueError("Destination changed since review; review again")
-                    generated = RENDERS.render(item.source, item.recipe, cancel, activity)
+                    generated = RENDERS.render(
+                        item.source, item.recipe, cancel, activity, execution=execution
+                    )
                     check_cancel(cancel)
                     item.processed = generated.processed
                     item.output_digest = (
@@ -727,6 +756,7 @@ def execute_export(
                         f"{generated.format} {generated.width}x{generated.height}; "
                         f"{generated.representative}; "
                         f"AI upscale {item.recipe.ai_upscale} ({item.recipe.upscale_model}); "
+                        f"{generated.upscale_notice}; "
                         f"resize {item.recipe.resize}; removal {item.recipe.remove_background} "
                         f"({item.recipe.background_model})"
                     )

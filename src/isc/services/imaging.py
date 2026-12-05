@@ -212,6 +212,38 @@ def inspect_image(path: Path, *, preview_edge: int = 240) -> ImagePreview:
         )
 
 
+def reload_thumbnail(path, inspection, *, preview_edge=240):
+    """Reload disposable pixels without recalculating known inspection metadata."""
+    if inspection.signature != source_signature(path):
+        return inspect_image(path, preview_edge=preview_edge)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        with Image.open(path) as original:
+            if original.format == "ICO":
+                size = max(original.ico.sizes(), key=lambda size: (size[0] * size[1], size))
+                selected = original.ico.getimage(size)
+            else:
+                original.seek(
+                    1 if original.format == "PNG" and original.info.get("default_image") else 0
+                )
+                selected = original
+            try:
+                with ImageOps.exif_transpose(selected) as oriented:
+                    with oriented.convert("RGBA") as image:
+                        image.thumbnail((preview_edge, preview_edge), Image.Resampling.LANCZOS)
+                        output = io.BytesIO()
+                        image.save(output, "PNG")
+                        result = ImagePreview(
+                            inspection, output.getvalue(), image.width * image.height * 4
+                        )
+            finally:
+                if selected is not original:
+                    selected.close()
+    if inspection.signature != source_signature(path):
+        return ImagePreview(Inspection("changed", message="Source changed while loading thumbnail"))
+    return result
+
+
 def image_issues(
     inspection: Inspection, requirements: ImageRequirements | None, location: Location
 ) -> list[Issue]:

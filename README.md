@@ -43,7 +43,7 @@ Project processing defaults** works even in an empty project. **Set settings →
 defaults** edits only that set. Card processing opens individual crop/preview/removal/model
 controls. Project output settings are under the collapsed **Project settings** control; fields,
 counts, per-set folders and retention overrides are under **Set settings**. Use **File →
-Export selected set / Export project** to prepare a fresh-source review before copying.
+Export selected set / Export project** to review current sources before copying.
 
 Project and template validity is determined by actual structure and rules. Optional
 `project_schema_version` and `template_schema_version` are informational positive integers:
@@ -206,7 +206,8 @@ cancelled or stale import never replaces the current assignment. No browser cred
 or session integration is used. Size limit is 64 MiB, with bounded network timeouts.
 
 Use **File → Export selected set…** or **Export project…**. ISC saves accepted edits,
-inspects sources freshly and shows every source, destination, warning, conflict and omission
+reuses signature-current inspection metadata, independently checks full source/output byte states,
+and shows every source, destination, warning, conflict and omission
 before output writes. Dimension/transparency recommendations and representable identifier
 constraints are advisory. Resolve conflicting claims by choosing one writer and skipping
 others; different existing content requires review/skip/explicit replacement. Identical
@@ -294,3 +295,19 @@ controls. Edits do not run inference: use Refresh output preview explicitly.
 disclosure. Hosted ONNX distribution is unresolved; there is no automatic model download.
 See [model setup, provenance and limits](docs/super-resolution.md) and
 [actual verification](docs/verification/super-resolution.md). Extension pending owner inspection.
+
+## Vulkan execution and incremental inspection
+
+Optional official **Vulkan** execution now accompanies ONNX CPU for the same Real-ESRGAN
+x4plus model. **Execution (this computer)** is an application preference: Auto defaults to
+usable prepared Vulkan, otherwise CPU with a nonmodal reason; explicit Vulkan asks before
+CPU retry. **Prepare Vulkan…** discloses ~47.63 MB and application-level storage before
+confirmation. Preview/export never acquire components. See [setup, pins and prerequisites](docs/vulkan.md).
+
+Only **Refresh output preview** generates processed previews. Assignment/opening/edits,
+navigation and export review do not infer; exact valid cached output may display. Original
+thumbnails remain automatic. Save and review cancellation preserve current inspections;
+changed/shared sources are handled incrementally. Export retains independent content and
+publication safeguards. [Windows hardware and GUI evidence](docs/verification/vulkan-inspection.md)
+records measured CPU/GPU differences and limits. This focused refinement is pending owner
+inspection; Stage 4 and the fixed stage register are unchanged.

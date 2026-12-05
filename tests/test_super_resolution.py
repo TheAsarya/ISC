@@ -298,9 +298,10 @@ def test_upstream_reuse_across_final_edits_and_preview_keys(model_file, tmp_path
     render_uncached(source, replace(recipe, ai_upscale=False), remover=remover)
     assert masks == [(52, 68), (13, 17)]
     cache = OutputPreviewCache()
-    first = cache.key(source, recipe)
+    cpu = sr.ExecutionOptions("cpu")
+    first = cache.key(source, recipe, cpu)
     model_file.unlink()
-    assert cache.key(source, recipe) is None and first is not None
+    assert cache.key(source, recipe, cpu) is None and first is not None
 
 
 @pytest.mark.skipif(

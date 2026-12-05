@@ -334,7 +334,7 @@ Reject ambiguous multiple items. Local paths remain references. Acquire/inspect 
 with progress/cancellation, preserve old assignments on failure and discard stale results.
 No credential/session integration. Record actual browser/version/payload evidence separately.
 
-**REQ-EXP-06** Review selected-set or project scope with fresh source inspection/byte states,
+**REQ-EXP-06** Review selected-set or project scope with current source inspection and independently verified byte states,
 showing every source/destination, warnings, conflicts and omissions before writes. Do not
 blanket-block on unrelated sets or unused fields/variables. Dimension/transparency and
 representable identifier constraints are advisory. Missing/unreadable sources, unresolved
@@ -586,9 +586,41 @@ resolution, including restored removal masks. Existing allow_upscale is independ
 
 **REQ-PROC-12** Existing project/set/type/slot inheritance resolves ai_upscale/upscale_model;
 model availability never gates persistence. Explicit preparation, pinned integrity, no implicit
-download/fallback, bounded CPU tiling/resources/caches, cooperative cancellation and explicit
+download or substitute enhancement, bounded backend-specific tiling/resources/caches, cooperative cancellation and explicit
 preview refresh apply. Review never infers; only confirmed export can process. See
 super-resolution.md for selected limits, alpha policy and actual provenance.
 
 **REQ-DEV-02** For GUI changes inspect the native application when useful to verify rendered
 labels, layout and interaction. Tests supplement inspection; report unavailable inspection.
+
+## Official Vulkan and incremental inspection supplement (DEC-048–049)
+
+**REQ-PROC-13** Keep stable x4plus identity and ONNX CPU. Machine-local Auto (default),
+Vulkan and CPU preferences select execution, not project processing semantics. Auto tries
+prepared usable official Vulkan, otherwise reports CPU fallback nonmodally; explicit Vulkan
+requires a clear CPU choice on failure. Never retry cancellation. Pin official executable,
+model components, sizes/checksums and notices, distinguishing locally calculated hashes.
+Explicit disclosed atomic preparation only; no preview/export installation. Isolated shell-free
+hidden-console subprocesses must validate status/output/4× geometry, preserve alpha and final
+ISC encoding, bound resources/concurrency/diagnostics and terminate/kill/reap on cancellation.
+Backend-specific cache identity includes actual execution/build/precision/parameters; no CPU
+pixels reported as Vulkan. Preserve oriented original → AI → removal → crop → resize → encoding.
+
+**REQ-PROC-14** Processed previews require explicit Refresh output preview; confirmed export
+is a separate explicit request. Never schedule output generation from assignment, dialog
+opening, settings/model/crop edits, card refresh, set/layout switching or review open/cancel.
+Exact valid cached outputs may display automatically. Original thumbnails/crop editing remain
+independent. Preserve cancellation, coalescing and stale/closed-dialog guards. This explicitly
+supersedes any earlier permission for automatic initial processed previews after assignment.
+
+**REQ-IMG-05** Inspect only new/changed/genuinely missing results in routine source refresh.
+Retain unchanged signatures/metadata, reuse thumbnails, coalesce shared pending requests.
+Evicted disposable pixels do not invalidate metadata; reload only needed preview bytes.
+No routine full-content hashing for unchanged thumbnails. Keep bounded caches, external-change
+monitoring and project/reference/source freshness guards; explicit source refresh may recheck.
+
+**REQ-EXP-14** Save and review open/cancel must not discard current or pending inspections or
+increment source identity solely for that lifecycle. Deliver pending same-document results
+safely while editing is locked. Reuse signature-current metadata in preparation; independently
+verify content/state before writes. Retention invalidates only affected references. Review
+still performs no inference/crop/resize/encoding. Cached display metadata never authorizes writes.

@@ -303,7 +303,7 @@ unassigned managed bytes; they are conservatively retained, not blindly deleted.
 
 `core.planning` remains pure lexical naming and now retains `set_folder` for archive placement.
 Unused type_variable definitions no longer impose naming requirements. `services.exporting`
-clones a saved document, freshly inspects sources, derives extension resolutions, hashes byte
+clones a saved document, obtains signature-current source inspection, derives extension resolutions, hashes byte
 states and prepares scope review including cross-project destination claims. GUI progress/
 review runs around background service calls. The GUI is locked during export; project switches/
 close must wait/cancel rather than abandon an operation. Accepted edits/folder drafts are saved
@@ -406,7 +406,7 @@ its result for downstream work, but queued consumers can reuse that completed sh
 This avoids per-consumer invalidation of common work without adding a scheduler/framework.
 Sessions remain bounded to one heavyweight model. No implicit downloads or substitute model.
 
-Review calls property-only `inspect_image(preview_edge=0)` for scoped assigned assets: no
+Review reuses signature-current metadata or calls property-only `inspect_image(preview_edge=0)` for relevant missing/changed assets: no
 preview crop/resize/encoding. Out-of-scope claims use stored definitions/metadata; uncertain
 suffix claims remain explicit. Existing processed destinations have identity unknown. After
 confirmation execution checks source/target state, generates once, hashes actual bytes,
@@ -540,3 +540,32 @@ orders AI before removal/crop/resize; removal restores masks to the supplied wor
 Desktop reuses scoped settings/drafts and application-owned workers; never runs inference
 on setting edits/defaults/review. No runtime torch or generic backend framework. Detailed
 identity/cache/resource/cancellation contracts: super-resolution.md.
+
+## Official Vulkan and incremental lifecycle (DEC-048–049)
+
+services.vulkan owns pinned Windows artifacts, disclosed atomic preparation and isolated
+external-process execution. services.super_resolution retains the CPU SuperResolver and
+adds a small two-backend coordinator, operation-local fallback consent and actual-backend
+cache identity; no generic plugin abstraction. Shared inference gate covers GPU subprocess
+and CPU/removal sessions. Core retains the same model/geometry/settings and knows no hardware.
+Desktop execution.py bridges worker fallback requests to cancellable GUI questions; application
+QSettings selects hardware policy. No preference/model rewrite on fallback.
+
+Preview workers separate source-only original_preview from explicit output preview_output.
+Output requests recheck completed caches when dequeued; edits only mark stale/display exact
+cache. Backend/artifact/source/recipe freshness guards reject stale or closed consumers.
+CPU/Vulkan stage caches are separate and downstream changes preserve unchanged upstream work.
+
+PreviewCache retains bounded inspection metadata separately from thumbnail PNGs and shares
+per-signature flights. MainWindow tracks pending source/signature subscribers, retaining valid
+cards/results across routine refresh. An evicted thumbnail invokes reload_thumbnail with known
+metadata, not complete reinspection. Explicit refresh may recheck; timer polling uses stat
+signatures rather than full file hashing or unchanged-card feedback rebuilds.
+
+Export has its own operation token instead of invalidating project/source generation. Pending
+same-project inspection results can arrive under the editing lock without re-enabling controls.
+Preparation reuses only current metadata and deduplicates shared sources while retaining full
+source/destination state hashing. Cancel unlocks/resumes monitoring; successful save does not
+refresh everything. Same-operation document installation after retention preserves unchanged
+source results and pending work; changed references are pruned/reinspected individually.
+Normal project switching still invalidates old workers. See vulkan.md for concrete limits.

@@ -48,3 +48,32 @@ Other dependency notices remain applicable. This list is not a claim that every 
 binary dependency has been audited for a future packaged release. Stage 8 redistribution
 verification remains outstanding. Full notices here accompany ISC wheels/source archives;
 third-party licences are preserved separately from ISC's MIT licence.
+
+## Optional official Real-ESRGAN NCNN Vulkan executable
+
+Official v0.2.0 Windows executable, revision
+`37026f49824c5cf84062e7c6a5dd71445dcf610f`:
+https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan/releases/tag/v0.2.0.
+MIT Copyright (c) 2021 Xintao Wang and Copyright (c) 2019 nihui; complete release notice:
+`third_party_licenses/Real-ESRGAN-ncnn-vulkan-MIT.txt`.
+
+Pinned upstream submodules establish NCNN revision
+`6125c9f47cd14b589de0521350668cf9d3d37e3c` (BSD-3-Clause, Tencent; full text
+`third_party_licenses/NCNN-BSD-3-Clause.txt`) and libwebp revision
+`8ea81561d2fdd382da60f57958741a7c23a18eb6` (BSD and separate patent grant;
+`third_party_licenses/libwebp-BSD.txt`, `third_party_licenses/libwebp-PATENTS.txt`).
+Sources: https://github.com/Tencent/ncnn/tree/6125c9f47cd14b589de0521350668cf9d3d37e3c
+and https://github.com/webmproject/libwebp/tree/8ea81561d2fdd382da60f57958741a7c23a18eb6.
+
+The executable-only archive lacks x4plus weights. Selected NCNN model artifacts come from
+https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0. Parameter-level comparison
+establishes the same official params_ema checkpoint described above, with FP16 rounding;
+not a claim of pixel identity or a new licence grant. Repository/model terms remain independent
+of the MIT executable and ISC. No separate checkpoint licence or training-data assurance was found.
+
+Preparation installs only the verified executable, its LICENSE and selected x4plus param/bin.
+No executable, model, demo artwork or Windows DLL is bundled in ISC distributions. Installed
+system Vulkan/VC++ OpenMP runtimes retain their own terms; ISC does not copy upstream bundled
+DLLs. Exact archive/component hashes, sizes and disclosure are in docs/vulkan.md. Pins are
+locally calculated, not publisher digests. Future frozen-package/static-dependency notice and
+runtime redistribution audits remain Stage 8 work; this is not blanket packaging clearance.

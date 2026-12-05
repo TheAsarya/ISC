@@ -132,6 +132,10 @@ class MainWindow(QMainWindow):
         self._generation = 0
         self._request_serial = 0
         self._requests = {}
+        self._inspection_paths = {}
+        self._pending_sources = {}
+        self._request_sources = {}
+        self._export_token = None
         self._jobs = {}
         self._background_jobs = {}
         self._exclusive_operation = False
@@ -376,7 +380,7 @@ class MainWindow(QMainWindow):
             ("Save As…", self.save_as, QKeySequence.StandardKey.SaveAs),
             ("Load template…", self.template_dialog, None),
             ("Add set…", self.add_set_dialog, None),
-            ("Refresh sources", self.refresh_sources, None),
+            ("Refresh sources", lambda: self.refresh_sources(force=True), None),
             ("Export selected set…", lambda: self.export_dialog(selected=True), None),
             ("Export project…", lambda: self.export_dialog(selected=False), None),
         ]
@@ -427,7 +431,8 @@ class MainWindow(QMainWindow):
         )
         for name, action in self.actions_by_name.items():
             action.setEnabled(
-                self.document is not None or name in {"New project…", "Open project…"}
+                not self._exclusive_operation
+                and (self.document is not None or name in {"New project…", "Open project…"})
             )
 
     def _changed(self):
@@ -562,17 +567,47 @@ class MainWindow(QMainWindow):
             self._message(f"Could not open project: {error}")
             return False
 
-    def set_document(self, document: ProjectDocument):
-        for task, _ in list(self._background_jobs.values()):
-            task.cancel.set()
-        self._web_requests.clear()
-        self._generation += 1
-        self._requests.clear()
-        self.inspections.clear()
-        self.cache.clear()
+    def set_document(self, document: ProjectDocument, *, preserve_sources=False):
+        preserve_sources = bool(
+            preserve_sources
+            and self.document
+            and self.document.project.project_id == document.project.project_id
+            and self.document.path.absolute() == document.path.absolute()
+        )
+        if not preserve_sources:
+            for task, _ in list(self._background_jobs.values()):
+                task.cancel.set()
+            self._web_requests.clear()
+            self._generation += 1
+            self._requests.clear()
+            self._inspection_paths.clear()
+            self._pending_sources.clear()
+            self._request_sources.clear()
+            self.inspections.clear()
+            self.cache.clear()
+            self._export_token = None
         self._folder_drafts.clear()
         self.document = document
         self.dirty = False
+        if preserve_sources:
+            current_assets = {a.id: a for a in document.project.assets}
+            for asset_id, result in list(self.inspections.items()):
+                asset = current_assets.get(asset_id)
+                try:
+                    path = (
+                        reference_path(asset.original_reference or asset.reference, document.path)
+                        if asset
+                        else None
+                    )
+                    unchanged = path is not None and (
+                        str(path.absolute()) == self._inspection_paths.get(asset_id)
+                        and source_signature(path) == result.signature
+                    )
+                except ValueError:
+                    unchanged = False
+                if not unchanged:
+                    self.inspections.pop(asset_id, None)
+                    self._inspection_paths.pop(asset_id, None)
         self.project_toggle.setChecked(False)
         self.set_toggle.setChecked(False)
         self._building = True
@@ -625,7 +660,7 @@ class MainWindow(QMainWindow):
             self.dirty = False
             self.output_root.setText(saved.project.output.root.path)
             self._update_title()
-            self.refresh_sources()
+            self._check_changed_sources()
             return True
         except Exception as error:
             self._message(f"Save failed; previous file is unchanged.\n{error}")
@@ -1543,20 +1578,27 @@ class MainWindow(QMainWindow):
             return
         self._exclusive_operation = True
         self.source_timer.stop()
-        self._generation += 1
-        self._requests.clear()
+        generation = self._generation
+        token = self._export_token = object()
         self.centralWidget().setEnabled(False)
         for action in self.actions_by_name.values():
             action.setEnabled(False)
         snapshot = ProjectDocument(deepcopy(self.document.project), self.document.path)
 
+        def live():
+            return generation == self._generation and self._export_token is token
+
         def finish():
+            if not live():
+                return
             self._exclusive_operation = False
             self.centralWidget().setEnabled(True)
             self._update_title()
             self.source_timer.start()
 
         def reviewed(review, error):
+            if not live():
+                return
             if error is not None:
                 finish()
                 self._message(str(error))
@@ -1570,11 +1612,13 @@ class MainWindow(QMainWindow):
             settings.setValue("export/collision_policy", dialog.policy.currentData())
 
             def exported(result, error):
+                if not live():
+                    return
                 finish()
                 if error is not None:
                     self._message(str(error))
                     return
-                self.set_document(result.document)
+                self.set_document(result.document, preserve_sources=True)
                 self._export_result = result
                 from isc.desktop.folders import open_existing_folder
 
@@ -1588,6 +1632,10 @@ class MainWindow(QMainWindow):
                 ExportResultsDialog(review, result, self).exec()
 
             decisions, partial = dialog.decisions(), dialog.partial.isChecked()
+            from isc.desktop.execution import ExecutionChoice
+
+            choice = ExecutionChoice(self)
+            execution = choice.options(self.dialog_directories.settings)
             self._run_service(
                 "Export reviewed outputs",
                 lambda cancel, progress: execute_export(
@@ -1596,13 +1644,22 @@ class MainWindow(QMainWindow):
                     partial=partial,
                     cancel=cancel,
                     progress=progress,
+                    execution=execution,
                 ),
                 exported,
             )
 
+        inspection_snapshot = dict(self.inspections)
         self._run_service(
             "Prepare export review",
-            lambda cancel, progress: prepare_export(snapshot, scope, cancel, progress),
+            lambda cancel, progress: prepare_export(
+                snapshot,
+                scope,
+                cancel,
+                progress,
+                inspections=inspection_snapshot,
+                preview_cache=self.cache,
+            ),
             reviewed,
         )
 
@@ -1756,7 +1813,7 @@ class MainWindow(QMainWindow):
         ):
             self._count_changed(slot.image_type_id, count - 1)
 
-    def refresh_sources(self):
+    def refresh_sources(self, *, force=False):
         if not self.document:
             return
         assigned = {
@@ -1764,36 +1821,72 @@ class MainWindow(QMainWindow):
         }
         for asset in self.document.project.assets:
             if asset.id in assigned:
-                self._request_inspection(asset)
+                self._request_inspection(asset, force=force)
         self.update_feedback()
 
-    def _request_inspection(self, asset):
-        self._request_serial += 1
-        request = self._request_serial
-        self._requests[asset.id] = request
-        self.inspections.pop(asset.id, None)
+    def _request_inspection(self, asset, *, force=False):
         try:
             path = reference_path(asset.original_reference or asset.reference, self.document.path)
+            signature = source_signature(path)
         except ValueError as error:
             self.inspections[asset.id] = Inspection("missing", message=str(error))
             self._requests.pop(asset.id, None)
             return
+        source = str(path.absolute())
+        key = (self._generation, source, signature)
+        if self._request_sources.get(asset.id) == key and asset.id in self._requests:
+            return
+        current = self.inspections.get(asset.id)
+        unchanged = (
+            current is not None
+            and current.signature == signature
+            and self._inspection_paths.get(asset.id) == source
+        )
+        if unchanged and not force:
+            needs_thumbnail = current.status == "ready" and self._thumbnail_needed(
+                asset.id, signature
+            )
+            if not needs_thumbnail:
+                return
+        if not unchanged:
+            self.inspections.pop(asset.id, None)
+        if key in self._pending_sources:
+            request, subscribers = self._pending_sources[key]
+            subscribers.add(asset.id)
+            self._requests[asset.id] = request
+            self._request_sources[asset.id] = key
+            return
+        if force:
+            self.cache.invalidate(path)
+        self._request_serial += 1
+        request = self._request_serial
+        self._requests[asset.id] = request
+        self._request_sources[asset.id] = key
+        self._pending_sources[key] = (request, {asset.id})
         task = InspectionTask(asset.id, self._generation, request, path, self.cache)
+        task.source_key = key
         task.signals.completed.connect(self._inspection_finished)
         self._jobs[self._generation, asset.id, request] = task
         self.thread_pool.start(task)
 
+    def _thumbnail_needed(self, asset_id, signature):
+        return self.cache.peek(signature) is None and any(
+            self._assignment(slot) is not None
+            and self._assignment(slot).asset_id == asset_id
+            and (card.preview.pixmap() is None or card.preview.pixmap().isNull())
+            for slot, card in self.slot_cards.items()
+        )
+
     def _check_changed_sources(self):
-        if not self.document:
+        if not self.document or self._exclusive_operation:
             return
         assigned = {
             a.asset_id for instance in self.document.project.sets for a in instance.assignments
         }
-        changed = False
+        serial = self._request_serial
         for asset in self.document.project.assets:
-            if asset.id not in assigned or asset.id in self._requests:
+            if asset.id not in assigned:
                 continue
-            inspection = self.inspections.get(asset.id)
             try:
                 path = reference_path(
                     asset.original_reference or asset.reference, self.document.path
@@ -1801,48 +1894,57 @@ class MainWindow(QMainWindow):
                 signature = source_signature(path)
             except ValueError:
                 continue
-            if inspection is None or inspection.signature != signature:
+            result = self.inspections.get(asset.id)
+            if (
+                result is None
+                or result.signature != signature
+                or self._inspection_paths.get(asset.id) != str(path.absolute())
+                or (result.status == "ready" and self._thumbnail_needed(asset.id, signature))
+            ):
                 self._request_inspection(asset)
-                changed = True
-        if changed:
+        if serial != self._request_serial:
             self.update_feedback()
 
     @Slot(str, int, int, object)
     def _inspection_finished(self, asset_id, generation, request, preview):
-        self._jobs.pop((generation, asset_id, request), None)
-        if generation != self._generation or self._requests.get(asset_id) != request:
+        task = self._jobs.pop((generation, asset_id, request), None)
+        if generation != self._generation or not self.document:
             return
-        self._requests.pop(asset_id, None)
-        if not self.document:
+        source_key = getattr(task, "source_key", self._request_sources.get(asset_id))
+        pending = self._pending_sources.get(source_key)
+        if not pending or pending[0] != request:
             return
+        self._pending_sources.pop(source_key, None)
         project = self.document.project
-        if not any(
-            a.asset_id == asset_id for instance in project.sets for a in instance.assignments
-        ):
-            return
-        asset = next((a for a in project.assets if a.id == asset_id), None)
-        if asset is None:
-            return
-        inspection = preview.inspection
-        try:
-            signature = source_signature(
-                reference_path(asset.original_reference or asset.reference, self.document.path)
-            )
-        except ValueError:
-            return
-        if inspection.signature != signature:
-            self._request_inspection(asset)
-            return
-        self.inspections[asset_id] = inspection
-        if inspection.status == "ready" and asset.known_metadata != inspection.known_metadata():
-            project.assets[project.assets.index(asset)] = replace(
-                asset, known_metadata=inspection.known_metadata()
-            )
-            self.dirty = True
-            self._update_title()
-        # A delivered preview may already be evicted from the bounded cache. Render it
-        # directly for current slots; metadata never retains full-size preview buffers.
-        self.update_feedback(delivered=(asset_id, preview))
+        assigned = {a.asset_id for instance in project.sets for a in instance.assignments}
+        for subscriber in pending[1]:
+            if self._requests.get(subscriber) != request:
+                continue
+            self._requests.pop(subscriber, None)
+            self._request_sources.pop(subscriber, None)
+            asset = next((a for a in project.assets if a.id == subscriber), None)
+            if asset is None or subscriber not in assigned:
+                continue
+            try:
+                path = reference_path(
+                    asset.original_reference or asset.reference, self.document.path
+                )
+                signature = source_signature(path)
+            except ValueError:
+                continue
+            if source_key[1] != str(path.absolute()) or preview.inspection.signature != signature:
+                self._request_inspection(asset)
+                continue
+            inspection = preview.inspection
+            self.inspections[subscriber] = inspection
+            self._inspection_paths[subscriber] = str(path.absolute())
+            if inspection.status == "ready" and asset.known_metadata != inspection.known_metadata():
+                project.assets[project.assets.index(asset)] = replace(
+                    asset, known_metadata=inspection.known_metadata()
+                )
+                self.dirty = True
+                self._update_title()
+            self.update_feedback(delivered=(subscriber, preview))
 
     def update_feedback(self, delivered=None):
         if not self.document:

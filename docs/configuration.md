@@ -534,8 +534,8 @@ saved references with assignments/metadata; inspection derives missing state on 
 There is no general orphan purge. Cross-folder Save As remains unsupported with managed
 references (including original_reference), until relocation is implemented.
 
-Export review uses current filename/folder rules, fresh decoding and full-byte states rather
-than preview caches. Recommendations (dimensions/transparency, representable constraints) are
+Export review uses current filename/folder rules, signature-current inspection metadata
+and independent full-byte states. Missing/changed inspection data is decoded as needed. Recommendations (dimensions/transparency, representable constraints) are
 warnings without override requirements. Only unavailable sources, unresolved used substitutions,
 unsafe destinations/aliases, unresolved claims and write failures block affected entries.
 Unused fields/definitions and unrelated sets do not blanket-block selected export. Choose one
@@ -693,3 +693,14 @@ AI is off, model is realesrgan-x4plus. Model selection never enables AI. Restore
 clears the same existing scope. No new representation, migration or schema-version gate.
 Save/load requires no model or inference dependencies. Geometry is 4× before manual crop;
 allow_upscale retains its separate conventional-resize meaning. See super-resolution.md.
+
+## Machine-local AI execution preference (DEC-048)
+
+Application settings may supply `[processing] upscale_backend = "auto"` (`"vulkan"`, `"cpu"`
+also valid). The GUI stores the corresponding preference in QSettings
+`processing/upscale_backend`; see examples/application.toml and vulkan.md. This is not a
+project property or new model ID. The selector applies immediately to this computer, separate
+from Cancel/OK of project-processing drafts. Auto fallback/explicit per-operation CPU consent
+never rewrites it or serialized processing. No project/template schema changes or compatibility
+machinery. Model/executable storage is application-level; preparation is explicit and disclosed.
+No persisted cache/backend annotation or hardware dependency is added to saved projects.

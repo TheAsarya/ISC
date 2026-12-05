@@ -1,6 +1,7 @@
 # Optional Real-ESRGAN preprocessing
 
-Current design: DEC-046; verification: [super-resolution record](verification/super-resolution.md).
+Current design: DEC-046, extended by DEC-048–049; [official optional Vulkan](vulkan.md) now accompanies CPU.
+CPU-specific details follow; verification: [super-resolution record](verification/super-resolution.md).
 ISC-owned code licence: [MIT](../LICENSE); [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Use and scope
@@ -30,7 +31,8 @@ A mismatching model, unavailable dependency or failed inference blocks the affec
 with a remedy; disable AI to recover. There is no conventional-resize substitute.
 
 The runtime extra contains ONNX Runtime, NumPy and Pillow. No runtime torch, torchvision,
-NCNN, Upscayl or GPU packages/providers. Windows needs a compatible Microsoft Visual C++
+NCNN bindings, Upscayl or GPU Python packages/providers. Optional Vulkan instead uses the
+separately prepared official external executable; see vulkan.md. Windows needs a compatible Microsoft Visual C++
 runtime, as ONNX Runtime does. Models live at `%LOCALAPPDATA%/ISC/models/` on Windows,
 `~/.local/share/ISC/models/` otherwise. Projects retain settings without containing models.
 
@@ -105,10 +107,10 @@ Before oriented conversion/output buffers, estimate 16× pixel growth plus conse
 headroom. Limits: 16,777,216 AI output pixels; input sides ≤4096; estimated working demand ≤70%
 of available RAM where OS reporting succeeds. Downstream crop/resize cannot evade these
 checks. Estimate is advisory preflight, not a memory guarantee; allocation/kernel failures are
-reported. Output RGB/RGBA stays in RAM; no unbounded disk intermediates. Each neural tile is
+reported. CPU output RGB/RGBA stays in RAM; Vulkan uses bounded isolated lossless disk intermediates. Each neural tile is
 bounded to at most 192×192 input. Original Pillow limits and final 64-MP canvas bounds remain.
 
-SR and removal serialize kernels/session creation through one cancellable gate (CPU only).
+SR (CPU or Vulkan) and removal serialize execution/session creation through one cancellable gate.
 SR keeps one session, four compressed completed intermediates within 32 MiB; keys contain
 RGBA content/size, verified artifact fingerprint/hash/revision and tile/context/prepad/alpha
 policy. Removal has its separate existing bounded cache keyed by supplied pixels, so originals

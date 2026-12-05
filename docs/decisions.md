@@ -467,3 +467,35 @@ Owner explicitly authorizes MIT for ISC-owned code, Copyright (c) 2026 TheAsarya
 SPDX package metadata and built distributions include LICENSE and third-party notices.
 BSD/MIT/Apache upstream/model notices remain separate; this does not relicense models,
 dependencies, input/output artwork or establish every future distribution obligation.
+
+## DEC-048 — Official optional Vulkan execution (2026-12-05)
+
+Supersedes DEC-046's CPU-only execution limitation, not its stable model, CPU provenance or
+pipeline/alpha semantics. Select independent official v0.2.0 Windows executable, not Upscayl;
+explicit x4plus weights from the separate official 20220424 model archive. Local pins and
+complete MIT/NCNN/libwebp notices recorded in vulkan.md; no binaries/weights redistributed.
+All convolution parameters compared against the original EMA source, acknowledging FP16
+rounding and different output pixels. External hidden-console subprocess initially, GPU0,
+tile64, bounded resources/temp files/diagnostics, cancellation and validated 4× PNG contract.
+
+Machine-local Auto/Vulkan/CPU leaves projects hardware independent. Auto prepared-GPU failure
+reports CPU reason nonmodally; explicit Vulkan asks for operation-local CPU retry. Cancellation
+never retries. Preparation is disclosed, verified, idempotent and atomic, never execution-time.
+Both stage cache and final preview identity reflect actual backend/build/precision/parameters.
+Real RX570 evidence and limitations are recorded separately from documentary research. No new
+model, DirectML, native binding, plugin framework or Stage 4 scope.
+
+## DEC-049 — Strict preview trigger and incremental inspection (2026-12-05)
+
+Supersedes any earlier permission to generate initial processed previews on assignment.
+Refresh output preview is the only preview-processing trigger; confirmed export remains its
+own explicit request. Cached exact output may display; original thumbnails remain automatic.
+Separate original-only work from renderer, retain safe async cancellation and stale guards.
+
+Keep stat-signature metadata and bounded disposable thumbnails separately, coalesce shared
+pending requests, reload evicted pixels without invalidating metadata. Save/review open/cancel
+retain current/pending source results; export token is distinct from source generation.
+Retention updates invalidate affected references only. Reusable inspection metadata never
+replaces independent export content/state verification. Explicit source refresh may recheck.
+No routine full-content hashing, persistence schema change or compatibility machinery.
+Focused pass pending owner inspection; fixed stage numbering/status otherwise unchanged.

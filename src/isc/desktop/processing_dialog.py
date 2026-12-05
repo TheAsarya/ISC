@@ -42,6 +42,7 @@ from isc.core.processing import (
 )
 from isc.desktop.controls import ProcessingComboBox
 from isc.desktop.crop import CropCanvas
+from isc.desktop.execution import ExecutionChoice, preference
 from isc.services.background import (
     BackgroundUnavailable,
     descriptor,
@@ -51,8 +52,9 @@ from isc.services.background import (
 )
 from isc.services.contracts import describe_validation_error
 from isc.services.imaging import source_signature
-from isc.services.processing import OUTPUT_PREVIEWS, preview_output
+from isc.services.processing import OUTPUT_PREVIEWS, original_preview, preview_output
 from isc.services.projects import project_data
+from isc.services.super_resolution import backend_key
 
 
 class PreviewSignals(QObject):
@@ -62,10 +64,13 @@ class PreviewSignals(QObject):
 
 
 class PreviewTask(QRunnable):
-    def __init__(self, serial, original, source, recipe, operation=None):
+    def __init__(
+        self, serial, original, source, recipe, operation=None, *, execution=None, inspection=None
+    ):
         super().__init__()
         self.serial, self.original, self.source, self.recipe = serial, original, source, recipe
         self.signals = PreviewSignals()
+        self.execution, self.inspection = execution, inspection
         self.operation = operation
         self.cancel = Event()
         self.finished = False
@@ -78,17 +83,40 @@ class PreviewTask(QRunnable):
                 self.signals.progress.emit(self.serial, value, message)
 
             cache_key = (
-                OUTPUT_PREVIEWS.key(self.source, self.recipe) if not self.operation else None
+                OUTPUT_PREVIEWS.key(self.source, self.recipe, self.execution)
+                if not self.operation and not self.original
+                else None
             )
-            result = (
+            cached = (
+                OUTPUT_PREVIEWS.get(self.source, self.recipe, self.execution)
+                if not self.operation and not self.original
+                else None
+            )
+            result = cached or (
                 self.operation(self.cancel, progress)
                 if self.operation
-                else preview_output(self.source, self.recipe, self.cancel, progress)
+                else original_preview(self.source, self.cancel, self.inspection)
+                if self.original
+                else preview_output(
+                    self.source, self.recipe, self.cancel, progress, execution=self.execution
+                )
             )
-            if not self.operation and cache_key != OUTPUT_PREVIEWS.key(self.source, self.recipe):
-                raise ValueError("Source or model changed during preview; refresh again")
-            if not self.operation and not self.original and not self.cancel.is_set():
-                OUTPUT_PREVIEWS.put(self.source, self.recipe, result)
+            if not self.operation:
+                current = source_signature(self.source)
+                if current != signature:
+                    raise ValueError("Source changed during preview; refresh again")
+                if not self.original:
+                    after = OUTPUT_PREVIEWS.key(self.source, self.recipe, self.execution)
+                    if cache_key and after and cache_key[:4] != after[:4]:
+                        raise ValueError("Source or background model changed during preview")
+                    actual = result.result.upscale_key
+                    if (
+                        actual
+                        and backend_key(self.recipe.upscale_model, backend=actual[0]) != actual
+                    ):
+                        raise ValueError("Upscale backend artifacts changed during preview")
+                    if not self.cancel.is_set():
+                        OUTPUT_PREVIEWS.put(self.source, self.recipe, result, self.execution)
             self.signals.completed.emit(self.serial, self.original, result, None, signature)
         except Exception as error:
             self.signals.completed.emit(self.serial, self.original, None, error, signature)
@@ -178,11 +206,20 @@ class ProcessingDialog(QDialog):
         scope=None,
         set_id=None,
         image_type_id=None,
+        settings=None,
     ):
         super().__init__(parent)
         self.setWindowTitle("Output processing — original retained according to project policy")
         self.resize(1280, 900)
         self.resize(self.size().boundedTo(self.screen().availableGeometry().size() * 0.94))
+        self.execution_settings = (
+            settings
+            if settings is not None
+            else parent.dialog_directories.settings
+            if parent is not None and hasattr(parent, "dialog_directories")
+            else None
+        )
+        self.execution_choice = ExecutionChoice(self)
         self.project = deepcopy(document.project)
         self.slot, self.source = slot, source
         self.defaults_scope = scope
@@ -384,7 +421,7 @@ class ProcessingDialog(QDialog):
         self.slot_upscale.currentIndexChanged.connect(self._slot_changed)
         self.slot_upscale_model.currentIndexChanged.connect(self._slot_changed)
         if source is not None:
-            cached = OUTPUT_PREVIEWS.get(source, self.recipe())
+            cached = OUTPUT_PREVIEWS.get(source, self.recipe(), self._execution())
             if cached:
                 self._finished(self.serial, False, cached, None, source_signature(source))
             else:
@@ -563,10 +600,117 @@ class ProcessingDialog(QDialog):
         prepare.setAccessibleName("Prepare AI upscale model")
         prepare.setToolTip("Verify an installed model or explicitly install a local verified ONNX")
         prepare.clicked.connect(self._prepare_upscale_model)
+        prepare.setText("Prepare CPU model…")
+        prepare.setToolTip("Explicit verified local ONNX CPU model installation")
         form.addRow("AI model installation", prepare)
+        self._combo(
+            form,
+            "backend",
+            "Execution (this computer)",
+            ["Auto", "Vulkan", "CPU"],
+            "Application preference, saved immediately; never stored in projects. Auto tries "
+            "prepared usable Vulkan, otherwise ONNX CPU. Vulkan asks before CPU fallback. "
+            "CPU uses ONNX. Nothing is downloaded or processed by selecting this control.",
+        )
+        self.backend.setCurrentText(
+            preference(self.execution_settings).capitalize()
+            if preference(self.execution_settings) != "cpu"
+            else "CPU"
+        )
+        self.backend.currentIndexChanged.connect(self._execution_changed)
+        vulkan_prepare = QPushButton("Prepare Vulkan…")
+        vulkan_prepare.setAccessibleName("Prepare official Vulkan components")
+        vulkan_prepare.clicked.connect(self._prepare_vulkan)
+        form.addRow("Vulkan installation", vulkan_prepare)
         if defaults:
             self.ai_upscale.currentIndexChanged.connect(self._settings_changed)
             self.upscale_model.currentIndexChanged.connect(self._settings_changed)
+
+    def _execution(self):
+        return self.execution_choice.options(mode=self.backend.currentText().lower())
+
+    def _execution_changed(self):
+        if self.building:
+            return
+        if self.execution_settings is not None:
+            self.execution_settings.setValue(
+                "processing/upscale_backend", self.backend.currentText().lower()
+            )
+            self.execution_settings.sync()
+        if not self.defaults_scope:
+            self._cancel()
+        self._update_summary()
+        self._show_cached_output()
+
+    def _show_cached_output(self):
+        if self.defaults_scope or self.source is None or self.closed:
+            return
+        cached = OUTPUT_PREVIEWS.get(self.source, self.recipe(), self._execution())
+        if cached is not None:
+            self._finished(self.serial, False, cached, None, source_signature(self.source))
+
+    def _prepare_vulkan(self):
+        from isc.services import vulkan
+
+        def check(cancel, progress):
+            try:
+                vulkan.identity(verify=True, cancel=cancel)
+                return True
+            except vulkan.VulkanUnavailable:
+                return False
+
+        self.jobs = self.jobs or processing_jobs()
+        task = PreviewTask(self.serial, False, None, None, operation=check)
+        self.tasks.append(task)
+        self.jobs.start(task, self._vulkan_checked, self._upscale_progress)
+
+    @Slot(int, bool, object, object, object)
+    def _vulkan_checked(self, serial, original, ready, error, signature):
+        from isc.services import vulkan
+
+        if self.closed or serial != self.serial:
+            return
+        if error:
+            self.status.setText(str(error))
+            return
+        if ready:
+            self.status.setText("Official Vulkan components already installed and verified")
+            return
+        if __import__("os").name != "nt":
+            self.status.setText(
+                "The pinned Vulkan executable is Windows x64 only; CPU remains available"
+            )
+            return
+        text = (
+            "Official Real-ESRGAN-ncnn-vulkan v0.2.0 (MIT) and x4plus NCNN weights.\n"
+            f"Download {sum(a.size for a in vulkan.ARCHIVES) / 1_000_000:.2f} MB from:\n"
+            + "\n".join(a.url for a in vulkan.ARCHIVES)
+            + f"\nVerify locally pinned SHA-256; store outside projects: {vulkan.installation()}\n"
+            "Only the executable, licence and x4plus parameters/weights are installed. "
+            "Requires installed Vulkan driver and Microsoft Visual C++ OpenMP runtime. "
+            "No DLLs, demo artwork or additional models are installed. "
+            "See docs/vulkan.md for terms and hashes. Download now?"
+        )
+        if (
+            QMessageBox.question(
+                self,
+                "Prepare official Vulkan components",
+                text,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        task = PreviewTask(
+            self.serial,
+            False,
+            None,
+            None,
+            operation=lambda cancel, progress: vulkan.prepare(cancel, progress),
+        )
+        self.tasks.append(task)
+        self.jobs.start(task, self._upscale_prepared, self._upscale_progress)
 
     def recipe(self):
         return effective_recipe(
@@ -592,7 +736,8 @@ class ProcessingDialog(QDialog):
             f"target {recipe.width or 'inherit/template'} × {recipe.height or 'inherit/template'}; "
             f"removal {'on' if recipe.remove_background else 'off'}; "
             f"model {recipe.background_model}; AI 4× {'on' if recipe.ai_upscale else 'off'} "
-            f"({recipe.upscale_model}; before crop/output resize)"
+            f"({recipe.upscale_model}; before crop/output resize); "
+            f"execution {self.backend.currentText()} (this computer)"
         )
         if self.defaults_scope:
             self.effective.setText(
@@ -782,7 +927,8 @@ class ProcessingDialog(QDialog):
             f"removal: {self.recipe().remove_background}; model: {self.recipe().background_model}"
         )
         self._update_summary()
-        # Explicit refresh only: edits invalidate output without scheduling pixel work.
+        self._show_cached_output()
+        # Explicit refresh only: edits never schedule pixel work.
 
     def _cancel(self, cancel_original=False):
         self.serial += 1
@@ -826,11 +972,18 @@ class ProcessingDialog(QDialog):
                 webp_lossless=False,
             )
         if not original:
-            cached = OUTPUT_PREVIEWS.get(self.source, recipe)
+            cached = OUTPUT_PREVIEWS.get(self.source, recipe, self._execution())
             if cached:
                 self._finished(serial, False, cached, None, source_signature(self.source))
                 return
-        task = PreviewTask(serial, original, self.source, recipe)
+        known = None
+        parent = self.parent()
+        if original and parent is not None and hasattr(parent, "inspections"):
+            assignment = parent._assignment(self.slot)
+            known = parent.inspections.get(assignment.asset_id) if assignment else None
+        task = PreviewTask(
+            serial, original, self.source, recipe, execution=self._execution(), inspection=known
+        )
         self.tasks[:] = [old for old in self.tasks if not old.finished]
         self.tasks.append(task)
         self.output_state = "Original" if original else "Processing"
@@ -848,7 +1001,13 @@ class ProcessingDialog(QDialog):
 
     @Slot(int, bool, object, object, object)
     def _finished(self, serial, original, result, error, signature):
-        if self.closed or (not original and serial != self.serial):
+        if self.closed:
+            return
+        if serial != self.serial and (
+            not original
+            or self.canvas.image is not None
+            or source_signature(self.source) != signature
+        ):
             return
         if source_signature(self.source) != signature:
             self.output_state = "Stale output"
@@ -887,7 +1046,8 @@ class ProcessingDialog(QDialog):
         self.output_info.setText(
             f"Current output: {result.result.format} · "
             f"{result.result.width}×{result.result.height}\n"
-            f"{result.result.representative}\nDestination: {destination or 'Naming unresolved'}\n"
+            f"{result.result.representative}\n{result.result.upscale_notice}\n"
+            f"Destination: {destination or 'Naming unresolved'}\n"
             "Preview uses the inspected representative. Original is available on the left."
             + ("\n" + "\n".join(result.result.warnings) if result.result.warnings else "")
         )
@@ -1096,7 +1256,14 @@ class ProcessingDialog(QDialog):
 class ProcessingDefaultsDialog(ProcessingDialog):
     """Fixed-scope settings draft with no source, slot, preview or worker dependency."""
 
-    def __init__(self, document, scope, parent=None, *, set_id=None, image_type_id=None):
+    def __init__(
+        self, document, scope, parent=None, *, set_id=None, image_type_id=None, settings=None
+    ):
         super().__init__(
-            document, parent=parent, scope=scope, set_id=set_id, image_type_id=image_type_id
+            document,
+            parent=parent,
+            scope=scope,
+            set_id=set_id,
+            image_type_id=image_type_id,
+            settings=settings,
         )

@@ -116,7 +116,7 @@ other frames/pages/resolutions are not exported by pixel processing. No animatio
 
 ## Review, publication and originals
 
-Core owns recipe resolution and slot-specific naming. Services freshly inspect originals
+Core owns recipe resolution and slot-specific naming. Services obtain signature-current original inspection metadata
 and resolve recipes/final suffixes without generating pixels during review.
 Review includes format origin, requested recipe, source properties, absolute destinations and keep/
 archive/discard actions. Archive/discard refers to the untouched managed original, not
@@ -289,3 +289,22 @@ false to disable. Sequence: oriented original → AI 4× → removal → manual 
 edits reuse independent upstream caches. Native 4× working dimensions persist unless later
 explicit operations change them. Model/resource errors cannot silently export raw substitutes.
 See super-resolution.md for setup/provenance, fixed limits, alpha policy and verification.
+
+## Official Vulkan and strictly explicit output (DEC-048–049)
+
+See [Vulkan setup and precise contracts](vulkan.md). Same x4plus model, optional official
+Windows executable alongside existing ONNX CPU; machine preference Auto/Vulkan/CPU.
+Effective backend and fallback reason appear in progress/copyable output/export diagnostics.
+Auto uses available CPU nonmodally; explicit Vulkan requires CPU consent. Cancellation never
+retries CPU; no silent raw-image or conventional-resize substitute. ISC handles alpha/encoding.
+
+Only Refresh output preview schedules processed previews. Assignment, original loading,
+settings/model/crop edits, card refresh, navigation/layout and review open/cancel do not.
+Exact valid cached results may display. Original thumbnails use a separate source-only cache
+and workers, not the output renderer. This supersedes any automatic initial-preview permission.
+
+Save/review retain current inspections and pending deliveries; metadata is signature-checked
+and independent of disposable pixels. Export independently hashes/verifies states and only
+confirmed execution renders. Backend/build/precision/parameters separate CPU/GPU caches;
+unchanged upstream inputs survive crop/final-size/encoding edits. Cancellation/stale result,
+original preservation, retention and publication safeguards remain in force.

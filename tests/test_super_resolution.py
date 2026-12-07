@@ -151,6 +151,7 @@ def test_verified_atomic_local_install_idempotence_and_failure(model_file, tmp_p
     assert model_file.read_bytes() == payload
     assert list(model_file.parent.iterdir()) == [model_file]
     model_file.unlink()
+    monkeypatch.setitem(sr.MODELS, sr.descriptor().id, replace(sr.descriptor(), url=None))
     with pytest.raises(sr.UpscaleUnavailable, match="Hosted ONNX"):
         sr.prepare_model()
 
@@ -158,13 +159,43 @@ def test_verified_atomic_local_install_idempotence_and_failure(model_file, tmp_p
 def test_streamed_download_integrity_preserves_installed_file(model_file, monkeypatch):
     payload = model_file.read_bytes()
     model = sr.descriptor()
-    monkeypatch.setitem(sr.MODELS, model.id, replace(model, url="https://test.invalid/pinned.onnx"))
-    monkeypatch.setattr(sr, "urlopen", lambda *a, **k: io.BytesIO(payload))
+    requested = []
+
+    def download(url, timeout):
+        requested.append(url)
+        assert url == model.url and timeout == 10
+        return io.BytesIO(payload)
+
+    monkeypatch.setattr(sr, "urlopen", download)
     assert sr.prepare_model(force=True) == str(model_file)
+    assert requested == [model.url]
+    assert sr.prepare_model() == str(model_file) and requested == [model.url]
     monkeypatch.setattr(sr, "urlopen", lambda *a, **k: io.BytesIO(b"x" * (len(payload) + 1)))
     with pytest.raises(sr.UpscaleUnavailable, match="size"):
         sr.prepare_model(force=True)
     assert model_file.read_bytes() == payload and len(list(model_file.parent.iterdir())) == 1
+
+
+@pytest.mark.parametrize("batch", [1, "batch", 2])
+def test_cpu_graph_contract_supports_dynamic_batch_one_execution(monkeypatch, batch):
+    from types import SimpleNamespace
+
+    def tensor(name):
+        return SimpleNamespace(name=name, type="tensor(float)", shape=[batch, 3, "height", "width"])
+
+    session = SimpleNamespace(
+        get_inputs=lambda: [tensor("input")], get_outputs=lambda: [tensor("output")]
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "onnxruntime",
+        SimpleNamespace(SessionOptions=SimpleNamespace, InferenceSession=lambda *a, **k: session),
+    )
+    if batch == 2:
+        with pytest.raises(sr.UpscaleUnavailable, match="tensor contract"):
+            sr.create_session(sr.descriptor(), "pinned.onnx")
+    else:
+        assert sr.create_session(sr.descriptor(), "pinned.onnx") is session
 
 
 def test_cache_sessions_artifact_and_input_changes(model_file, monkeypatch):
@@ -318,6 +349,9 @@ def test_upstream_reuse_across_final_edits_and_preview_keys(model_file, tmp_path
     cache = OutputPreviewCache()
     cpu = sr.ExecutionOptions("cpu")
     first = cache.key(source, recipe, cpu)
+    model = sr.descriptor()
+    monkeypatch.setitem(sr.MODELS, model.id, replace(model, revision="replacement-artifact"))
+    assert first != cache.key(source, recipe, cpu)  # Previous processed previews cannot match.
     model_file.unlink()
     assert cache.key(source, recipe, cpu) is None and first is not None
 

@@ -294,8 +294,9 @@ Install runtime support with `uv sync --extra desktop --extra imaging --extra su
 (add `--extra background-removal` for removal). No normal-runtime torch is installed.
 Project/set/type defaults and individual-image settings expose inherited/enabled/disabled
 controls. Edits do not run inference: use Refresh output preview explicitly.
-**Prepare AI model…** verifies an existing artifact or installs the pinned local ONNX after
-disclosure. Hosted ONNX distribution is unresolved; there is no automatic model download.
+**Prepare CPU model…** verifies an existing artifact or, after disclosure and confirmation, downloads the pinned
+public FP32 ONNX artifact. No local conversion or implicit execution-time download is needed;
+the prior local artifact remains a documented backup (DEC-052).
 See [model setup, provenance and limits](docs/super-resolution.md) and
 [actual verification](docs/verification/super-resolution.md). Extension pending owner inspection.
 

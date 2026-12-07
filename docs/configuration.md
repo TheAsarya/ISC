@@ -726,3 +726,12 @@ reserving its former path. Existing exact derivative/original references supply 
 replacement context, never a new persisted permission. Source observations, predicted output
 advisories and verified output findings are transient. Actual encoded dimensions/format/alpha
 replace predictions; unrelated warnings remain. See export.md and verification/export-reliability.md.
+
+## CPU artifact identity (DEC-052)
+
+No project/template/application setting shape changes. realesrgan-x4plus remains the model ID;
+CPU uses the pinned public FP32 descriptor and new application-level filename in super-resolution.md.
+No alternate model selector or accepted backup hash is added. Existing checksum/revision keys
+invalidate previous CPU processed results; Vulkan identity and machine preference are unchanged.
+Prepare CPU model explicitly requests download consent; otherwise valid installed bytes are
+reused. The historical local ONNX stays available for documented manual restoration only.

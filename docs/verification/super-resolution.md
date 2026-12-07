@@ -1,5 +1,9 @@
 # Real-ESRGAN / licensing extension — 2026-12-05
 
+Default CPU artifact/hosting statements below are historical: DEC-052 selects the public
+FP32 ONNX. Current pins, backup and comparison: [public ONNX verification](public-onnx.md).
+
+
 Historical CPU-only checkpoint: optional Vulkan and current lifecycle policy are now covered
 in [the subsequent verification record](vulkan-inspection.md). Earlier “no GPU” limits below
 describe this checkpoint, superseded by DEC-048–049.

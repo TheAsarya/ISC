@@ -611,3 +611,18 @@ changed/already/excluded accurately and preserves row/scroll position. Individua
 select their action cell rather than column zero. No new persisted model, schema, asset subsystem,
 processing semantics or inference permission. Detailed current spec: export.md; evidence:
 verification/export-reliability.md. Refinement pending owner review; stage register unchanged.
+
+## Public ONNX substitution (DEC-052)
+
+The existing single Model descriptor now pins othytenk's FP32 ONNX, immutable revision/size/hash
+in super-resolution.md. A distinct filename preserves existing local backup bytes. Existing
+prepare_model streams/verifies/publishes after the desktop's explicit download consent; the
+CPU session check accepts a symbolic batch axis while continuing batch-one execution. No new
+model-management or cache infrastructure: existing hash/revision/fingerprint keys separate the
+artifact in stage and final-preview caches. Vulkan descriptors/routing remain unchanged; both
+ONNX graphs' parameters and operations match. Evidence: verification/public-onnx.md.
+
+Deferred: the previously agreed refactor for reuse across workflows, retaining pure core and
+service I/O boundaries. This substitution does not perform it. ICC normalization is also only
+a possible investigation if colour-related inference problems arise: RGB/RGBA conversion alone
+does not necessarily colour-manage to sRGB. No colour feature or dependency added.

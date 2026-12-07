@@ -12,7 +12,7 @@ if os.environ.get("ISC_REQUIRE_RUNTIME_TESTS") != "1":
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QApplication, QComboBox
+from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog
 
 from isc.core.models import CropRect, PathReference, SlotId, SlotProcessing
 from isc.core.operations import add_set, create_project, register_template
@@ -426,16 +426,43 @@ def test_ai_prepare_disclosure_decline_ready_and_late_results(application, docum
         lambda parent, title, text, *a: shown.append(text) or desktop.QMessageBox.No,
     )
     monkeypatch.setattr(
-        desktop.QFileDialog, "getOpenFileName", lambda *a: pytest.fail("declined file selection")
+        QFileDialog, "getOpenFileName", lambda *a: pytest.fail("declined file selection")
     )
     dialog._upscale_model_checked(-1, False, (model.id, False), None, None)
     dialog._upscale_prepared(-1, False, None, ValueError("stale install"), None)
     assert not shown and "stale install" not in dialog.status.text()
     dialog._upscale_model_checked(0, False, (model.id, False), None, None)
     assert model.checksum in shown[0] and model.checkpoint_url in shown[0]
+    assert model.url in shown[0] and "Download and verify now?" in shown[0]
     assert str(sr.model_path()) in shown[0] and "67.05 MB" in shown[0]
     dialog._upscale_model_checked(0, False, (model.id, True), None, None)
     assert "Already installed" in dialog.status.text() and len(shown) == 1
     dialog.reject()
     dialog._upscale_prepared(0, False, None, ValueError("late error"), None)
     assert "late error" not in dialog.status.text()
+
+
+def test_cpu_preparation_requires_consent_and_queues_download_only(
+    application, document, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from isc.desktop import processing_dialog as desktop
+    from isc.services import super_resolution as sr
+
+    dialog = ProcessingDefaultsDialog(document, "project")
+    queued, preparations = [], []
+    dialog.jobs = SimpleNamespace(start=lambda task, *callbacks: queued.append(task))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: pytest.fail("local picker"))
+    monkeypatch.setattr(sr, "prepare_model", lambda **kw: preparations.append(kw))
+    monkeypatch.setattr(desktop.QMessageBox, "question", lambda *a: desktop.QMessageBox.No)
+    dialog._upscale_model_checked(0, False, (sr.descriptor().id, False), None, None)
+    assert not queued and not preparations
+    monkeypatch.setattr(desktop.QMessageBox, "question", lambda *a: desktop.QMessageBox.Yes)
+    dialog._upscale_model_checked(0, False, (sr.descriptor().id, False), None, None)
+    assert len(queued) == 1 and not preparations  # GUI queues I/O, never performs it inline.
+    task = queued[0]
+    task.operation(task.cancel, lambda *a: None)
+    assert preparations[0]["model_id"] == sr.descriptor().id
+    assert preparations[0]["cancel"] is task.cancel
+    dialog.reject()

@@ -1,5 +1,9 @@
 # Vulkan, incremental inspection and explicit previews — 2026-12-05
 
+Default CPU artifact/hosting statements below are historical: DEC-052 selects the public
+FP32 ONNX. Current pins, backup and comparison: [public ONNX verification](public-onnx.md).
+
+
 Historical checkpoint: its intermediate limits and fixed crop-after-only behavior are
 superseded by DEC-050; see [current crop-order verification](crop-order.md). Hardware
 measurements below remain the evidence from this checkpoint.

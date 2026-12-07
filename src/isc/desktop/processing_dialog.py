@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -627,7 +626,9 @@ class ProcessingDialog(QDialog):
         prepare.setToolTip("Verify an installed model or explicitly install a local verified ONNX")
         prepare.clicked.connect(self._prepare_upscale_model)
         prepare.setText("Prepare CPU model…")
-        prepare.setToolTip("Explicit verified local ONNX CPU model installation")
+        prepare.setToolTip(
+            "Check the pinned CPU model or explicitly download it after confirmation"
+        )
         form.addRow("AI model installation", prepare)
         self._combo(
             form,
@@ -1223,11 +1224,10 @@ class ProcessingDialog(QDialog):
         text = (
             f"{model.label}; native 4×; {model.terms}\n"
             f"Official checkpoint: {model.checkpoint_url}\n"
-            "Hosted ONNX distribution is not configured. Select the verified local ONNX "
-            "export described in docs/super-resolution.md (no runtime conversion).\n"
-            f"Size: {model.size / 1_000_000:.2f} MB; locally calculated SHA-256:\n"
+            f"Pinned FP32 ONNX: {model.url}\n"
+            f"Size: {model.size / 1_000_000:.2f} MB; pinned SHA-256:\n"
             f"{model.checksum}\nInstall outside projects: {sr.model_path(selected)}\n"
-            "Continue to select the local file? No download will occur."
+            "Download and verify now? No local conversion is required."
         )
         if (
             QMessageBox.question(
@@ -1240,10 +1240,7 @@ class ProcessingDialog(QDialog):
             != QMessageBox.StandardButton.Yes
         ):
             return
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Verified Real-ESRGAN x4plus ONNX", "", "ONNX model (*.onnx)"
-        )
-        if not path or self.closed:
+        if self.closed:
             return
         task = PreviewTask(
             self.serial,
@@ -1251,7 +1248,7 @@ class ProcessingDialog(QDialog):
             None,
             None,
             operation=lambda cancel, progress: sr.prepare_model(
-                path, cancel=cancel, progress=progress, model_id=selected
+                cancel=cancel, progress=progress, model_id=selected
             ),
         )
         self.tasks.append(task)

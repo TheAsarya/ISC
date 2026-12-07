@@ -24,9 +24,19 @@ registration stubs and selects definitions to exclude unrelated training imports
 The official `v0.1.0/RealESRGAN_x4plus.pth` release checkpoint supplies `params_ema`.
 The repository declares BSD-3-Clause; no separate checkpoint licence statement or publisher
 checksum was found in the release metadata reviewed on 2026-12-05. ISC records this evidence,
-not a blanket guarantee about training-data rights. Both recorded checkpoint and ONNX hashes
+not a blanket guarantee about training-data rights. The checkpoint and backup ONNX hashes
 were calculated locally. See `docs/super-resolution.md` for exact provenance and limitations.
-Model redistribution/hosting requires a separate owner decision; nothing was uploaded.
+
+Default ONNX artifact (DEC-052): othytenk's FP32 export at immutable Hugging Face revision
+`b20f3321199c8f4fd0a681642adcd3af86609c05`:
+https://huggingface.co/othytenk/realesrgan-x4plus/tree/b20f3321199c8f4fd0a681642adcd3af86609c05.
+The publisher declares BSD-3-Clause and credits Wang, Xie, Dong & Shan, Real-ESRGAN,
+ICCV Workshops 2021. Its full LICENSE matches the retained Real-ESRGAN notice above.
+The publisher's README/LFS SHA-256 and size were independently verified on download;
+its 702 named parameter arrays and graph operations match ISC's local backup exactly.
+No additional rights concerning training data are inferred. Explicit preparation downloads
+from that public source; ISC uploaded and bundles neither ONNX artifact. The locally
+converted file remains an ignored backup, without requiring PyTorch for runtime use.
 
 ## Background removal
 

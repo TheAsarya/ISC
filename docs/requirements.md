@@ -669,3 +669,14 @@ encoded dimensions/format/alpha. Replace predictions with actual findings, remov
 source mismatches, retain genuine residual/unknown conformance and effective-resolution concerns.
 Recommendations stay advisory. Actual outstanding findings determine warning totals/colours;
 retain all outcome distinctions and separate retention diagnostics. See export.md.
+
+## Public CPU artifact substitution (DEC-052)
+
+**REQ-PROC-17** Use the pinned, interface-verified public FP32 x4plus ONNX artifact specified
+in super-resolution.md. Existing explicit preparation must disclose immutable URL, size,
+checksum, terms and storage before download; reuse valid installation and preserve files on
+failure/cancellation. No execution-time acquisition/conversion or new dependency/selector.
+Keep stable model identity, Vulkan and all existing pixel/order/resource/safety semantics.
+Artifact-specific existing cache keys distinguish replacement results. Retain the verified
+local ONNX backup independently of its development conversion environment. Comparative evidence
+must distinguish publisher claims, actual inference/visual checks and mocked regressions.

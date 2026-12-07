@@ -48,11 +48,13 @@ MODELS = {
     DEFAULT_UPSCALE_MODEL: Model(
         DEFAULT_UPSCALE_MODEL,
         "Real-ESRGAN x4plus (ONNX CPU)",
-        "realesrgan-x4plus.onnx",
-        None,
-        "43c406760a1e6ddb5521a99b2eee6b069a502b9543a2a859857a6ff4ffa76481",
-        67051641,
-        "rrdb23-ema-op17-rgb-reflect10-tile128-context32-alpha-lanczos-v1",
+        "realesrgan-x4plus-othytenk-fp32.onnx",
+        "https://huggingface.co/othytenk/realesrgan-x4plus/resolve/"
+        "b20f3321199c8f4fd0a681642adcd3af86609c05/realesrgan_x4plus.onnx",
+        "ec90f9f71386729be0d7ffb324ac4c61a55f3539c8e7ff42ab57984952005ce9",
+        67051650,
+        "othytenk-b20f332-fp32-op17-rgb-reflect10-tile128-context32-alpha-lanczos-v1",
+        terms="othytenk FP32 export / Real-ESRGAN BSD-3-Clause; see third-party notices",
     )
 }
 TILE = 128
@@ -119,7 +121,7 @@ def prepare_model(
     model_id=DEFAULT_UPSCALE_MODEL,
     force=False,
 ):
-    """Explicit preparation only. A local pinned ONNX is required while hosting is unresolved."""
+    """Explicit pinned download/local installation only; reuse a valid installed artifact."""
     model, target = descriptor(model_id), model_path(model_id)
     check_cancel(cancel)
     if not force:
@@ -235,10 +237,14 @@ def create_session(model, path):
         or outputs[0].name != model.output_name
         or inputs[0].type != "tensor(float)"
         or outputs[0].type != "tensor(float)"
-        or inputs[0].shape[:2] != [1, 3]
-        or outputs[0].shape[:2] != [1, 3]
         or len(inputs[0].shape) != 4
         or len(outputs[0].shape) != 4
+        or inputs[0].shape[1] != 3
+        or outputs[0].shape[1] != 3
+        or any(
+            value != 1 and not isinstance(value, str)
+            for value in (inputs[0].shape[0], outputs[0].shape[0])
+        )
     ):
         raise UpscaleUnavailable("Unexpected pinned x4plus graph tensor contract")
     return session

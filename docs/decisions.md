@@ -538,3 +538,21 @@ unrelated/remaining/unknown/effective-resolution concerns and advisory conforman
 encoded alpha using the existing output decode, without changing pipeline ordering or pixels.
 Current spec export.md, actual evidence verification/export-reliability.md. No schema/compatibility
 machinery, new stage or broader feature acceptance. Implemented / pending owner review after checks.
+
+## DEC-052 — Default public FP32 ONNX, retained local backup (2026-12-07)
+
+Supersede DEC-046's unresolved-hosting/local-only default with othytenk FP32 artifact at
+immutable b20f3321199c8f4fd0a681642adcd3af86609c05, SHA-256
+ ec90f9f71386729be0d7ffb324ac4c61a55f3539c8e7ff42ab57984952005ce9 (publisher/LFS,
+independently verified). Existing descriptor/preparation/CPU tiling, small symbolic-batch check
+and explicit download prompt suffice. New filename preserves old installed/local backup;
+existing revision/hash identities prevent reuse mislabeled as new CPU results. No extra model
+option, dependency, compatibility reader or conversion step. Vulkan artifacts/routing unchanged.
+
+Both ONNX graphs' named weights/operations match; real small-image RGB/alpha/tile/removal
+comparisons and visual checks support adoption with comparable measured timings, not a universal
+quality/performance guarantee. BSD-3-Clause publisher/upstream attribution, exact pins, backup
+location/restoration and limits are in super-resolution.md and verification/public-onnx.md.
+Original conversion scripts remain, but the ONNX backup does not require that environment.
+ICC-to-sRGB handling and the previously agreed cross-workflow reuse refactor remain deferred;
+neither is performed. Fixed stage statuses unchanged; focused substitution pending owner review.

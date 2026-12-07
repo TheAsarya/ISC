@@ -1,7 +1,8 @@
 # Optional Real-ESRGAN preprocessing
 
-Current design: DEC-046, extended by DEC-048–049; [official optional Vulkan](vulkan.md) now accompanies CPU.
-CPU-specific details follow; verification: [super-resolution record](verification/super-resolution.md).
+Current design: DEC-046, extended by DEC-048–050 and DEC-052; [official optional Vulkan](vulkan.md) now accompanies CPU.
+CPU-specific details follow; current artifact evidence: [public ONNX comparison](verification/public-onnx.md).
+The [original conversion record](verification/super-resolution.md) is historical backup evidence.
 ISC-owned code licence: [MIT](../LICENSE); [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Use and scope
@@ -19,14 +20,14 @@ bounded dropdown widths and closed-wheel protection. Enabled/disabled override; 
 restores parent values. The effective summary identifies the model and state. Selecting
 a model does not enable AI or acquire weights. Defaults remain off (`ai_upscale` omitted).
 
-**Prepare AI model…** checks an installed file asynchronously. Verified files report Already
-installed and ready. Otherwise it discloses identity, official checkpoint source, ~67.05 MB,
-local checksum and application destination, then offers a local ONNX picker. No hosted ONNX
-URL has been selected: local verified installation is the current delivery mechanism.
-The locally exported development artifact is `.tools/realesrgan-export/realesrgan-x4plus.onnx`
-in this checkout; that ignored file is not part of Git or the installed package.
-Other users need the exact verified artifact or the development-only reproduction below.
-There is no implicit download on open, setting edits or preview. Nothing was published.
+**Prepare CPU model…** (the AI model preparation action) checks asynchronously. An exact
+verified installation reports Already installed and ready without network I/O. Otherwise it
+shows the immutable public URL, size (~67.05 MB), SHA-256, terms and application destination,
+then asks before downloading. Preparation streams into a sibling temporary file, verifies
+size/hash and publishes atomically; cancellation/failure preserves existing files. No local
+conversion or conversion environment is required. Preview, export, opening and setting edits
+never acquire models. A separate public-artifact filename preserves the prior installed local
+artifact; there is no second-model selector. Restart ISC after updating code to use the new pin.
 A mismatching model, unavailable dependency or failed inference blocks the affected output
 with a remedy; disable AI to recover. There is no conventional-resize substitute.
 
@@ -52,25 +53,72 @@ active processing preferences at project/set/type scope and in slot_processing f
 overrides. Omitted values inherit; built-in state is off, built-in model is this stable ID.
 Availability is irrelevant to load/save. No new mode, migration, alias or version gate.
 
-## Artifact provenance (accessed 2026-12-05)
+## Default public FP32 artifact (accessed 2026-12-07)
 
 | Item | Recorded evidence |
 | --- | --- |
-| Official source | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN/tree/a4abfb2979a7bbff3f69f58f58ae324608821e27), revision `a4abfb2979a7bbff3f69f58f58ae324608821e27` |
-| Export reference | [upstream exporter](https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/scripts/pytorch2onnx.py): RRDBNet 3→3 channels, 64 features, 23 blocks, growth 32, scale 4; prefer EMA |
-| Runtime reference | [upstream utilities](https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/realesrgan/utils.py): RGB conversion, [0,1] normalization, right/bottom reflect prepad, tile context/trim, clipping/rounding |
-| Architecture | [BasicSR](https://github.com/XPixelGroup/BasicSR/tree/8d56e3a045f9fb3e1d8872f92ee4a4f07f886b0a), revision `8d56e3a045f9fb3e1d8872f92ee4a4f07f886b0a` |
-| Checkpoint | [official v0.1.0 release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0), `RealESRGAN_x4plus.pth`, 67,040,989 bytes, `params_ema` |
-| Checkpoint SHA-256 | `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1` (locally calculated; release API digest absent) |
-| ONNX | `realesrgan-x4plus.onnx`, 67,051,641 bytes, SHA-256 `43c406760a1e6ddb5521a99b2eee6b069a502b9543a2a859857a6ff4ffa76481` (locally calculated) |
-| Actual graph | Opset 17; float32 input `input` `[1,3,height,width]`; output `output` `[1,3,out_height,out_width]`, observed 4× spatial scale; batch fixed one |
-| Export environment | Windows x64, CPython 3.13.18, torch 2.9.1+cpu, onnx 1.20.0; constant folding, legacy exporter (`dynamo=False`), dynamic spatial axes, no external tensor data |
+| Publisher | [othytenk/realesrgan-x4plus](https://huggingface.co/othytenk/realesrgan-x4plus/tree/b20f3321199c8f4fd0a681642adcd3af86609c05) |
+| Immutable revision | `b20f3321199c8f4fd0a681642adcd3af86609c05` |
+| Download | https://huggingface.co/othytenk/realesrgan-x4plus/resolve/b20f3321199c8f4fd0a681642adcd3af86609c05/realesrgan_x4plus.onnx |
+| Size / SHA-256 | **67,051,650 bytes** / `ec90f9f71386729be0d7ffb324ac4c61a55f3539c8e7ff42ab57984952005ce9` |
+| Integrity evidence | Publisher README and Hugging Face LFS SHA-256/size, independently verified against downloaded bytes; not an invented/local-only publisher digest |
+| Installed filename | `%LOCALAPPDATA%/ISC/models/realesrgan-x4plus-othytenk-fp32.onnx` |
+| Actual checked graph | FP32, ONNX opset 17, one `input` `[batch,3,height,width]`, one `output` `[batch,3,height_x4,width_x4]`; symbolic batch/spatial axes, no external data |
+| Inference | Batch one, RGB float32 NCHW /255, clamp [0,1] and round to uint8 after inference; 4× spatial output. ISC prepad/tiling/alpha unchanged. No fixed-size or multiple-of-eight constraint found; tiny/odd/rectangular sizes exercised, not an exhaustive dimensions guarantee. ISC resource/40-MP limits still apply. |
+| Export evidence | [pinned exporter](https://huggingface.co/othytenk/realesrgan-x4plus/blob/b20f3321199c8f4fd0a681642adcd3af86609c05/export.py): strict official `params_ema`, RRDBNet23, 64 features/growth32, opset17, dynamic batch/spatial, torch2.15.0 producer confirmed in graph |
+| Terms | [pinned BSD-3-Clause LICENSE](https://huggingface.co/othytenk/realesrgan-x4plus/blob/b20f3321199c8f4fd0a681642adcd3af86609c05/LICENSE), Copyright (c) 2021 Xintao Wang; model card credits Wang, Xie, Dong & Shan / Real-ESRGAN, ICCVW2021 |
 
-Not Anime 6B or General x4v3. No third-party similarly named ONNX was accepted.
-The graph checker passed and real ONNX-vs-PyTorch verification used the same EMA weights.
-Repository code is BSD-3-Clause; no separate checkpoint statement was found on the release.
-This evidence does not establish every training-data right; full relevant notices are retained.
-BasicSR is Apache-2.0. ISC's MIT does not override these terms.
+Not the publisher's FP16 artifact. Both graphs' 702 named parameter arrays and 1187 node
+operations/inputs/outputs/attributes compare exactly; the published export derives from the
+same official EMA checkpoint as ISC's local backup. Sample tensor/pixel/tile/removal comparisons
+and limitations are in the linked verification. Dynamic batch is accepted by the session check;
+ISC still submits batch one. Artifact hash/revision/filename update existing stage and processed
+preview keys, so previous CPU results are not mislabeled as replacement results. Vulkan pins,
+routing and processing remain unchanged; their earlier parameter comparison still applies.
+
+## Local artifact backup and upstream attribution
+
+The existing binary stays at
+`C:\Users\Nicholas\Documents\ChatGPT\ISC\.tools\realesrgan-export\realesrgan-x4plus.onnx`.
+It is **67,051,641 bytes**, SHA-256
+`43c406760a1e6ddb5521a99b2eee6b069a502b9543a2a859857a6ff4ffa76481`.
+The already-existing `%LOCALAPPDATA%/ISC/models/realesrgan-x4plus.onnx` is also untouched;
+no additional backup copies/caches were created. Neither binary is committed or packaged.
+Keeping/using the ONNX backup needs only normal ORT runtime, not PyTorch or the conversion env.
+
+To restore the local artifact as the default in a checkout, edit only the single Model
+entry in `src/isc/services/super_resolution.py`, then restart ISC and choose **CPU** execution
+(Auto may intentionally use Vulkan):
+
+| Descriptor field | Restore value |
+| --- | --- |
+| filename | `realesrgan-x4plus.onnx` (existing application-level copy) |
+| url | `None` |
+| checksum | `43c406760a1e6ddb5521a99b2eee6b069a502b9543a2a859857a6ff4ffa76481` |
+| size | `67051641` |
+| revision | `rrdb23-ema-op17-rgb-reflect10-tile128-context32-alpha-lanczos-v1` |
+
+If the original application copy is absent, verify the backup with `Get-FileHash -Algorithm
+SHA256 .tools/realesrgan-export/realesrgan-x4plus.onnx`, then copy it to that old application
+filename. This is an explicit manual recovery, not an extra model option or accepted second
+hash in the default reader. Changing the descriptor invalidates existing artifact-specific
+cache keys. The new GUI preparation prompt describes the public artifact; restore/reinstall
+backup bytes manually rather than using that download prompt after changing only the pin.
+
+Upstream: [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN/tree/a4abfb2979a7bbff3f69f58f58ae324608821e27),
+[exporter](https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/scripts/pytorch2onnx.py),
+[RGB/tiling utilities](https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/realesrgan/utils.py),
+and [BasicSR](https://github.com/XPixelGroup/BasicSR/tree/8d56e3a045f9fb3e1d8872f92ee4a4f07f886b0a).
+Official [v0.1.0 checkpoint](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0):
+`RealESRGAN_x4plus.pth`, 67,040,989 bytes, SHA-256
+`4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1`.
+ISC calculated that checkpoint hash; the public exporter checks the same hash. No separate
+checkpoint licence/training-data assurance is claimed. Real-ESRGAN BSD-3-Clause and BasicSR
+Apache-2.0 notices remain separate from ISC's MIT licence. No binary was uploaded by ISC.
+
+The local backup graph is opset17, fixed batch one with dynamic spatial axes, exported on
+Windows x64 with CPython3.13.18/torch2.9.1+cpu/onnx1.20.0, constant folding and legacy exporter
+(`dynamo=False`), without external data. The following development-only scripts are retained.
 
 ### Reproduce outside the normal runtime
 
@@ -128,3 +176,12 @@ Dialogs close without joining workers; late results are ignored. Settings edits 
 Refresh is explicit. Export review resolves plans with zero rendering/inference; confirmed
 execution reports Image X/Y and tile progress. Existing source/retention/reference-saving,
 collision authorization and atomic publication remain in force.
+
+## Deferred investigations
+
+- ICC colour handling only if colour-related inference problems arise: Pillow RGB/RGBA
+  conversion does not necessarily perform a colour-managed transformation to sRGB. No ICC
+  normalization, controls or dependency changes are implemented here.
+- Previously agreed refactoring for reuse across workflows remains deferred: consolidate
+  reusable processing orchestration behind existing core/service boundaries when separately
+  scoped. This artifact substitution performs no such refactor or new backend/interface work.

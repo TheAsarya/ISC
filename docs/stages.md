@@ -435,3 +435,15 @@ warning counts. No Stage 4 start or other stage-status change. Checks: 642 passe
 skips, 4 existing Qt constructor warnings; Ruff, all 11 fixtures, lock/build and installed-wheel
 checks as recorded in verification/export-reliability.md. Actual native review and real generated
 image exports inspected; new AI branches use mocked inference. Implemented / pending owner review.
+
+## Public FP32 CPU artifact substitution (DEC-052)
+
+Focused replacement within existing processing work, pending owner review. Immutable public
+artifact, verified explicit download, preserved ignored local ONNX backup and unchanged Vulkan
+routing. Existing cache identities distinguish replacement results. Real tensor/pixel/tiled/
+InSPyReNet comparison supports adoption on the tested small samples; no universal quality or
+performance claim. No new dependency, selector, migration, stage start or reuse refactor.
+Checks: 646 passed / 4 expected skips / 4 existing Qt warnings, separate existing real CPU
+alpha test passed; Ruff, all11 examples, offline lock/build and existing installed-wheel
+checks. Native download disclosure/decline inspected. Exact provenance, times, backup restore
+and limits: [verification/public-onnx.md](verification/public-onnx.md).
